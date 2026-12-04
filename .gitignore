@@ -1,0 +1,13 @@
+bin/
+obj/
+dist/
+*.user
+.vs/
+.idea/
+TestResults/
+*.received.svg
+*.dwl
+*.dwl2
+*.bak
+acad.err
+/Drawing*.dwg
