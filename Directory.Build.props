@@ -1,0 +1,17 @@
+<Project>
+  <!-- Общие настройки всех проектов. Версия плагина задаётся здесь (единственный источник). -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <Version>0.1.0</Version>
+    <Authors>misht-world</Authors>
+    <Copyright>Copyright (c) 2026 misht-world</Copyright>
+    <Product>DwgStreets</Product>
+    <RepositoryUrl>https://github.com/misht-world/dwg-streets</RepositoryUrl>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+</Project>
