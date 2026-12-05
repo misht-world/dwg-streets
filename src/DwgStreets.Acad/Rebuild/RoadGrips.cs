@@ -178,6 +178,8 @@ internal sealed class RoadGrips : GripOverrule
         Widening w => Invariant("{0}: {1} … {2}, ширина {3:0.##} м, отгоны {4:0.##} / {5:0.##} м.", w.Title, StationFormat.Format(w.From), StationFormat.Format(w.To), w.Width, w.TransitionIn, w.TransitionOut),
         BusPocket p => Invariant("{0}: {1} … {2}, въезд {3:0.##} м, площадка {4:0.##} м, выезд {5:0.##} м, ширина {6:0.##} м.", p.Title, StationFormat.Format(p.StartStation), StationFormat.Format(p.EndStation), p.Approach, p.Platform, p.Exit, p.Width),
         BusStopOnLane s => Invariant("{0}: {1} … {2}, длина {3:0.##} м.", s.Title, StationFormat.Format(s.StartStation), StationFormat.Format(s.EndStation), s.Length),
+        SideRoad r when r.StartEnd != SideRoadEnd.Taper || r.EndEnd != SideRoadEnd.Taper =>
+            Invariant("{0}: островок {1} … {2}, угол заезда {3:0.#}°.", r.Title, StationFormat.Format(r.From), StationFormat.Format(r.To), r.EntryAngle),
         SideRoad r => Invariant("{0}: {1} … {2}, отгоны {3:0.##} / {4:0.##} м.", r.Title, StationFormat.Format(r.From), StationFormat.Format(r.To), r.TransitionIn, r.TransitionOut),
         Driveway d => Invariant("{0}: {1}.", d.Title, StationFormat.Format(d.Station)),
         _ => e.Title,
