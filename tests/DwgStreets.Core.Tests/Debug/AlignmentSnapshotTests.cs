@@ -38,6 +38,38 @@ public class AlignmentSnapshotTests
         Snapshot.Match("alignment_s_curve", Draw(axis, new[] { 5.0, 12.0, -5.0, -12.0 }, 20));
     }
 
+    [Fact]
+    public void FilletedPiPolyline()
+    {
+        // Ломаная по вершинам угла: поворот влево, излом без кривой (R=0), составная пара кривых.
+        var pis = new PiPolyline(
+            new[] { new Vec2(0, 0), new Vec2(80, 0), new Vec2(120, 60), new Vec2(200, 60), new Vec2(260, 0), new Vec2(300, 10) },
+            new double[] { 0, 25, 0, 30, 15, 0 });
+        var path = pis.ToPath();
+
+        var scene = new SvgScene("Вписание радиусов в ломаную: пунктир — ломаная ВУ, красная — ось с кривыми");
+        for (var i = 0; i < pis.Count - 1; i++)
+        {
+            scene.AddLine(pis.Points[i], pis.Points[i + 1], new SvgStyle("#7f8c8d", 0.75, "4 3"));
+        }
+
+        scene.Add(path, new SvgStyle("#c0392b", 1.5));
+        foreach (var seg in path.Segments.OfType<ArcSeg>())
+        {
+            scene.AddPoint(seg.Start, SvgStyle.Marker, 2.5);
+            scene.AddPoint(seg.End, SvgStyle.Marker, 2.5);
+        }
+
+        for (var i = 0; i < pis.Count; i++)
+        {
+            scene.AddPoint(pis.Points[i], SvgStyle.Text, 2);
+            var label = pis.Radii[i] > 0 ? $"{pis.Label(i)} R={pis.Radii[i]:0.#}" : pis.Label(i);
+            scene.AddText(pis.Points[i] + new Vec2(2, 3), label, 10);
+        }
+
+        Snapshot.Match("pi_polyline_fillet", scene.ToSvg(pixelsPerMeter: 3, marginPx: 50));
+    }
+
     private static string Draw(Alignment axis, double[] offsets, double tickStep)
     {
         var list = string.Join(", ", Array.ConvertAll(offsets, d => d.ToString("+0.##;−0.##", CultureInfo.InvariantCulture)));

@@ -151,5 +151,21 @@ public sealed class Path2
         return new Path2(result);
     }
 
+    /// <summary>Вершины и bulge для полилинии AutoCAD (обратно к <see cref="FromBulgeVertices"/>, незамкнутая).</summary>
+    public (IReadOnlyList<Vec2> Vertices, IReadOnlyList<double> Bulges) ToBulgeVertices()
+    {
+        var vertices = new List<Vec2>(_segments.Length + 1);
+        var bulges = new List<double>(_segments.Length + 1);
+        foreach (var seg in _segments)
+        {
+            vertices.Add(seg.Start);
+            bulges.Add(seg is ArcSeg arc ? arc.Bulge : 0);
+        }
+
+        vertices.Add(End);
+        bulges.Add(0);
+        return (vertices, bulges);
+    }
+
     public Path2 Reversed() => new(_segments.Reverse().Select(s => s.Reversed()));
 }
