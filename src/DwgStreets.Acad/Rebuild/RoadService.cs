@@ -18,13 +18,14 @@ namespace DwgStreets.Acad.Rebuild;
 /// </summary>
 internal static class RoadService
 {
-    /// <summary>Перестроить дороги по id осей. Сообщения — в командную строку.</summary>
+    /// <summary>Перестроить дороги по id осей (и узлы, в которые они входят). Сообщения — в командную строку.</summary>
     public static void Rebuild(Document doc, IEnumerable<ObjectId> axisIds)
     {
         var ed = doc.Editor;
         var config = LayerManager.LoadConfig(m => ed.WriteMessage(m));
         using var pause = RoadWatcher.Pause();
         using var tr = doc.Database.TransactionManager.StartTransaction();
+        var targets = new List<(Polyline Axis, Road Road)>();
         foreach (var id in axisIds.Distinct())
         {
             if (id.IsNull || id.IsErased || tr.GetObject(id, OpenMode.ForRead) is not Polyline axis)
@@ -40,25 +41,22 @@ internal static class RoadService
 
             try
             {
-                var road = RoadStorage.Read(tr, axis);
-                if (road is null)
+                if (RoadStorage.Read(tr, axis) is { } road)
                 {
-                    continue;
+                    targets.Add((axis, road));
                 }
-
-                axis.UpgradeOpen();
-                Report(ed, RoadBuilder.Build(tr, axis, road, config));
             }
-            catch (Exception ex) when (ex is GeometryException or JsonException)
+            catch (JsonException ex)
             {
                 ed.WriteMessage($"\nDwgStreets: ось {axis.Handle}: {ex.Message}");
             }
         }
 
+        Network.Rebuild(tr, doc.Database, ed, config, targets);
         tr.Commit();
     }
 
-    /// <summary>Создать дорогу на оси или заменить её шаблон.</summary>
+    /// <summary>Создать дорогу на оси или заменить её модель (шаблон, участки, события); узлы дороги перестраиваются.</summary>
     public static BuildResult? Assign(Document doc, ObjectId axisId, Func<Road?, Road> make)
     {
         var ed = doc.Editor;
@@ -78,10 +76,9 @@ internal static class RoadService
 
         try
         {
-            var result = RoadBuilder.Build(tr, axis, make(existing), config);
+            var results = Network.Rebuild(tr, doc.Database, ed, config, new[] { (axis, make(existing)) }, rethrow: true);
             tr.Commit();
-            Report(ed, result);
-            return result;
+            return results.FirstOrDefault(r => r.Road.AxisHandle == axis.Handle.ToString());
         }
         catch (GeometryException ex)
         {
@@ -90,11 +87,17 @@ internal static class RoadService
         }
     }
 
-    /// <summary>Удалить результат стёртых осей (сама модель остаётся в стёртой оси — для Undo).</summary>
+    /// <summary>
+    /// Удалить результат стёртых осей (сама модель остаётся в стёртой оси — для Undo).
+    /// Узлы, в которые входили эти дороги, и остальные их дороги перестраиваются.
+    /// </summary>
     public static void RemoveOutputs(Document doc, IEnumerable<ObjectId> erasedAxisIds)
     {
+        var ed = doc.Editor;
+        var config = LayerManager.LoadConfig(m => ed.WriteMessage(m));
         using var pause = RoadWatcher.Pause();
         using var tr = doc.Database.TransactionManager.StartTransaction();
+        var erasedRoads = new HashSet<string>();
         foreach (var id in erasedAxisIds.Distinct())
         {
             if (id.IsNull || tr.GetObject(id, OpenMode.ForRead, openErased: true) is not Polyline axis || !axis.IsErased)
@@ -107,12 +110,18 @@ internal static class RoadService
                 if (RoadStorage.Read(tr, axis) is { } road)
                 {
                     RoadBuilder.RemoveOutput(tr, doc.Database, road);
+                    erasedRoads.Add(road.Id);
                 }
             }
             catch (JsonException)
             {
                 // Модель не читается — блок найти нельзя, пропускаем.
             }
+        }
+
+        if (erasedRoads.Count > 0)
+        {
+            Network.RebuildAround(tr, doc.Database, ed, config, erasedRoads);
         }
 
         tr.Commit();
@@ -137,7 +146,7 @@ internal static class RoadService
         return result;
     }
 
-    private static void Report(Editor ed, BuildResult result)
+    internal static void Report(Editor ed, BuildResult result)
     {
         if (result.IsCopy)
         {

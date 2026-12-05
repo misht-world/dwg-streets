@@ -136,6 +136,16 @@ public class JunctionTests
     }
 
     [Fact]
+    public void CornerIsFoundByPoint()
+    {
+        var j = JunctionGenerator.Generate(new Junction("j", Vec2.Zero, new[] { "a", "b" }, 10), Cross());
+        Assert.Equal("0+", j.CornerAt(new Vec2(20, 15))!.Key);
+        Assert.Equal("1+", j.CornerAt(new Vec2(-20, 15))!.Key);
+        Assert.Equal("0-", j.CornerAt(new Vec2(-20, -15))!.Key);
+        Assert.Equal("1-", j.CornerAt(new Vec2(20, -15))!.Key);
+    }
+
+    [Fact]
     public void MissingRoadIsReported()
     {
         var j = JunctionGenerator.Generate(new Junction("j", Vec2.Zero, new[] { "a", "x" }, 10), Cross());

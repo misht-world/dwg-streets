@@ -12,10 +12,15 @@ public sealed record JunctionRoad(Path2 Axis, Road Road);
 
 /// <summary>Угол узла между двумя соседними ветвями (против часовой).</summary>
 /// <param name="Key">Ключ ветви, слева от которой угол (<see cref="Junction.CornerKey"/>).</param>
+/// <param name="StartAngle">Направление ветви, от которой угол отсчитывается против часовой, рад.</param>
 /// <param name="Angle">Угол между ветвями, рад.</param>
 /// <param name="Radius">Радиус сопряжения кромок проезжей части; 0 — угол без сопряжения (прямой или внешний).</param>
 /// <param name="Curb">Дуга сопряжения кромок проезжей части; <c>null</c> — не построена.</param>
-public sealed record JunctionCorner(string Key, double Angle, double Radius, ArcSeg? Curb);
+public sealed record JunctionCorner(string Key, double StartAngle, double Angle, double Radius, ArcSeg? Curb)
+{
+    /// <summary>Лежит ли направление <paramref name="direction"/> (угол от точки узла) внутри угла.</summary>
+    public bool Contains(double direction) => Angles.Normalize(direction - StartAngle) < Angle;
+}
 
 /// <summary>Результат построения узла: собственные линии узла и обрезка ветвей.</summary>
 public sealed record JunctionGeometry(
@@ -25,6 +30,10 @@ public sealed record JunctionGeometry(
     IReadOnlyList<JunctionCorner> Corners,
     IReadOnlyList<string> Warnings)
 {
+    /// <summary>Угол узла, в котором лежит точка <paramref name="p"/>; <c>null</c> — углов нет.</summary>
+    public JunctionCorner? CornerAt(Vec2 p) =>
+        p.AlmostEquals(Point) ? null : Corners.FirstOrDefault(c => c.Contains((p - Point).Angle));
+
     /// <summary>Линии дороги <paramref name="roadId"/> после обрезки всеми узлами <paramref name="junctions"/>.</summary>
     public static IReadOnlyList<OutputCurve> TrimRoad(string roadId, IReadOnlyList<OutputCurve> curves, IEnumerable<JunctionGeometry> junctions)
     {
@@ -163,10 +172,30 @@ public static class JunctionGenerator
     /// <summary>Пересечение осей, ближайшее к сохранённой точке; если оси не пересекаются — конец одной оси у другой.</summary>
     private static Vec2 FindPoint(Vec2 stored, Path2 a, Path2 b)
     {
+        var candidates = IntersectionPoints(a, b);
+        return candidates.Count == 0 ? a.PointAt(a.ClosestParameter(stored)) : candidates.OrderBy(c => c.DistanceTo(stored)).First();
+    }
+
+    /// <summary>
+    /// Возможные точки узла двух осей: их пересечения и концы одной оси, лежащие на другой (с допуском <see cref="PointTolerance"/>).
+    /// </summary>
+    public static IReadOnlyList<Vec2> IntersectionPoints(Path2 a, Path2 b)
+    {
         var candidates = new List<Vec2>();
+        void Add(Vec2 p)
+        {
+            if (!candidates.Any(c => c.DistanceTo(p) <= PointTolerance))
+            {
+                candidates.Add(p);
+            }
+        }
+
         foreach (var seg in a.Segments)
         {
-            candidates.AddRange(b.IntersectionParameters(seg).Select(b.PointAt));
+            foreach (var s in b.IntersectionParameters(seg))
+            {
+                Add(b.PointAt(s));
+            }
         }
 
         foreach (var (from, to) in new[] { (a, b), (b, a) })
@@ -176,12 +205,12 @@ public static class JunctionGenerator
                 var foot = to.PointAt(to.ClosestParameter(end));
                 if (foot.DistanceTo(end) <= PointTolerance)
                 {
-                    candidates.Add(foot);
+                    Add(foot);
                 }
             }
         }
 
-        return candidates.Count == 0 ? a.PointAt(a.ClosestParameter(stored)) : candidates.OrderBy(c => c.DistanceTo(stored)).First();
+        return candidates;
     }
 
     // ---------------- углы ----------------
@@ -195,7 +224,7 @@ public static class JunctionGenerator
         // Прямое продолжение (ветви одной оси или стык двух осей по прямой): линии идут насквозь.
         if (Math.Abs(angle - Math.PI) <= StraightTolerance)
         {
-            return new JunctionCorner(key, angle, 0, null);
+            return new JunctionCorner(key, a.Angle, angle, 0, null);
         }
 
         var sideA = a.LeftSide;
@@ -205,26 +234,26 @@ public static class JunctionGenerator
         if (levelsA is null || levelsB is null)
         {
             warnings.Add($"{label}: у одной из ветвей нет проезжей части с этой стороны, угол пропущен.");
-            return new JunctionCorner(key, angle, 0, null);
+            return new JunctionCorner(key, a.Angle, angle, 0, null);
         }
 
         var (pairs, unmatchedA, unmatchedB) = Match(levelsA, levelsB);
         if (angle > Math.PI)
         {
             Outer(a, levelsA, b, levelsB, pairs, curves);
-            return new JunctionCorner(key, angle, 0, null);
+            return new JunctionCorner(key, a.Angle, angle, 0, null);
         }
 
         if (angle < MinAngle)
         {
             warnings.Add($"{label}: слишком острый, сопряжение не построено.");
-            return new JunctionCorner(key, angle, 0, null);
+            return new JunctionCorner(key, a.Angle, angle, 0, null);
         }
 
         if (!(radius > 0))
         {
             warnings.Add($"{label}: радиус не задан, сопряжение не построено.");
-            return new JunctionCorner(key, angle, 0, null);
+            return new JunctionCorner(key, a.Angle, angle, 0, null);
         }
 
         ArcSeg? curb = null;
@@ -241,7 +270,7 @@ public static class JunctionGenerator
                 if (ia == 0)
                 {
                     warnings.Add(string.Format(CultureInfo.InvariantCulture, "{0}: радиус {1:0.##} м не вписывается между ветвями, угол пропущен.", label, radius));
-                    return new JunctionCorner(key, angle, radius, null);
+                    return new JunctionCorner(key, a.Angle, angle, radius, null);
                 }
 
                 warnings.Add($"{label}: не построена дуга {la.Type} — линия обрезана у кромки.");
@@ -272,7 +301,7 @@ public static class JunctionGenerator
         // Элементы, которых нет у соседней ветви (например, газон), обрываются у начала закругления и закрываются торцом.
         Unmatched(a, sideA, levelsA, unmatchedA, curbA, curves);
         Unmatched(b, sideB, levelsB, unmatchedB, curbB, curves);
-        return new JunctionCorner(key, angle, radius, curb);
+        return new JunctionCorner(key, a.Angle, angle, radius, curb);
     }
 
     private static void Unmatched(Arm arm, Side side, IReadOnlyList<Level> levels, IEnumerable<int> unmatched, double t, List<OutputCurve> curves)

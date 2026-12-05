@@ -33,6 +33,7 @@ public static class CommandIcons
         ["SF_STOP"] = StopIcon,
         ["SF_SIDEROAD"] = SideRoadIcon,
         ["SF_DRIVEWAY"] = DrivewayIcon,
+        ["SF_JUNCTION"] = JunctionIcon,
         ["SF_EVENTS"] = EventsIcon,
     };
 
@@ -121,6 +122,12 @@ public static class CommandIcons
         Fill(Road, "M 0,4 L 32,4 L 32,17 L 24,17 A 5,5 0 0 0 19,22 L 19,31 L 13,31 L 13,22 A 5,5 0 0 0 8,17 L 0,17 Z"),
         Stroke(White, 1.2, "M 1,10.5 L 31,10.5", dashed: true),
         Stroke(RoadDark, 1.5, "M 0,17 L 8,17 A 5,5 0 0 1 13,22 L 13,31 M 32,17 L 24,17 A 5,5 0 0 0 19,22 L 19,31"));
+
+    private static DrawingGroup JunctionIcon() => Group(
+        Fill(Walk, "M 0,7 L 7,7 A 7,7 0 0 0 7,0 L 25,0 A 7,7 0 0 0 25,7 L 32,7 L 32,25 L 25,25 A 7,7 0 0 0 25,32 L 7,32 A 7,7 0 0 0 7,25 L 0,25 Z"),
+        Fill(Road, "M 0,10 L 6,10 A 4,4 0 0 0 10,6 L 10,0 L 22,0 L 22,6 A 4,4 0 0 0 26,10 L 32,10 L 32,22 L 26,22 A 4,4 0 0 0 22,26 L 22,32 L 10,32 L 10,26 A 4,4 0 0 0 6,22 L 0,22 Z"),
+        Stroke(RoadDark, 1.5, "M 0,10 L 6,10 A 4,4 0 0 0 10,6 L 10,0 M 22,0 L 22,6 A 4,4 0 0 0 26,10 L 32,10 M 32,22 L 26,22 A 4,4 0 0 0 22,26 L 22,32 M 10,32 L 10,26 A 4,4 0 0 0 6,22 L 0,22"),
+        Stroke(White, 1.2, "M 0,16 L 8,16 M 24,16 L 32,16 M 16,0 L 16,8 M 16,24 L 16,32", dashed: true));
 
     private static DrawingGroup EventsIcon() => Group(
         Fill(Blue, Circle(6, 8, 2.5) + " " + Circle(6, 16, 2.5) + " " + Circle(6, 24, 2.5)),

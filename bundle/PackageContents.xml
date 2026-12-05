@@ -34,6 +34,7 @@
         <Command Global="SF_SIDEROAD" Local="SF_SIDEROAD" />
         <Command Global="SF_DRIVEWAY" Local="SF_DRIVEWAY" />
         <Command Global="SF_EVENTS" Local="SF_EVENTS" />
+        <Command Global="SF_JUNCTION" Local="SF_JUNCTION" />
         <Command Global="SF_MENU" Local="SF_MENU" />
       </Commands>
     </ComponentEntry>
@@ -60,6 +61,7 @@
         <Command Global="SF_SIDEROAD" Local="SF_SIDEROAD" />
         <Command Global="SF_DRIVEWAY" Local="SF_DRIVEWAY" />
         <Command Global="SF_EVENTS" Local="SF_EVENTS" />
+        <Command Global="SF_JUNCTION" Local="SF_JUNCTION" />
         <Command Global="SF_MENU" Local="SF_MENU" />
       </Commands>
     </ComponentEntry>
