@@ -22,6 +22,7 @@ public static class RoadGenerator
         public const string BikeCenter = "bike-center";
         public const string Platform = "platform";
         public const string Driveway = "driveway";
+        public const string DrivewayCurb = "driveway-curb";
     }
 
     /// <summary>Один шаблон на всю ось (этап 1).</summary>

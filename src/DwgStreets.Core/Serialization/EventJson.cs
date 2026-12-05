@@ -70,6 +70,7 @@ public static class EventJson
                 N("angle", d.Angle);
                 o["throughSidewalk"] = new JsonBool(d.ThroughSidewalk);
                 N("extension", d.Extension);
+                o["curb"] = new JsonBool(d.Curb);
                 break;
             default:
                 throw new JsonException($"Неизвестный тип события: {e.GetType().Name}.");
@@ -97,7 +98,7 @@ public static class EventJson
                 o.OptNumber("transitionIn", 0), o.OptNumber("transitionOut", 0)),
             "driveway" => new Driveway(
                 o.Number("station"), o.Number("width"), o.OptNumber("radius", 0), o.OptNumber("angle", 90),
-                o.OptBool("throughSidewalk", true), o.OptNumber("extension", 5)),
+                o.OptBool("throughSidewalk", true), o.OptNumber("extension", 5), o.OptBool("curb", true)),
             _ => throw new JsonException($"Неизвестный тип события \"{kind}\"."),
         };
 

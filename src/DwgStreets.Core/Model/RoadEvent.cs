@@ -96,8 +96,10 @@ public sealed record SideRoad(double From, double To, double SeparatorWidth, IRe
 /// <see cref="Angle"/> — угол между направлением пикетажа и проездом, градусы (90 — перпендикулярно).
 /// <see cref="Radius"/> — радиусы закругления кромок. <see cref="ThroughSidewalk"/> — тротуар не прерывается
 /// (проезд пересекает его в уровне тротуара). <see cref="Extension"/> — длина кромок проезда за внешней границей улицы.
+/// <see cref="Curb"/> — в створе примыкания бортовой камень отделяет проезд от проезжей части (линия на слое
+/// <c>SF_DRIVEWAY_CURB</c>); иначе створ открыт.
 /// </summary>
-public sealed record Driveway(double Station, double Width, double Radius, double Angle = 90, bool ThroughSidewalk = true, double Extension = 5) : RoadEvent
+public sealed record Driveway(double Station, double Width, double Radius, double Angle = 90, bool ThroughSidewalk = true, double Extension = 5, bool Curb = true) : RoadEvent
 {
     public override double StartStation => Station;
 

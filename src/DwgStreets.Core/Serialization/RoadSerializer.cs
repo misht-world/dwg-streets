@@ -11,7 +11,7 @@ namespace DwgStreets.Core.Serialization;
 /// </summary>
 public static class RoadSerializer
 {
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     /// <summary>Миграции: ключ — версия, ИЗ которой мигрируем.</summary>
     private static readonly Dictionary<int, Func<JsonObject, JsonObject>> Migrations = new()
@@ -21,6 +21,17 @@ public static class RoadSerializer
         {
             o["regions"] = new JsonArray();
             o["events"] = new JsonArray();
+            return o;
+        },
+
+        // v2 → v3: у примыкания появился бортовой камень в створе. В старых чертежах створ был открыт — так и остаётся.
+        [2] = o =>
+        {
+            foreach (var e in o.OptArray("events").Objects.Where(e => e.OptString("kind") == "driveway" && !e.Has("curb")))
+            {
+                e["curb"] = new JsonBool(false);
+            }
+
             return o;
         },
     };

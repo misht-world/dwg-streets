@@ -9,7 +9,7 @@ namespace DwgStreets.Core.Generation;
 
 /// <summary>
 /// Примыкание проезда с прилегающей территории: кромки проезда, закругления радиусом R к кромке крайней
-/// проезжей части, вырезы в пересекаемых линиях. При «сквозном тротуаре» линии тротуара не прерываются,
+/// проезжей части, вырезы в пересекаемых линиях, бортовой камень в створе (отдельная линия на своём слое). При «сквозном тротуаре» линии тротуара не прерываются,
 /// а кромки проезда обрываются на его границах.
 /// </summary>
 internal static class DrivewayBuilder
@@ -126,10 +126,17 @@ internal static class DrivewayBuilder
                 pieces = curb.Without(new[] { (swIn, swOut) });
             }
 
-            output.AddRange(pieces.Select(piece => new OutputCurve(piece, OutputLayer.Carriageway, RoadGenerator.Roles.Driveway)));
+            output.AddRange(pieces.Select(piece => new OutputCurve(piece, OutputLayer.Driveway, RoadGenerator.Roles.Driveway)));
         }
 
-        edge.Cuts.Add((edgeCuts.Min(), edgeCuts.Max()));
+        var mouth = (From: edgeCuts.Min(), To: edgeCuts.Max());
+        edge.Cuts.Add(mouth);
+
+        // Бортовой камень в створе примыкания: та же кромка проезжей части, отдельным элементом на своём слое.
+        if (dw.Curb && mouth.To - mouth.From > Tolerance.Eps)
+        {
+            output.Add(new OutputCurve(edge.Path.Sub(mouth.From, mouth.To), OutputLayer.DrivewayCurb, RoadGenerator.Roles.DrivewayCurb));
+        }
         if (curbs.Count < 2)
         {
             return;

@@ -83,5 +83,7 @@ public class RoadSnapshotTests
         [OutputLayer.Tram] = new SvgStyle("#8e44ad", 1),
         [OutputLayer.Stop] = new SvgStyle("#2980b9", 1),
         [OutputLayer.Check] = new SvgStyle("#e74c3c", 1),
+        [OutputLayer.Driveway] = new SvgStyle("#2c3e50", 1.2),
+        [OutputLayer.DrivewayCurb] = new SvgStyle("#7f8c8d", 2),
     };
 }

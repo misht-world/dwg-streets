@@ -104,6 +104,18 @@ public class ModelJsonTests
     }
 
     [Fact]
+    public void Version2DrivewaysKeepOpenMouth()
+    {
+        // Примыкание из беты 0.2.0-beta.1 (схема v2): поля curb нет, створ был открыт.
+        var v2 = "{\"schemaVersion\":2,\"id\":\"r\",\"name\":\"\",\"stationStart\":0,"
+                 + "\"template\":{\"id\":\"t\",\"name\":\"t\",\"symmetric\":true,\"left\":[{\"type\":\"Sidewalk\",\"width\":3}],\"right\":[]},"
+                 + "\"regions\":[],\"events\":[{\"kind\":\"driveway\",\"side\":\"Left\",\"station\":50,\"width\":6,\"radius\":8}]}";
+        var d = Assert.IsType<Driveway>(Assert.Single(RoadSerializer.Deserialize(v2).Events));
+        Assert.False(d.Curb);
+        Assert.True(new Driveway(10, 5, 5).Curb);
+    }
+
+    [Fact]
     public void UnknownEventKindIsReported()
     {
         var json = RoadSerializer.Serialize(new Road("x", "", SampleTemplates.TwoLane())).Replace("\"events\":[]", "\"events\":[{\"kind\":\"ufo\",\"side\":\"Left\"}]");

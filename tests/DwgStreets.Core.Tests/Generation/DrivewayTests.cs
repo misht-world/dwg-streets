@@ -33,6 +33,12 @@ public class DrivewayTests
         Near.Equal(39, edge[0].Path.End.X);
         Near.Equal(61, edge[1].Path.Start.X);
 
+        // Бортовой камень в створе — отдельная линия на своём слое, ровно между точками касания.
+        var curb = Assert.Single(g.Curves, c => c.Role == RoadGenerator.Roles.DrivewayCurb);
+        Assert.Equal(OutputLayer.DrivewayCurb, curb.Layer);
+        Near.Equal(new Vec2(39, -7), curb.Path.Start);
+        Near.Equal(new Vec2(61, -7), curb.Path.End);
+
         // Тротуар не прерывается.
         Assert.Single(At(g, -11));
         Assert.Single(At(g, -14));
@@ -40,6 +46,7 @@ public class DrivewayTests
         // Кромки проезда: по два куска с каждой стороны (до тротуара и после него).
         var curbs = g.Curves.Where(c => c.Role == RoadGenerator.Roles.Driveway).ToArray();
         Assert.Equal(4, curbs.Length);
+        Assert.All(curbs, c => Assert.Equal(OutputLayer.Driveway, c.Layer));
         var first = curbs.OrderBy(c => c.Path.Start.X).First();
         var fillet = Assert.IsType<ArcSeg>(first.Path.Segments[0]);
         Near.Equal(new Vec2(39, -15), fillet.Center);
@@ -50,6 +57,14 @@ public class DrivewayTests
 
         // Наружу — на 5 м за внешнюю границу.
         Assert.Contains(curbs, c => Tolerance.AreEqual(c.Path.End.Y, -19) && Tolerance.AreEqual(c.Path.End.X, 47));
+    }
+
+    [Fact]
+    public void OpenMouthHasNoCurb()
+    {
+        var g = Generate(new Driveway(50, 6, 8, Curb: false) { Side = Side.Right });
+        Assert.DoesNotContain(g.Curves, c => c.Role == RoadGenerator.Roles.DrivewayCurb);
+        Assert.Equal(2, At(g, -7).Length);
     }
 
     [Fact]

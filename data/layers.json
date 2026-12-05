@@ -11,5 +11,7 @@
   "Bike":        { "name": "SF_BIKE",        "color": 1,  "linetype": "Continuous" },
   "Tram":        { "name": "SF_TRAM",        "color": 6,  "linetype": "Continuous" },
   "Stop":        { "name": "SF_STOP",        "color": 5,  "linetype": "Continuous" },
-  "Check":       { "name": "SF_CHECK",       "color": 1,  "linetype": "Continuous" }
+  "Check":       { "name": "SF_CHECK",       "color": 1,  "linetype": "Continuous" },
+  "Driveway":    { "name": "SF_DRIVEWAY",    "color": 7,  "linetype": "Continuous" },
+  "DrivewayCurb":{ "name": "SF_DRIVEWAY_CURB", "color": 8, "linetype": "Continuous" }
 }

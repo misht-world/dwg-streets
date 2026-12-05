@@ -257,17 +257,19 @@ public sealed class EventCommands
 
         var angle = 90.0;
         var through = true;
+        var curb = true;
         var added = 0;
         using var markers = new TransientMarkers(ed, road.Elevation);
         while (true)
         {
             var options = new PromptPointOptions(
                 Invariant(
-                    "\nОсь проезда у кромки ({0:0.##} м, R {1:0.##}, {2}) или [Ширина/Радиус/Угол/Тротуар] <выход>: ",
+                    "\nОсь проезда у кромки ({0:0.##} м, R {1:0.##}, {2}, {3}) или [Ширина/Радиус/Угол/Тротуар/Борт] <выход>: ",
                     width!.Value,
                     radius.Value,
-                    through ? "тротуар сквозной" : "тротуар прерывается"),
-                "Width Radius Angle Sidewalk")
+                    through ? "тротуар сквозной" : "тротуар прерывается",
+                    curb ? "борт в створе" : "створ открыт"),
+                "Width Radius Angle Sidewalk Curb")
             {
                 AllowNone = true,
             };
@@ -287,6 +289,9 @@ public sealed class EventCommands
                         break;
                     case "Sidewalk":
                         through = Keyword(ed, "Тротуар через проезд", through ? "Through" : "Cut", ("Through", "Сквозной"), ("Cut", "Прерывается")) is not "Cut";
+                        break;
+                    case "Curb":
+                        curb = Keyword(ed, "Бортовой камень между проезжей частью и проездом", curb ? "Yes" : "No", ("Yes", "Есть"), ("No", "Нет")) is not "No";
                         break;
                 }
 
@@ -337,7 +342,7 @@ public sealed class EventCommands
             }
 
             var side = r.Offset > 0 ? Core.Model.Side.Left : Core.Model.Side.Right;
-            Add(doc, road, new Core.Model.Driveway(r.Station, width.Value, radius.Value, thisAngle, through) { Side = side }, quiet: true);
+            Add(doc, road, new Core.Model.Driveway(r.Station, width.Value, radius.Value, thisAngle, through, Curb: curb) { Side = side }, quiet: true);
             markers.Point(r.AxisPoint, TransientMarkers.Yellow);
             added++;
             ed.WriteMessage(Invariant("\nПримыкание {0} {1}, {2:0.#}°.", StationFormat.Format(r.Station), Prompts.Side(r.Offset), thisAngle));
@@ -452,7 +457,7 @@ public sealed class EventCommands
             BusPocket p => Invariant("Карман {0}, {1} … {2}, ширина {3:0.##} м", side, StationFormat.Format(p.StartStation), StationFormat.Format(p.EndStation), p.Width),
             BusStopOnLane s => Invariant("Остановка на полосе {0}, {1} … {2}", side, StationFormat.Format(s.StartStation), StationFormat.Format(s.EndStation)),
             Core.Model.SideRoad r => Invariant("Боковой проезд {0}, {1} … {2}, полос {3}", side, StationFormat.Format(r.From), StationFormat.Format(r.To), r.Lanes.Count),
-            Core.Model.Driveway d => Invariant("Примыкание {0}, {1}, ширина {2:0.##} м, R {3:0.##} м, {4:0.#}°{5}", side, StationFormat.Format(d.Station), d.Width, d.Radius, d.Angle, d.ThroughSidewalk ? ", тротуар сквозной" : string.Empty),
+            Core.Model.Driveway d => Invariant("Примыкание {0}, {1}, ширина {2:0.##} м, R {3:0.##} м, {4:0.#}°{5}{6}", side, StationFormat.Format(d.Station), d.Width, d.Radius, d.Angle, d.ThroughSidewalk ? ", тротуар сквозной" : string.Empty, d.Curb ? ", борт в створе" : ", створ открыт"),
             _ => e.Title,
         };
     }

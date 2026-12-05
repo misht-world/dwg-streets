@@ -17,6 +17,12 @@ public enum OutputLayer
     Tram,
     Stop,
     Check,
+
+    /// <summary>Кромки примыканий проездов и закругления.</summary>
+    Driveway,
+
+    /// <summary>Бортовой камень в створе примыкания — отделяет проезд от проезжей части.</summary>
+    DrivewayCurb,
 }
 
 public static class OutputLayers

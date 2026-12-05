@@ -73,13 +73,13 @@ public class EventSnapshotTests
             Events = new RoadEvent[]
             {
                 new Driveway(50, 6, 8) { Side = Side.Right },
-                new Driveway(90, 5, 6, 60, ThroughSidewalk: false) { Side = Side.Right },
+                new Driveway(90, 5, 6, 60, ThroughSidewalk: false, Curb: false) { Side = Side.Right },
                 new Driveway(70, 6, 10) { Side = Side.Left },
                 new Driveway(220, 6, 8) { Side = Side.Left },
                 new Driveway(240, 7, 8, 75, ThroughSidewalk: false) { Side = Side.Right },
             },
         };
-        Snapshot.Match("event_driveways", RoadSnapshotTests.Render("Примыкания: сквозной тротуар и с разрывом, косое 60°/75°, на кривой", Axis(), road));
+        Snapshot.Match("event_driveways", RoadSnapshotTests.Render("Примыкания: борт в створе (серый), сквозной тротуар и с разрывом, косое 60° без борта, 75°, на кривой", Axis(), road));
     }
 
     /// <summary>2+2 полосы общего пользования, газон 4 м, тротуар 3 м.</summary>

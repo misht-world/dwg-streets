@@ -69,5 +69,7 @@ public sealed class LayerConfig
         [nameof(OutputLayer.Tram)] = new("SF_TRAM", 6, "Continuous"),
         [nameof(OutputLayer.Stop)] = new("SF_STOP", 5, "Continuous"),
         [nameof(OutputLayer.Check)] = new("SF_CHECK", 1, "Continuous"),
+        [nameof(OutputLayer.Driveway)] = new("SF_DRIVEWAY", 7, "Continuous"),
+        [nameof(OutputLayer.DrivewayCurb)] = new("SF_DRIVEWAY_CURB", 8, "Continuous"),
     };
 }
