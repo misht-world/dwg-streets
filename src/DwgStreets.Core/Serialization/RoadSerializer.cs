@@ -11,7 +11,7 @@ namespace DwgStreets.Core.Serialization;
 /// </summary>
 public static class RoadSerializer
 {
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
 
     /// <summary>Миграции: ключ — версия, ИЗ которой мигрируем.</summary>
     private static readonly Dictionary<int, Func<JsonObject, JsonObject>> Migrations = new()
@@ -30,6 +30,19 @@ public static class RoadSerializer
             foreach (var e in o.OptArray("events").Objects.Where(e => e.OptString("kind") == "driveway" && !e.Has("curb")))
             {
                 e["curb"] = new JsonBool(false);
+            }
+
+            return o;
+        },
+
+        // v3 → v4: у шаблонов (основного и участков) появился минимальный радиус оси — в старых не задан.
+        [3] = o =>
+        {
+            var templates = new[] { o["template"] as JsonObject }
+                .Concat(o.OptArray("regions").Objects.Select(r => r["template"] as JsonObject));
+            foreach (var t in templates.Where(t => t is not null && !t.Has("minAxisRadius")))
+            {
+                t!["minAxisRadius"] = JsonNull.Instance;
             }
 
             return o;

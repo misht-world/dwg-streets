@@ -16,6 +16,7 @@ public static class ModelJson
             ["name"] = new JsonString(t.Name),
             ["symmetric"] = new JsonBool(t.Symmetric),
             ["left"] = new JsonArray(t.Left.Select(Write)),
+            ["minAxisRadius"] = t.MinAxisRadius is { } r ? new JsonNumber(r) : JsonNull.Instance,
         };
         if (!t.Symmetric)
         {
@@ -33,7 +34,15 @@ public static class ModelJson
             o.OptString("name") ?? o.String("id"),
             o.Array("left").Objects.Select(ReadElement).ToArray(),
             symmetric ? Array.Empty<TemplateElement>() : o.OptArray("right").Objects.Select(ReadElement).ToArray(),
-            symmetric);
+            symmetric)
+        {
+            MinAxisRadius = o["minAxisRadius"] switch
+            {
+                JsonNumber n => n.Value,
+                null or JsonNull => null,
+                _ => throw new JsonException("Шаблон: minAxisRadius — ожидается число или null."),
+            },
+        };
     }
 
     public static JsonObject Write(TemplateElement e)

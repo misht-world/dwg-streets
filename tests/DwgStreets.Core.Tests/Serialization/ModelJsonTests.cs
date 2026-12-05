@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using DwgStreets.Core.Generation;
 using DwgStreets.Core.Geometry;
 using DwgStreets.Core.Model;
@@ -72,6 +73,30 @@ public class ModelJsonTests
         Assert.Empty(road.Regions);
         Assert.Empty(road.Events);
         Assert.Contains($"\"schemaVersion\":{RoadSerializer.CurrentVersion}", RoadSerializer.Serialize(road));
+    }
+
+    [Fact]
+    public void Version3TemplatesGetNoMinAxisRadius()
+    {
+        var v3 = "{\"schemaVersion\":3,\"id\":\"r\",\"name\":\"\",\"template\":{\"id\":\"t\",\"name\":\"t\",\"left\":[{\"type\":\"Sidewalk\",\"width\":3}]},"
+                 + "\"regions\":[{\"from\":10,\"to\":50,\"transitionIn\":0,\"transitionOut\":0,\"template\":{\"id\":\"u\",\"name\":\"u\",\"left\":[{\"type\":\"Sidewalk\",\"width\":4}]}}],\"events\":[]}";
+        var migrated = RoadSerializer.MigrateToCurrent((JsonObject)JsonNode.Parse(v3), 3);
+        Assert.IsType<JsonNull>(migrated.Object("template")["minAxisRadius"]);
+        Assert.IsType<JsonNull>(migrated.Array("regions").Objects.Single().Object("template")["minAxisRadius"]);
+        var road = RoadSerializer.Deserialize(v3);
+        Assert.Null(road.Template.MinAxisRadius);
+        Assert.Null(road.Regions[0].Template.MinAxisRadius);
+    }
+
+    [Fact]
+    public void MinAxisRadiusRoundTripsAndIsValidated()
+    {
+        var template = SampleTemplates.TwoLane() with { MinAxisRadius = 250 };
+        var road = RoadSerializer.Deserialize(RoadSerializer.Serialize(new Road("r", "", template)));
+        Assert.Equal(250, road.Template.MinAxisRadius);
+        Assert.True(road.Template.SameAs(template));
+        Assert.False(road.Template.SameAs(SampleTemplates.TwoLane()));
+        Assert.Contains((template with { MinAxisRadius = 0 }).Validate(), e => e.Contains("радиус"));
     }
 
     [Fact]

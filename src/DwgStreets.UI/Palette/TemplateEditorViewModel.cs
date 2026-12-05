@@ -26,6 +26,7 @@ public sealed class TemplateEditorViewModel : Observable
     private string _templateId = "custom";
     private string _templateName = "Новый шаблон";
     private bool _symmetric = true;
+    private string _minAxisRadius = string.Empty;
     private int _sideIndex;
     private ElementViewModel? _selected;
     private bool _isDirty;
@@ -140,6 +141,19 @@ public sealed class TemplateEditorViewModel : Observable
         }
     }
 
+    /// <summary>Минимальный радиус оси, м; пусто — не задан.</summary>
+    public string MinAxisRadius
+    {
+        get => _minAxisRadius;
+        set
+        {
+            if (Set(ref _minAxisRadius, value))
+            {
+                OnTemplateChanged();
+            }
+        }
+    }
+
     public bool Symmetric
     {
         get => _symmetric;
@@ -226,7 +240,12 @@ public sealed class TemplateEditorViewModel : Observable
         TemplateName.Trim(),
         Left.Select(e => e.ToModel()).ToArray(),
         Symmetric ? null : Right.Select(e => e.ToModel()).ToArray(),
-        Symmetric);
+        Symmetric)
+    {
+        // Нечисло — 0: шаблон не пройдёт проверку («радиус должен быть больше 0»), применение заблокируется.
+        MinAxisRadius = string.IsNullOrWhiteSpace(MinAxisRadius) ? null
+            : double.TryParse(MinAxisRadius.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var r) ? r : 0,
+    };
 
     /// <summary>Ось выбрана в чертеже: дорога (или <c>null</c>, если на оси ещё нет модели).</summary>
     public void LoadRoad(string axisInfo, Road? road)
@@ -266,6 +285,7 @@ public sealed class TemplateEditorViewModel : Observable
         _templateId = template.Id;
         _templateName = template.Name;
         _symmetric = template.Symmetric;
+        _minAxisRadius = template.MinAxisRadius is { } r ? r.ToString("0.###", CultureInfo.InvariantCulture) : string.Empty;
         Left.Clear();
         Right.Clear();
         foreach (var e in template.Left)
@@ -282,6 +302,7 @@ public sealed class TemplateEditorViewModel : Observable
         Raise(nameof(TemplateId));
         Raise(nameof(TemplateName));
         Raise(nameof(Symmetric));
+        Raise(nameof(MinAxisRadius));
         Raise(nameof(SideIndex));
         Raise(nameof(Current));
         Selected = Left.FirstOrDefault();

@@ -20,7 +20,11 @@ namespace DwgStreets.Acad.Commands;
 /// </summary>
 public sealed class AxisCommand
 {
-    private static double _lastRadius = 30;
+    /// <summary>Последний введённый радиус за сеанс; до первого ввода — нет (радиус из головы не предлагается).</summary>
+    private static double? _lastRadius;
+
+    /// <summary>Минимальный радиус по шаблону дороги на выбранной оси (если задан).</summary>
+    private static double? _minRadius;
 
     [CommandMethod("DWGSTREETS", "SF_AXIS", CommandFlags.Modal)]
     public void Axis()
@@ -61,6 +65,12 @@ public sealed class AxisCommand
             return;
         }
 
+        _minRadius = MinRadiusOf(doc, picked.Id);
+        if (_minRadius is { } min)
+        {
+            ed.WriteMessage(string.Format(CultureInfo.InvariantCulture, "\nМинимальный радиус оси по шаблону дороги: {0:0.##} м.", min));
+        }
+
         ed.WriteMessage(DrawingUnits.Warning(doc.Database) ?? string.Empty);
         using var markers = new TransientMarkers(ed, picked.Elevation);
         var changed = false;
@@ -79,7 +89,7 @@ public sealed class AxisCommand
             if (result.Status == PromptStatus.OK)
             {
                 var vertex = pis.NearestVertex(result.Value.TransformBy(ed.CurrentUserCoordinateSystem).ToVec2());
-                var radius = AskRadius(ed, $"\nРадиус в {pis.Label(vertex)}", pis.Radii[vertex]);
+                var radius = AskRadius(ed, $"\nРадиус в {pis.Label(vertex)}", pis.Radii[vertex] > 0 ? pis.Radii[vertex] : Suggested);
                 if (radius is { } r)
                 {
                     next = pis.WithRadius(vertex, r);
@@ -87,7 +97,7 @@ public sealed class AxisCommand
             }
             else if (result.Status == PromptStatus.Keyword && result.StringResult == "All")
             {
-                var radius = AskRadius(ed, "\nРадиус во всех вершинах", _lastRadius);
+                var radius = AskRadius(ed, "\nРадиус во всех вершинах", Suggested);
                 if (radius is { } r)
                 {
                     next = pis.WithAllRadii(r);
@@ -156,7 +166,7 @@ public sealed class AxisCommand
             return null;
         }
 
-        var radius = AskRadius(ed, "\nРадиус кривой между участками", _lastRadius);
+        var radius = AskRadius(ed, "\nРадиус кривой между участками", Suggested);
         if (radius is not { } r)
         {
             return null;
@@ -175,15 +185,22 @@ public sealed class AxisCommand
         }
     }
 
-    private static double? AskRadius(Editor ed, string message, double current)
+    /// <summary>Радиус по умолчанию: минимальный по шаблону, иначе последний введённый.</summary>
+    private static double? Suggested => _minRadius ?? _lastRadius;
+
+    private static double? AskRadius(Editor ed, string message, double? current)
     {
         var options = new PromptDistanceOptions(message + " (0 — без кривой)")
         {
             AllowNegative = false,
             AllowZero = true,
-            DefaultValue = current,
-            UseDefaultValue = true,
         };
+        if (current is { } c)
+        {
+            options.DefaultValue = c;
+            options.UseDefaultValue = true;
+        }
+
         var result = ed.GetDistance(options);
         if (result.Status != PromptStatus.OK)
         {
@@ -193,9 +210,30 @@ public sealed class AxisCommand
         if (result.Value > 0)
         {
             _lastRadius = result.Value;
+            if (_minRadius is { } min && result.Value < min - Tolerance.Eps)
+            {
+                ed.WriteMessage(string.Format(CultureInfo.InvariantCulture, "\nВнимание: радиус {0:0.##} м меньше минимального по шаблону ({1:0.##} м).", result.Value, min));
+            }
         }
 
         return result.Value;
+    }
+
+    private static double? MinRadiusOf(Autodesk.AutoCAD.ApplicationServices.Document doc, ObjectId axisId)
+    {
+        using var tr = doc.Database.TransactionManager.StartOpenCloseTransaction();
+        try
+        {
+            return tr.GetObject(axisId, OpenMode.ForRead) is Polyline axis ? Storage.RoadStorage.Read(tr, axis)?.Template.MinAxisRadius : null;
+        }
+        catch (Core.Serialization.JsonException)
+        {
+            return null;
+        }
+        finally
+        {
+            tr.Commit();
+        }
     }
 
     private static void Report(Editor ed, PiPolyline pis)

@@ -30,6 +30,12 @@ public sealed record RoadTemplate
 
     public bool Symmetric { get; init; }
 
+    /// <summary>
+    /// Минимальный радиус кривых оси, м (задаёт пользователь; <c>null</c> — не задан). <c>SF_AXIS</c> предлагает его
+    /// по умолчанию и предупреждает о радиусах меньше.
+    /// </summary>
+    public double? MinAxisRadius { get; init; }
+
     public IReadOnlyList<TemplateElement> On(Side side) => side == Side.Left || Symmetric ? Left : Right;
 
     /// <summary>Ширина стороны от оси, м.</summary>
@@ -84,12 +90,17 @@ public sealed record RoadTemplate
             errors.Add("Шаблон без элементов.");
         }
 
+        if (MinAxisRadius is { } r && !(r > 0))
+        {
+            errors.Add("Минимальный радиус оси должен быть больше 0 (или не задан).");
+        }
+
         return errors;
     }
 
     /// <summary>Глубокое сравнение.</summary>
     public bool SameAs(RoadTemplate other) =>
-        Id == other.Id && Name == other.Name && Symmetric == other.Symmetric
+        Id == other.Id && Name == other.Name && Symmetric == other.Symmetric && MinAxisRadius == other.MinAxisRadius
         && Same(Left, other.Left) && (Symmetric || Same(Right, other.Right));
 
     private static bool Same(IReadOnlyList<TemplateElement> a, IReadOnlyList<TemplateElement> b) =>

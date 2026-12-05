@@ -25,6 +25,24 @@ public class TemplateEditorViewModelTests
     }
 
     [Fact]
+    public void MinAxisRadiusFieldGoesToTemplate()
+    {
+        var (vm, _) = Create();
+        Assert.Equal(string.Empty, vm.MinAxisRadius);
+        Assert.Null(vm.ToTemplate().MinAxisRadius);
+
+        vm.MinAxisRadius = "250,5";
+        Assert.Equal(250.5, vm.ToTemplate().MinAxisRadius);
+        Assert.True(vm.IsDirty);
+
+        vm.MinAxisRadius = "много";
+        Assert.Contains(vm.Errors, e => e.Contains("радиус"));
+
+        vm.LoadTemplate(vm.ToTemplate() with { MinAxisRadius = 400 });
+        Assert.Equal("400", vm.MinAxisRadius);
+    }
+
+    [Fact]
     public void LoadRoadAndApply()
     {
         var (vm, host) = Create();
