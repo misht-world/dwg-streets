@@ -391,6 +391,9 @@ public static class RoadGenerator
         private readonly Path2 _axis;
         private readonly List<string> _warnings;
 
+        // Отгоны прямые: S-кривая «два радиуса» (TransitionShape.TwoArcs) — будущая опция события, не умолчание.
+        private readonly TransitionShape _shape = TransitionShape.Linear;
+
         public CurveBuilder(Path2 axis, List<string> warnings)
         {
             _axis = axis;
@@ -401,7 +404,7 @@ public static class RoadGenerator
         {
             try
             {
-                return VariableOffset.Build(_axis, offset, from, to, TransitionShape.TwoArcs);
+                return VariableOffset.Build(_axis, offset, from, to, _shape);
             }
             catch (GeometryException ex)
             {
