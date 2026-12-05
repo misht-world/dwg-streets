@@ -3,7 +3,7 @@
 Плагин AutoCAD для быстрой 2D-планировки улиц по модели «ось → шаблон поперечника → участки → узлы»
 (стадии ДПТ/ППТ и концепции). Без рельефа, профилей и виражей — только план.
 
-**Статус:** этап 0 — каркас, геометрия, пикетаж. Полная спецификация — [SPEC.md](SPEC.md).
+**Статус:** этап 1 — ось + шаблон поперечника, живое перестроение, палитра. Ждёт ручной проверки в AutoCAD. Полная спецификация — [SPEC.md](SPEC.md).
 
 ## Требования
 
@@ -21,10 +21,13 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1   # сборка bu
 `scripts\build-bundle.ps1` собирает `dist\DwgStreets.bundle` и архив релиза `dist\DwgStreets-v<версия>.zip`.
 Версия — в `Directory.Build.props`.
 
-## Команды (этап 0)
+## Команды
 
 | Команда | Действие |
 |---|---|
+| `SF_ROAD` | Сделать полилинию осью улицы: шаблон из библиотеки, название → план |
+| `SF_PALETTE` / `SF_TEMPLATE` | Палитра: редактор шаблона поперечника выбранной улицы |
+| `SF_REBUILD` | Перестроить выбранные улицы (Enter — все) |
 | `SF_HELLO` | Версия плагина и AutoCAD, проверка загрузки |
 | `SF_AXIS` | Вписать радиусы кривых в вершины угла полилинии-оси (или изменить существующие) |
 | `SF_STATION` | Пикет и смещение точки относительно полилинии-оси; точка по пикету |
@@ -34,8 +37,11 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1   # сборка bu
 ```
 src/DwgStreets.Core/    геометрия, пикетаж, SVG-экспорт — без AutoCAD (netstandard2.0)
 src/DwgStreets.Acad/    команды AutoCAD (net48 + net8.0-windows)
-src/DwgStreets.UI/      WPF-палитра (заготовка)
-tests/                  xUnit + SVG-снапшоты (tests/snapshots)
+src/DwgStreets.UI/      WPF-палитра (редактор шаблона)
+tests/                  xUnit + SVG-снапшоты (tests/snapshots); UI.Tests рисует палитру в PNG
+data/templates/         примеры шаблонов (ширины условные, не нормы)
+data/layers.json        имена, цвета и типы линий слоёв
+docs/decisions.md       решения, принятые без согласования
 docs/manual-tests.md    ручные проверки в AutoCAD по этапам
 ```
 
