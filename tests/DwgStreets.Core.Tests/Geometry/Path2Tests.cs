@@ -165,3 +165,62 @@ public class Path2Tests
         Near.Equal(path.Length, rev.Length);
     }
 }
+
+public class Path2EditTests
+{
+    [Fact]
+    public void SubSpansSegments()
+    {
+        var p = Path2Tests.LineArcLine();
+        var sub = p.Sub(40, 50 + (20 * Math.PI) + 10);
+        Assert.Equal(3, sub.Segments.Count);
+        Near.Equal(new Vec2(40, 0), sub.Start);
+        Near.Equal(new Vec2(90, 50), sub.End);
+        Near.Equal(20 + (20 * Math.PI), sub.Length);
+    }
+
+    [Fact]
+    public void ClosestParameterAndWithout()
+    {
+        var p = Path2Tests.LineArcLine();
+        Near.Equal(25, p.ClosestParameter(new Vec2(25, 7)));
+        var parts = p.Without(new[] { (10.0, 20.0), (30.0, 40.0) });
+        Assert.Equal(3, parts.Count);
+        Near.Equal(10, parts[0].Length);
+        Near.Equal(new Vec2(40, 0), parts[2].Start);
+    }
+
+    [Fact]
+    public void IntersectionParameters()
+    {
+        var p = Path2Tests.LineArcLine();
+        var cut = new LineSeg(new Vec2(30, -5), new Vec2(30, 5));
+        var s = Assert.Single(p.IntersectionParameters(cut));
+        Near.Equal(30, s);
+    }
+
+    [Fact]
+    public void SimplifiedMergesCollinear()
+    {
+        var p = new Path2(new Segment[] { new LineSeg(new Vec2(0, 0), new Vec2(10, 0)), new LineSeg(new Vec2(10, 0), new Vec2(30, 0)) });
+        var s = p.Simplified();
+        Assert.Single(s.Segments);
+        var arc = new ArcSeg(Vec2.Zero, 10, 0, 1);
+        var two = new Path2(new Segment[] { arc.Sub(0, 4), arc.Sub(4, 10) }).Simplified();
+        var merged = Assert.IsType<ArcSeg>(Assert.Single(two.Segments));
+        Near.Equal(1, merged.Sweep);
+    }
+
+    [Fact]
+    public void ArcThroughThreePoints()
+    {
+        var arc = ArcSeg.Through(new Vec2(10, 0), new Vec2(0, 10), new Vec2(-10, 0))!;
+        Near.Equal(Vec2.Zero, arc.Center);
+        Near.Equal(10, arc.Radius);
+        Assert.True(arc.IsCcw);
+        Near.Equal(Math.PI, arc.Sweep);
+        var cw = ArcSeg.Through(new Vec2(-10, 0), new Vec2(0, 10), new Vec2(10, 0))!;
+        Assert.False(cw.IsCcw);
+        Assert.Null(ArcSeg.Through(new Vec2(0, 0), new Vec2(1, 0), new Vec2(2, 0)));
+    }
+}

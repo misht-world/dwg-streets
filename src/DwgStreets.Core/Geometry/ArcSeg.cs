@@ -101,6 +101,31 @@ public sealed class ArcSeg : Segment
         return new ArcSeg(center, radius, (start - center).Angle, sweep);
     }
 
+    /// <summary>Дуга от <paramref name="start"/> через <paramref name="middle"/> к <paramref name="end"/>; <c>null</c>, если точки на одной прямой.</summary>
+    public static ArcSeg? Through(Vec2 start, Vec2 middle, Vec2 end)
+    {
+        var cross = (middle - start).Cross(end - middle);
+        var chord = start.DistanceTo(end);
+        if (chord <= Tolerance.Eps || Math.Abs(cross) <= 1e-9 * chord * chord)
+        {
+            return null;
+        }
+
+        // Центр — пересечение серединных перпендикуляров.
+        var m1 = (start + middle) / 2;
+        var m2 = (middle + end) / 2;
+        if (Intersections.LineLine(m1, (middle - start).PerpLeft, m2, (end - middle).PerpLeft) is not { } center)
+        {
+            return null;
+        }
+
+        var radius = center.DistanceTo(start);
+        var a0 = (start - center).Angle;
+        var a1 = (end - center).Angle;
+        var sweep = cross > 0 ? Angles.Normalize(a1 - a0) : -Angles.Normalize(a0 - a1);
+        return new ArcSeg(center, radius, a0, sweep);
+    }
+
     /// <summary>Угол точки на расстоянии <paramref name="s"/> от начала.</summary>
     public double AngleAt(double s) => StartAngle + (Sign * s / Radius);
 

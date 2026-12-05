@@ -217,7 +217,7 @@ public sealed class Path2
     public static Path2 Join(params Path2[] parts) => new(parts.SelectMany(p => p.Segments));
 
     /// <summary>Точка стыка двух эквидистант на изломе: пересечение их продолжений, ближайшее к углу.</summary>
-    private static Vec2? JoinPoint(Segment a, Segment b, Vec2 corner, double distance)
+    internal static Vec2? JoinPoint(Segment a, Segment b, Vec2 corner, double distance)
     {
         IReadOnlyList<Vec2> candidates = (a, b) switch
         {
@@ -243,6 +243,127 @@ public sealed class Path2
         }
 
         return best;
+    }
+
+    /// <summary>Часть пути между расстояниями <paramref name="from"/> &lt; <paramref name="to"/> (в пределах [0, Length]).</summary>
+    public Path2 Sub(double from, double to)
+    {
+        from = Math.Max(0, from);
+        to = Math.Min(Length, to);
+        if (to - from <= Tolerance.Eps)
+        {
+            throw new GeometryException($"Пустой участок пути: {from} … {to}.");
+        }
+
+        var parts = new List<Segment>();
+        for (var i = 0; i < _segments.Length; i++)
+        {
+            var a = Math.Max(from, _starts[i]) - _starts[i];
+            var b = Math.Min(to, _starts[i] + _segments[i].Length) - _starts[i];
+            if (b - a > Tolerance.Eps)
+            {
+                parts.Add(parts.Count == 0 && Tolerance.IsZero(a) && Tolerance.AreEqual(b, _segments[i].Length)
+                    ? _segments[i]
+                    : _segments[i].Sub(a, b));
+            }
+        }
+
+        return new Path2(parts);
+    }
+
+    /// <summary>Расстояние вдоль пути до ближайшей к <paramref name="p"/> точки.</summary>
+    public double ClosestParameter(Vec2 p)
+    {
+        var best = 0.0;
+        var bestDist = double.PositiveInfinity;
+        for (var i = 0; i < _segments.Length; i++)
+        {
+            var local = _segments[i].ClosestParameter(p);
+            var d = _segments[i].PointAt(local).DistanceTo(p);
+            if (d < bestDist - 1e-12)
+            {
+                bestDist = d;
+                best = _starts[i] + local;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>Расстояния вдоль пути до точек пересечения с элементом <paramref name="other"/>, по возрастанию.</summary>
+    public IReadOnlyList<double> IntersectionParameters(Segment other)
+    {
+        var result = new List<double>();
+        for (var i = 0; i < _segments.Length; i++)
+        {
+            foreach (var p in Intersections.Of(_segments[i], other))
+            {
+                var s = _starts[i] + _segments[i].ClosestParameter(p);
+                if (!result.Any(r => Math.Abs(r - s) <= Tolerance.Eps))
+                {
+                    result.Add(s);
+                }
+            }
+        }
+
+        result.Sort();
+        return result;
+    }
+
+    /// <summary>Путь без участков <paramref name="removed"/> (интервалы расстояний); оставшиеся куски по порядку.</summary>
+    public IReadOnlyList<Path2> Without(IEnumerable<(double From, double To)> removed)
+    {
+        var cuts = removed.Select(r => (From: Math.Max(0, Math.Min(r.From, r.To)), To: Math.Min(Length, Math.Max(r.From, r.To))))
+            .Where(r => r.To > r.From).OrderBy(r => r.From).ToList();
+        var result = new List<Path2>();
+        var position = 0.0;
+        foreach (var (from, to) in cuts)
+        {
+            if (from - position > Tolerance.Eps)
+            {
+                result.Add(Sub(position, from));
+            }
+
+            position = Math.Max(position, to);
+        }
+
+        if (Length - position > Tolerance.Eps)
+        {
+            result.Add(position <= 0 ? this : Sub(position, Length));
+        }
+
+        return result;
+    }
+
+    /// <summary>Соседние отрезки на одной прямой и дуги одной окружности объединяются.</summary>
+    public Path2 Simplified()
+    {
+        var result = new List<Segment> { _segments[0] };
+        for (var i = 1; i < _segments.Length; i++)
+        {
+            var prev = result[result.Count - 1];
+            var next = _segments[i];
+            Segment? merged = (prev, next) switch
+            {
+                (LineSeg a, LineSeg b) when Math.Abs(a.Direction.Cross(b.Direction)) <= 1e-9 && a.Direction.Dot(b.Direction) > 0
+                    => new LineSeg(a.Start, b.End),
+                (ArcSeg a, ArcSeg b) when a.Center.AlmostEquals(b.Center) && Tolerance.AreEqual(a.Radius, b.Radius) && a.Sign == b.Sign
+                                          && Math.Abs(a.Sweep + b.Sweep) < Angles.TwoPi - 1e-9
+                    => new ArcSeg(a.Center, a.Radius, a.StartAngle, a.Sweep + b.Sweep),
+                _ => null,
+            };
+
+            if (merged is not null)
+            {
+                result[result.Count - 1] = merged;
+            }
+            else
+            {
+                result.Add(next);
+            }
+        }
+
+        return result.Count == _segments.Length ? this : new Path2(result);
     }
 
     public Path2 Reversed() => new(_segments.Reverse().Select(s => s.Reversed()));
