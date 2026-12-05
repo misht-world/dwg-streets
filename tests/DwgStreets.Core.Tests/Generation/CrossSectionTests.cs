@@ -86,6 +86,22 @@ public class CrossSectionTests
     }
 
     [Fact]
+    public void LeftPocketRunsAgainstStationing()
+    {
+        // Слева движение против пикетажа: въезд у ПК 150, площадка 130 … 100, выезд к ПК 90.
+        var pocket = new BusPocket(150, 20, 30, 10, 3, 2) { Side = Side.Left };
+        Assert.Equal((90.0, 150.0), (pocket.StartStation, pocket.EndStation));
+        var cs = CrossSection.Build(new Road("r", "", EventSnapshotTests.PocketTemplate()) { Events = new RoadEvent[] { pocket } }, 200);
+        var slot = cs.Left.Single(s => s.Default.Lane?.Usage == LaneUsage.BusShared);
+        Near.Equal(1.5, slot.Width.At(95));
+        Near.Equal(3, slot.Width.At(115));
+        Near.Equal(1.5, slot.Width.At(140));
+        var platform = Assert.Single(cs.Platforms);
+        Near.Equal(100, platform.From);
+        Near.Equal(130, platform.To);
+    }
+
+    [Fact]
     public void PocketNextToBusLaneWarns()
     {
         var road = new Road("r", "", SampleTemplates.FourLane())

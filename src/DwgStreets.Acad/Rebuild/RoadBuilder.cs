@@ -39,7 +39,7 @@ internal static class RoadBuilder
         road = road with { AxisHandle = handle };
 
         var path = GeometryConvert.ToPath2(axis);
-        var geometry = RoadGenerator.Generate(path, road.Template);
+        var geometry = RoadGenerator.Generate(path, road);
 
         var (layers, roadLayer) = LayerManager.Ensure(tr, db, config);
         var reference = FindReference(tr, db, road.OutputBlockHandle);

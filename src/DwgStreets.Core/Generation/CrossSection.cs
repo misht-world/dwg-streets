@@ -133,6 +133,10 @@ public sealed class CrossSection
     public SlotAttr AttrAt(Slot slot, double d) =>
         slot.ByTemplate.TryGetValue(TemplateIndexAt(d), out var attr) ? attr : slot.Default;
 
+    /// <summary>Индекс элемента слота на стороне в шаблоне, действующем на <paramref name="d"/>; <c>null</c> — слот добавлен событием или там отсутствует.</summary>
+    public int? ElementIndexAt(Slot slot, double d) =>
+        slot.ByTemplate.TryGetValue(TemplateIndexAt(d), out var attr) ? attr.ElementIndex : null;
+
     /// <summary>
     /// Что находится в точке поперечника: сторона, слот, индекс элемента на стороне в действующем шаблоне.
     /// <c>null</c> — за пределами улицы.
@@ -376,10 +380,10 @@ public sealed class CrossSection
                     AddWidening(w, D(w.From), D(w.To), label);
                     break;
                 case BusPocket p:
-                    AddPocket(p, D(p.Station), label);
+                    AddPocket(p, D(p.StartStation), label);
                     break;
                 case BusStopOnLane s:
-                    AddStopOnLane(s, D(s.Station), label);
+                    AddStopOnLane(s, D(s.StartStation), label);
                     break;
                 case Driveway dw:
                     _driveways.Add(new DrivewayAt(dw, D(dw.Station)));
@@ -508,22 +512,26 @@ public sealed class CrossSection
 
     private void AddPocket(BusPocket p, double start, string label)
     {
-        var end = start + p.Approach + p.Platform + p.Exit;
-        var main = MainCarriageway(p.Side, start + p.Approach + (p.Platform / 2));
+        // По ходу движения: въезд, площадка, выезд. Слева движение против пикетажа — отгоны меняются местами.
+        var first = p.Side == Side.Right ? p.Approach : p.Exit;
+        var end = start + p.Length;
+        var platformFrom = start + first;
+        var platformTo = platformFrom + p.Platform;
+        var main = MainCarriageway(p.Side, (platformFrom + platformTo) / 2);
         if (main is null || !(p.Width > 0))
         {
             _warnings.Add($"{label}: нет проезжей части или нулевая ширина, пропущено.");
             return;
         }
 
-        var outerLane = main.LastOrDefault(s => s.Default.Lane is not null && s.Width.At(start + p.Approach) > Tolerance.Eps);
-        if (outerLane is not null && AttrAt(outerLane, start + p.Approach).Lane?.Usage is LaneUsage.BusDedicated or LaneUsage.TramShared)
+        var outerLane = main.LastOrDefault(s => s.Default.Lane is not null && s.Width.At(platformFrom) > Tolerance.Eps);
+        if (outerLane is not null && AttrAt(outerLane, platformFrom).Lane?.Usage is LaneUsage.BusDedicated or LaneUsage.TramShared)
         {
             _warnings.Add($"{label}: крайняя полоса — выделенная/трамвайная, карман не нужен (остановка на полосе).");
         }
 
         var list = _slots[p.Side];
-        var shape = PiecewiseLinear.Trapezoid(start, start + p.Approach, start + p.Approach + p.Platform, end, p.Width);
+        var shape = PiecewiseLinear.Trapezoid(start, platformFrom, platformTo, end, p.Width);
         var slot = NewEventSlot(p.Side, ElementType.Carriageway, main[0].Group, shape, main[0].Default.Element, new Lane(p.Width, LaneUsage.BusShared));
         var at = list.IndexOf(main[main.Count - 1]) + 1;
         list.Insert(at, slot);
@@ -533,7 +541,7 @@ public sealed class CrossSection
 
         if (p.PlatformWidth > 0 && p.Platform > 0)
         {
-            _platforms.Add(new PlatformOverlay(p.Side, start + p.Approach, start + p.Approach + p.Platform, slot, p.PlatformWidth));
+            _platforms.Add(new PlatformOverlay(p.Side, platformFrom, platformTo, slot, p.PlatformWidth));
         }
     }
 

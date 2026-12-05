@@ -49,25 +49,31 @@ public sealed record Widening(double From, double To, int ElementIndex, double W
 }
 
 /// <summary>
-/// Автобусный карман у внешней кромки крайней основной проезжей части. Начало отгона — <see cref="Station"/>;
-/// далее отгон въезда, площадка, отгон выезда. Карман занимает соседний газон (если хватает ширины),
+/// Автобусный карман у внешней кромки крайней основной проезжей части. <see cref="Station"/> — начало отгона въезда
+/// по ходу движения: справа карман идёт в сторону роста пикета, слева — в сторону убывания (правостороннее движение).
+/// Далее отгон въезда, площадка, отгон выезда. Карман занимает соседний газон (если хватает ширины),
 /// иначе внешние элементы сдвигаются наружу.
 /// </summary>
 public sealed record BusPocket(double Station, double Approach, double Platform, double Exit, double Width, double PlatformWidth) : RoadEvent
 {
-    public override double StartStation => Station;
+    public double Length => Approach + Platform + Exit;
 
-    public override double EndStation => Station + Approach + Platform + Exit;
+    public override double StartStation => Side == Side.Right ? Station : Station - Length;
+
+    public override double EndStation => Side == Side.Right ? Station + Length : Station;
 
     public override string Title => "Карман";
 }
 
-/// <summary>Остановка на полосе: посадочная площадка у внешней кромки проезжей части на [Station, Station + Length].</summary>
+/// <summary>
+/// Остановка на полосе: посадочная площадка у внешней кромки проезжей части длиной <see cref="Length"/>
+/// от <see cref="Station"/> по ходу движения (слева — в сторону убывания пикета).
+/// </summary>
 public sealed record BusStopOnLane(double Station, double Length, double PlatformWidth) : RoadEvent
 {
-    public override double StartStation => Station;
+    public override double StartStation => Side == Side.Right ? Station : Station - Length;
 
-    public override double EndStation => Station + Length;
+    public override double EndStation => Side == Side.Right ? Station + Length : Station;
 
     public override string Title => "Остановка на полосе";
 }

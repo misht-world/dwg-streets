@@ -28,6 +28,12 @@
         <Command Global="SF_TEMPLATE" Local="SF_TEMPLATE" />
         <Command Global="SF_AXIS" Local="SF_AXIS" />
         <Command Global="SF_STATION" Local="SF_STATION" />
+        <Command Global="SF_REGION" Local="SF_REGION" />
+        <Command Global="SF_WIDEN" Local="SF_WIDEN" />
+        <Command Global="SF_STOP" Local="SF_STOP" />
+        <Command Global="SF_SIDEROAD" Local="SF_SIDEROAD" />
+        <Command Global="SF_DRIVEWAY" Local="SF_DRIVEWAY" />
+        <Command Global="SF_EVENTS" Local="SF_EVENTS" />
       </Commands>
     </ComponentEntry>
   </Components>
@@ -47,6 +53,12 @@
         <Command Global="SF_TEMPLATE" Local="SF_TEMPLATE" />
         <Command Global="SF_AXIS" Local="SF_AXIS" />
         <Command Global="SF_STATION" Local="SF_STATION" />
+        <Command Global="SF_REGION" Local="SF_REGION" />
+        <Command Global="SF_WIDEN" Local="SF_WIDEN" />
+        <Command Global="SF_STOP" Local="SF_STOP" />
+        <Command Global="SF_SIDEROAD" Local="SF_SIDEROAD" />
+        <Command Global="SF_DRIVEWAY" Local="SF_DRIVEWAY" />
+        <Command Global="SF_EVENTS" Local="SF_EVENTS" />
       </Commands>
     </ComponentEntry>
   </Components>

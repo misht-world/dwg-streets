@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.EditorInput;
@@ -33,39 +32,12 @@ public sealed class RoadCommands
             return;
         }
 
-        var library = Templates.Load();
-        foreach (var error in library.Errors)
-        {
-            ed.WriteMessage("\nШаблон пропущен: " + error);
-        }
-
-        var templates = library.Templates;
-        if (templates.Count == 0)
-        {
-            ed.WriteMessage($"\nНет шаблонов. Положите *.json в {DataPaths.UserTemplates}.");
-            return;
-        }
-
-        ed.WriteMessage("\nШаблоны:");
-        for (var i = 0; i < templates.Count; i++)
-        {
-            ed.WriteMessage(string.Format(CultureInfo.InvariantCulture, "\n  {0}. {1} — {2:0.##} м", i + 1, templates[i].Name, templates[i].TotalWidth));
-        }
-
-        var number = ed.GetInteger(new PromptIntegerOptions($"\nНомер шаблона <1>: ")
-        {
-            AllowNone = true,
-            LowerLimit = 1,
-            UpperLimit = templates.Count,
-            DefaultValue = 1,
-            UseDefaultValue = true,
-        });
-        if (number.Status != PromptStatus.OK)
+        var template = TemplatePicker.Pick(ed);
+        if (template is null)
         {
             return;
         }
 
-        var template = templates[number.Value - 1];
         var nameResult = ed.GetString(new PromptStringOptions("\nНазвание улицы <Улица>: ") { AllowSpaces = true });
         if (nameResult.Status is not (PromptStatus.OK or PromptStatus.None))
         {

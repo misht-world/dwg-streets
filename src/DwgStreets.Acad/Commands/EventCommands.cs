@@ -1,0 +1,485 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Autodesk.AutoCAD.ApplicationServices;
+using Autodesk.AutoCAD.EditorInput;
+using Autodesk.AutoCAD.Runtime;
+using DwgStreets.Acad.Convert;
+using DwgStreets.Acad.Display;
+using DwgStreets.Acad.Rebuild;
+using DwgStreets.Core.Generation;
+using DwgStreets.Core.Geometry;
+using DwgStreets.Core.Model;
+using DwgStreets.UI.Palette;
+using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
+using static DwgStreets.Acad.Commands.Prompts;
+
+[assembly: CommandClass(typeof(DwgStreets.Acad.Commands.EventCommands))]
+
+namespace DwgStreets.Acad.Commands;
+
+/// <summary>
+/// Участки и события по длине: SF_REGION, SF_WIDEN, SF_STOP, SF_SIDEROAD, SF_DRIVEWAY, SF_EVENTS.
+/// Пикеты указываются точкой на плане (проецируется на ось) или вводом с клавиатуры; сторона — по точке.
+/// </summary>
+public sealed class EventCommands
+{
+    [CommandMethod("DWGSTREETS", "SF_REGION", CommandFlags.Modal)]
+    public void Region()
+    {
+        if (Start() is not { } started)
+        {
+            return;
+        }
+
+        var (doc, ed, road) = started;
+
+        var a = Station(ed, road.Alignment, "Начало участка", null, road.Elevation);
+        if (a is null)
+        {
+            return;
+        }
+
+        var b = Station(ed, road.Alignment, "Конец участка", a.Value.Point, road.Elevation);
+        if (b is null)
+        {
+            return;
+        }
+
+        var (from, to) = Order(a.Value.Station, b.Value.Station);
+        var template = TemplatePicker.Pick(ed, "Шаблон участка");
+        if (template is null)
+        {
+            return;
+        }
+
+        var tIn = Number(ed, "Отгон в начале участка, м (0 — скачок)", "region.in");
+        var tOut = tIn is null ? null : Number(ed, "Отгон в конце участка, м", "region.out");
+        if (tIn is null || tOut is null)
+        {
+            return;
+        }
+
+        var region = new Region(from, to, template, tIn.Value, tOut.Value);
+        Apply(doc, road, r =>
+        {
+            var kept = r.Regions.Where(x => x.To <= from + Tolerance.Eps || x.From >= to - Tolerance.Eps).ToList();
+            if (kept.Count < r.Regions.Count)
+            {
+                ed.WriteMessage($"\nЗаменены перекрывающиеся участки: {r.Regions.Count - kept.Count}.");
+            }
+
+            kept.Add(region);
+            return r with { Regions = kept.OrderBy(x => x.From).ToArray() };
+        });
+        ed.WriteMessage(Invariant("\nУчасток {0} … {1}: «{2}».", StationFormat.Format(from), StationFormat.Format(to), template.Name));
+    }
+
+    [CommandMethod("DWGSTREETS", "SF_WIDEN", CommandFlags.Modal)]
+    public void Widen()
+    {
+        if (Start() is not { } started)
+        {
+            return;
+        }
+
+        var (doc, ed, road) = started;
+
+        var a = Station(ed, road.Alignment, "Точка на уширяемом элементе в начале уширения", null, road.Elevation);
+        if (a is null)
+        {
+            return;
+        }
+
+        if (road.Section.ElementAt(road.Distance(a.Value.Station), a.Value.Offset) is not var (slot, attr))
+        {
+            ed.WriteMessage("\nТочка вне поперечника улицы.");
+            return;
+        }
+
+        var b = Station(ed, road.Alignment, "Конец уширения", a.Value.Point, road.Elevation);
+        if (b is null)
+        {
+            return;
+        }
+
+        var (from, to) = Order(a.Value.Station, b.Value.Station);
+        if (road.Section.ElementIndexAt(slot, road.Distance(from)) is not { } index)
+        {
+            ed.WriteMessage("\nЭтот элемент добавлен событием (карман, боковой проезд). Укажите элемент шаблона.");
+            return;
+        }
+
+        var mode = WideningMode.Element;
+        double? fallback = null;
+        if (slot.Type == ElementType.Carriageway)
+        {
+            var kw = Keyword(ed, "Новая полоса", "Outer", ("Outer", "Снаружи"), ("Inner", "УОси"));
+            if (kw is null)
+            {
+                return;
+            }
+
+            mode = kw == "Inner" ? WideningMode.LaneInner : WideningMode.LaneOuter;
+            fallback = attr.Lane?.Width;
+        }
+
+        ed.WriteMessage($"\nУширяется: {Labels.Of(slot.Type)} {Side(a.Value.Offset)}, элемент №{index + 1}.");
+        var width = Number(ed, mode == WideningMode.Element ? "На сколько уширить, м" : "Ширина полосы, м", "widen.width." + mode, fallback, allowZero: false);
+        var tIn = width is null ? null : Number(ed, "Отгон в начале (меньший пикет), м", "widen.in");
+        var tOut = tIn is null ? null : Number(ed, "Отгон в конце (больший пикет), м", "widen.out");
+        if (width is null || tIn is null || tOut is null)
+        {
+            return;
+        }
+
+        Add(doc, road, new Widening(from, to, index, width.Value, tIn.Value, tOut.Value, mode) { Side = slot.Side });
+    }
+
+    [CommandMethod("DWGSTREETS", "SF_STOP", CommandFlags.Modal)]
+    public void Stop()
+    {
+        if (Start() is not { } started)
+        {
+            return;
+        }
+
+        var (doc, ed, road) = started;
+
+        var p = Station(ed, road.Alignment, "Начало остановки по ходу движения (сторона — по точке)", null, road.Elevation);
+        if (p is null)
+        {
+            return;
+        }
+
+        var side = p.Value.Offset >= 0 ? Core.Model.Side.Left : Core.Model.Side.Right;
+        var d = road.Distance(p.Value.Station);
+        var outerLane = road.Section.OutermostCarriagewayAt(side, d).LastOrDefault(s => s.Width.At(d) > Tolerance.Eps);
+        var lane = outerLane is null ? null : road.Section.AttrAt(outerLane, d).Lane;
+        if (lane is null)
+        {
+            ed.WriteMessage("\nНа этой стороне нет проезжей части.");
+            return;
+        }
+
+        var onLane = lane.Usage is LaneUsage.BusDedicated or LaneUsage.TramShared;
+        var kind = Keyword(ed, "Тип остановки", onLane ? "OnLane" : "Pocket", ("Pocket", "Карман"), ("OnLane", "НаПолосе"));
+        if (kind is null)
+        {
+            return;
+        }
+
+        if (kind == "Pocket")
+        {
+            var width = Number(ed, "Ширина кармана, м", "pocket.width", lane.Width, allowZero: false);
+            var approach = width is null ? null : Number(ed, "Длина отгона въезда, м", "pocket.approach");
+            var platform = approach is null ? null : Number(ed, "Длина посадочной площадки, м", "pocket.platform", allowZero: false);
+            var exit = platform is null ? null : Number(ed, "Длина отгона выезда, м", "pocket.exit");
+            var platformWidth = exit is null ? null : Number(ed, "Ширина посадочной площадки, м (0 — не рисовать)", "stop.platformWidth");
+            if (platformWidth is null)
+            {
+                return;
+            }
+
+            Add(doc, road, new BusPocket(p.Value.Station, approach!.Value, platform!.Value, exit!.Value, width!.Value, platformWidth.Value) { Side = side });
+        }
+        else
+        {
+            var length = Number(ed, "Длина посадочной площадки, м", "stop.length", allowZero: false);
+            var platformWidth = length is null ? null : Number(ed, "Ширина посадочной площадки, м", "stop.platformWidth", allowZero: false);
+            if (platformWidth is null)
+            {
+                return;
+            }
+
+            Add(doc, road, new BusStopOnLane(p.Value.Station, length!.Value, platformWidth.Value) { Side = side });
+        }
+    }
+
+    [CommandMethod("DWGSTREETS", "SF_SIDEROAD", CommandFlags.Modal)]
+    public void SideRoad()
+    {
+        if (Start() is not { } started)
+        {
+            return;
+        }
+
+        var (doc, ed, road) = started;
+
+        var a = Station(ed, road.Alignment, "Начало бокового проезда (сторона — по точке)", null, road.Elevation);
+        if (a is null)
+        {
+            return;
+        }
+
+        var b = Station(ed, road.Alignment, "Конец бокового проезда", a.Value.Point, road.Elevation);
+        if (b is null)
+        {
+            return;
+        }
+
+        var (from, to) = Order(a.Value.Station, b.Value.Station);
+        var side = a.Value.Offset >= 0 ? Core.Model.Side.Left : Core.Model.Side.Right;
+        var d = road.Distance((from + to) / 2);
+        var outerLane = road.Section.OutermostCarriagewayAt(side, d).LastOrDefault();
+        var laneHint = outerLane is null ? null : road.Section.AttrAt(outerLane, d).Lane?.Width;
+
+        var separator = Number(ed, "Ширина разделительной полосы, м", "side.separator");
+        var count = separator is null ? null : Integer(ed, "Число полос", "side.lanes", 1, 1, 4);
+        var laneWidth = count is null ? null : Number(ed, "Ширина полосы, м", "side.laneWidth", laneHint, allowZero: false);
+        var tIn = laneWidth is null ? null : Number(ed, "Отгон в начале, м", "side.in");
+        var tOut = tIn is null ? null : Number(ed, "Отгон в конце, м", "side.out");
+        if (tOut is null)
+        {
+            return;
+        }
+
+        var lanes = Enumerable.Range(0, count!.Value).Select(_ => new Lane(laneWidth!.Value)).ToArray();
+        Add(doc, road, new SideRoad(from, to, separator!.Value, lanes, tIn!.Value, tOut.Value) { Side = side });
+    }
+
+    [CommandMethod("DWGSTREETS", "SF_DRIVEWAY", CommandFlags.Modal)]
+    public void Driveway()
+    {
+        if (Start() is not { } started)
+        {
+            return;
+        }
+
+        var (doc, ed, road) = started;
+
+        var width = Number(ed, "Ширина проезда, м", "dw.width", allowZero: false);
+        var radius = width is null ? null : Number(ed, "Радиус закругления кромок, м (0 — без закругления)", "dw.radius");
+        if (radius is null)
+        {
+            return;
+        }
+
+        var angle = 90.0;
+        var through = true;
+        var added = 0;
+        using var markers = new TransientMarkers(ed, road.Elevation);
+        while (true)
+        {
+            var options = new PromptPointOptions(
+                Invariant(
+                    "\nОсь проезда у кромки ({0:0.##} м, R {1:0.##}, {2}) или [Ширина/Радиус/Угол/Тротуар] <выход>: ",
+                    width!.Value,
+                    radius.Value,
+                    through ? "тротуар сквозной" : "тротуар прерывается"),
+                "Width Radius Angle Sidewalk")
+            {
+                AllowNone = true,
+            };
+            var result = ed.GetPoint(options);
+            if (result.Status == PromptStatus.Keyword)
+            {
+                switch (result.StringResult)
+                {
+                    case "Width":
+                        width = Number(ed, "Ширина проезда, м", "dw.width", width, allowZero: false) ?? width;
+                        break;
+                    case "Radius":
+                        radius = Number(ed, "Радиус закругления, м", "dw.radius", radius) ?? radius;
+                        break;
+                    case "Angle":
+                        angle = Number(ed, "Угол к направлению пикетажа, ° (90 — перпендикулярно)", "dw.angle", angle) ?? angle;
+                        break;
+                    case "Sidewalk":
+                        through = Keyword(ed, "Тротуар через проезд", through ? "Through" : "Cut", ("Through", "Сквозной"), ("Cut", "Прерывается")) is not "Cut";
+                        break;
+                }
+
+                continue;
+            }
+
+            if (result.Status != PromptStatus.OK)
+            {
+                break;
+            }
+
+            var p = result.Value.TransformBy(ed.CurrentUserCoordinateSystem).ToVec2();
+            var r = road.Alignment.Project(p);
+            if (r.Position != StationPosition.Within || Tolerance.IsZero(r.Offset))
+            {
+                ed.WriteMessage("\nУкажите точку сбоку от оси, в пределах её длины.");
+                continue;
+            }
+
+            // Направление: вторая точка или Enter — под текущим углом.
+            var dirOptions = new PromptPointOptions(Invariant("\nНаправление проезда (точка) <{0:0.#}°>: ", angle))
+            {
+                AllowNone = true,
+                UseBasePoint = true,
+                BasePoint = result.Value,
+            };
+            var dirResult = ed.GetPoint(dirOptions);
+            if (dirResult.Status is PromptStatus.Cancel)
+            {
+                break;
+            }
+
+            var thisAngle = angle;
+            if (dirResult.Status == PromptStatus.OK)
+            {
+                var v = dirResult.Value.TransformBy(ed.CurrentUserCoordinateSystem).ToVec2() - p;
+                var t = road.Alignment.DirectionAt(r.Station);
+                var n = t.PerpLeft * Math.Sign(r.Offset);
+                var a = Math.Atan2(v.Dot(n), v.Dot(t)) * 180 / Math.PI;
+                if (a < 15 || a > 165)
+                {
+                    ed.WriteMessage("\nНаправление должно уходить от оси наружу (угол 15…165°). Взят текущий угол.");
+                }
+                else
+                {
+                    thisAngle = Math.Round(a, 1);
+                }
+            }
+
+            var side = r.Offset > 0 ? Core.Model.Side.Left : Core.Model.Side.Right;
+            Add(doc, road, new Core.Model.Driveway(r.Station, width.Value, radius.Value, thisAngle, through) { Side = side }, quiet: true);
+            markers.Point(r.AxisPoint, TransientMarkers.Yellow);
+            added++;
+            ed.WriteMessage(Invariant("\nПримыкание {0} {1}, {2:0.#}°.", StationFormat.Format(r.Station), Prompts.Side(r.Offset), thisAngle));
+        }
+
+        ed.WriteMessage($"\nДобавлено примыканий: {added}.");
+    }
+
+    [CommandMethod("DWGSTREETS", "SF_EVENTS", CommandFlags.Modal)]
+    public void Events()
+    {
+        if (Start() is not { } started)
+        {
+            return;
+        }
+
+        var (doc, ed, road) = started;
+
+        using var markers = new TransientMarkers(ed, road.Elevation);
+        var current = road.Road;
+        while (true)
+        {
+            markers.Clear();
+            var items = Items(current);
+            if (items.Count == 0)
+            {
+                ed.WriteMessage("\nУ дороги нет участков и событий.");
+                return;
+            }
+
+            ed.WriteMessage($"\n«{current.Name}»: участки и события");
+            foreach (var item in items)
+            {
+                ed.WriteMessage($"\n  {item.Key}. {item.Text}");
+                if (road.Alignment.Contains(item.Station))
+                {
+                    var at = road.Alignment.PointAt(item.Station);
+                    markers.Point(at, TransientMarkers.Yellow);
+                    markers.Text(at + (road.Alignment.DirectionAt(item.Station).PerpLeft * markers.Size), item.Key, TransientMarkers.Yellow);
+                }
+            }
+
+            var input = ed.GetString(new PromptStringOptions("\nНомер для удаления (например, 2 или У1), * — всё <выход>: ") { AllowSpaces = false });
+            if (input.Status != PromptStatus.OK || string.IsNullOrWhiteSpace(input.StringResult))
+            {
+                return;
+            }
+
+            var key = input.StringResult.Trim().ToUpperInvariant();
+            if (key == "*")
+            {
+                if (Keyword(ed, "Удалить все участки и события?", "No", ("Yes", "Да"), ("No", "Нет")) != "Yes")
+                {
+                    continue;
+                }
+
+                current = Apply(doc, road, r => r with { Regions = Array.Empty<Region>(), Events = Array.Empty<RoadEvent>() }) ?? current;
+                continue;
+            }
+
+            var target = items.FirstOrDefault(i => i.Key.ToUpperInvariant() == key);
+            if (target is null)
+            {
+                ed.WriteMessage("\nНет такого номера.");
+                continue;
+            }
+
+            current = Apply(doc, road, r => r with
+            {
+                Regions = r.Regions.Where((_, i) => !(target.IsRegion && i == target.Index)).ToArray(),
+                Events = r.Events.Where((_, i) => !(!target.IsRegion && i == target.Index)).ToArray(),
+            }) ?? current;
+            ed.WriteMessage($"\nУдалено: {target.Text}");
+        }
+    }
+
+    // ---------------- общее ----------------
+
+    /// <summary>Строка списка: <see cref="Index"/> — позиция в road.Regions (участок) или road.Events.</summary>
+    private sealed record Item(string Key, string Text, double Station, bool IsRegion, int Index);
+
+    private static List<Item> Items(Road road)
+    {
+        var items = new List<Item>();
+        for (var i = 0; i < road.Regions.Count; i++)
+        {
+            var r = road.Regions[i];
+            items.Add(new Item(
+                "У" + (i + 1),
+                Invariant("Участок {0} … {1}: «{2}», отгоны {3:0.##} / {4:0.##} м", StationFormat.Format(r.From), StationFormat.Format(r.To), r.Template.Name, r.TransitionIn, r.TransitionOut),
+                r.From,
+                true,
+                i));
+        }
+
+        var events = road.Events.Select((e, index) => (e, index)).OrderBy(p => p.e.StartStation).ToList();
+        for (var i = 0; i < events.Count; i++)
+        {
+            var (e, index) = events[i];
+            items.Add(new Item((i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), Describe(e), e.StartStation, false, index));
+        }
+
+        return items;
+    }
+
+    private static string Describe(RoadEvent e)
+    {
+        var side = e.Side == Core.Model.Side.Left ? "слева" : "справа";
+        return e switch
+        {
+            Widening w => Invariant("{0} {1}, {2} … {3}, элемент №{4}, {5:0.##} м", w.Title, side, StationFormat.Format(w.From), StationFormat.Format(w.To), w.ElementIndex + 1, w.Width),
+            BusPocket p => Invariant("Карман {0}, {1} … {2}, ширина {3:0.##} м", side, StationFormat.Format(p.StartStation), StationFormat.Format(p.EndStation), p.Width),
+            BusStopOnLane s => Invariant("Остановка на полосе {0}, {1} … {2}", side, StationFormat.Format(s.StartStation), StationFormat.Format(s.EndStation)),
+            Core.Model.SideRoad r => Invariant("Боковой проезд {0}, {1} … {2}, полос {3}", side, StationFormat.Format(r.From), StationFormat.Format(r.To), r.Lanes.Count),
+            Core.Model.Driveway d => Invariant("Примыкание {0}, {1}, ширина {2:0.##} м, R {3:0.##} м, {4:0.#}°{5}", side, StationFormat.Format(d.Station), d.Width, d.Radius, d.Angle, d.ThroughSidewalk ? ", тротуар сквозной" : string.Empty),
+            _ => e.Title,
+        };
+    }
+
+    private static (Document Doc, Editor Ed, PickedRoad Road)? Start()
+    {
+        var doc = AcApp.DocumentManager.MdiActiveDocument;
+        if (doc is null)
+        {
+            return null;
+        }
+
+        var road = RoadPicker.Pick(doc);
+        return road is null ? null : (doc, doc.Editor, road);
+    }
+
+    private static (double From, double To) Order(double a, double b) => a <= b ? (a, b) : (b, a);
+
+    private static void Add(Document doc, PickedRoad road, RoadEvent e, bool quiet = false)
+    {
+        if (Apply(doc, road, r => r with { Events = r.Events.Append(e).ToArray() }) is not null && !quiet)
+        {
+            doc.Editor.WriteMessage($"\nДобавлено: {Describe(e)}.");
+        }
+    }
+
+    /// <summary>Изменить модель дороги и перестроить; модель читается заново из чертежа.</summary>
+    private static Road? Apply(Document doc, PickedRoad road, Func<Road, Road> change) =>
+        RoadService.Assign(doc, road.AxisId, existing => change(existing ?? road.Road))?.Road;
+}
