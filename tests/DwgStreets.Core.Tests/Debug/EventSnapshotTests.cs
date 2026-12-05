@@ -84,8 +84,8 @@ public class EventSnapshotTests
             EndEnd = end,
             LaneLength = 70,
             LaneTaper = 30,
-            EntryLength = 20,
-            EntryRadius = 15,
+            EntryAngle = 146,
+            EntryRadius = 12,
             IslandRadius = 1,
             BikeGap = 0.75,
         };
@@ -115,7 +115,7 @@ public class EventSnapshotTests
             Events = new RoadEvent[] { TypicalSideRoad(130, 180, SideRoadEnd.Lane, SideRoadEnd.Plain) with { Side = Side.Right } },
         };
         Snapshot.Match("event_side_road_entry", RoadSnapshotTests.Render(
-            "Въезд на боковой проезд справа: сужение 30, полоса 70, косой заезд 20 (R 15), торец островка R 1", axis, road));
+            "Въезд на боковой проезд справа: сужение 30, полоса 70, косой заезд под 146° (R 12), торец островка R 1", axis, road));
     }
 
     [Fact]

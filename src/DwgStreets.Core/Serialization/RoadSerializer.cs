@@ -11,7 +11,7 @@ namespace DwgStreets.Core.Serialization;
 /// </summary>
 public static class RoadSerializer
 {
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
 
     /// <summary>Миграции: ключ — версия, ИЗ которой мигрируем.</summary>
     private static readonly Dictionary<int, Func<JsonObject, JsonObject>> Migrations = new()
@@ -50,6 +50,26 @@ public static class RoadSerializer
             foreach (var t in templates.Where(t => t is not null && !t.Has("minAxisRadius")))
             {
                 t!["minAxisRadius"] = JsonNull.Instance;
+            }
+
+            return o;
+        },
+
+        // v4 → v5: у уширения — радиус скругления кромки (в старых нет); косой заезд бокового проезда задаётся углом
+        // (по умолчанию 146°) вместо длины — длина «entryLength» больше не читается.
+        [4] = o =>
+        {
+            foreach (var e in o.OptArray("events").Objects)
+            {
+                switch (e.OptString("kind"))
+                {
+                    case "widening":
+                        e["radius"] ??= new JsonNumber(0);
+                        break;
+                    case "sideRoad":
+                        e["entryAngle"] ??= new JsonNumber(SideRoad.DefaultEntryAngle);
+                        break;
+                }
             }
 
             return o;

@@ -263,6 +263,7 @@ public sealed class EventItemViewModel : Observable
             new FieldViewModel("element", "Элемент №", FieldKind.Integer, w.ElementIndex.ToString(CultureInfo.InvariantCulture)),
             Num("in", "Отгон в начале, м", w.TransitionIn),
             Num("out", "Отгон в конце, м", w.TransitionOut),
+            Num("radius", "Радиус скругления кромки, м", w.Radius),
         }),
         BusPocket p => new(p, "Карман", new[]
         {
@@ -294,7 +295,7 @@ public sealed class EventItemViewModel : Observable
             Num("out", "Отгон в конце, м", r.TransitionOut),
             Num("laneLength", "Полоса маневрирования, м", r.LaneLength),
             Num("laneTaper", "Сужение полосы, м", r.LaneTaper),
-            Num("entryLength", "Косой заезд, м", r.EntryLength),
+            Num("entryAngle", "Угол косого заезда, °", r.EntryAngle),
             Num("entryRadius", "Радиус заезда, м", r.EntryRadius),
             Num("islandRadius", "Радиус торца островка, м", r.IslandRadius),
             Num("bikeGap", "Отступ от велодорожки, м", r.BikeGap),
@@ -329,7 +330,7 @@ public sealed class EventItemViewModel : Observable
             Widening w => w with
             {
                 From = N("from"), To = N("to"), Side = side, Width = N("width"), ElementIndex = Field("element")!.Integer,
-                TransitionIn = N("in"), TransitionOut = N("out"),
+                TransitionIn = N("in"), TransitionOut = N("out"), Radius = N("radius"),
                 Mode = (WideningMode)Enum.Parse(typeof(WideningMode), Field("mode")!.Choice ?? nameof(WideningMode.LaneOuter)),
             },
             BusPocket p => p with
@@ -344,7 +345,7 @@ public sealed class EventItemViewModel : Observable
                 Lanes = Lanes(r.Lanes, Field("lanes")!.Widths), TransitionIn = N("in"), TransitionOut = N("out"),
                 StartEnd = (SideRoadEnd)Enum.Parse(typeof(SideRoadEnd), Field("startEnd")!.Choice ?? nameof(SideRoadEnd.Taper)),
                 EndEnd = (SideRoadEnd)Enum.Parse(typeof(SideRoadEnd), Field("endEnd")!.Choice ?? nameof(SideRoadEnd.Taper)),
-                LaneLength = N("laneLength"), LaneTaper = N("laneTaper"), EntryLength = N("entryLength"),
+                LaneLength = N("laneLength"), LaneTaper = N("laneTaper"), EntryAngle = N("entryAngle"),
                 EntryRadius = N("entryRadius"), IslandRadius = N("islandRadius"), BikeGap = N("bikeGap"),
             },
             Driveway d => d with

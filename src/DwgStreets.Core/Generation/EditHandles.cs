@@ -58,7 +58,7 @@ public static class EditHandles
         {
             var e = road.Events[i];
             var slot = cs.SlotOf(e);
-            foreach (var (kind, station, across) in Stations(e))
+            foreach (var (kind, station, across) in Stations(e, cs))
             {
                 if (!alignment.Contains(station))
                 {
@@ -94,7 +94,9 @@ public static class EditHandles
 
         // Изменение ширины: сдвиг ручки от оси (плюс — наружу) с учётом того, какую границу она держит.
         var delta = (projected.Offset - handle.Offset) * sign * handle.WidthSign;
-        var changed = Apply(e, handle.Kind, projected.Station, handle.Kind == HandleKind.Move ? projected.Station - handle.Station : 0, delta);
+        var changed = e is SideRoad r && HasEnds(r) && handle.Kind is HandleKind.FullStart or HandleKind.FullEnd
+            ? EntryAngle(road, axis, r, handle.Kind, projected.Station)
+            : Apply(e, handle.Kind, projected.Station, handle.Kind == HandleKind.Move ? projected.Station - handle.Station : 0, delta);
         var events = road.Events.ToArray();
         events[handle.EventIndex] = changed;
         return road with { Events = events };
@@ -102,7 +104,7 @@ public static class EditHandles
 
     // ---------------- положения ----------------
 
-    private static IEnumerable<(HandleKind Kind, double Station, bool Across)> Stations(RoadEvent e)
+    private static IEnumerable<(HandleKind Kind, double Station, bool Across)> Stations(RoadEvent e, CrossSection cs)
     {
         switch (e)
         {
@@ -111,6 +113,21 @@ public static class EditHandles
                 yield return (HandleKind.Start, r.From, false);
                 yield return (HandleKind.Move, (r.From + r.To) / 2, false);
                 yield return (HandleKind.End, r.To, false);
+
+                // Начало косого заезда (излом кромки): вдоль оси — угол заезда.
+                if (cs.EntriesOf(r) is { } entries)
+                {
+                    if (r.StartEnd == SideRoadEnd.Lane && entries.StartLength > Tolerance.Eps)
+                    {
+                        yield return (HandleKind.FullStart, r.From - entries.StartLength, false);
+                    }
+
+                    if (r.EndEnd == SideRoadEnd.Lane && entries.EndLength > Tolerance.Eps)
+                    {
+                        yield return (HandleKind.FullEnd, r.To + entries.EndLength, false);
+                    }
+                }
+
                 break;
             case Widening or BusPocket or SideRoad:
                 var t = TrapezoidOf(e);
@@ -162,6 +179,8 @@ public static class EditHandles
     {
         HandleKind.Start when e is SideRoad { StartEnd: not SideRoadEnd.Taper } => e.Title + ": торец островка (начало)",
         HandleKind.End when e is SideRoad { EndEnd: not SideRoadEnd.Taper } => e.Title + ": торец островка (конец)",
+        HandleKind.FullStart when e is SideRoad { StartEnd: SideRoadEnd.Lane } => e.Title + ": начало косого заезда (вдоль — угол)",
+        HandleKind.FullEnd when e is SideRoad { EndEnd: SideRoadEnd.Lane } => e.Title + ": конец косого выезда (вдоль — угол)",
         HandleKind.Start => e.Title + ": начало отгона",
         HandleKind.FullStart => e is SideRoad ? e.Title + ": конец отгона въезда" : e.Title + ": начало полной ширины (вдоль — отгон, поперёк — ширина)",
         HandleKind.FullEnd => e is SideRoad ? e.Title + ": начало отгона выезда" : e.Title + ": конец полной ширины (вдоль — отгон, поперёк — ширина)",
@@ -275,6 +294,25 @@ public static class EditHandles
             default:
                 return e;
         }
+    }
+
+    /// <summary>Угол заезда по новому началу косого заезда: сдвиг кромки тот же, длина — до торца островка.</summary>
+    private static SideRoad EntryAngle(Road road, Path2 axis, SideRoad r, HandleKind kind, double station)
+    {
+        if (CrossSection.Build(road, axis.Length).EntriesOf(r) is not { } entries)
+        {
+            return r;
+        }
+
+        var rise = kind == HandleKind.FullStart ? entries.StartRise : entries.EndRise;
+        var length = Math.Max(MinWidth, kind == HandleKind.FullStart ? r.From - station : station - r.To);
+        if (rise <= Tolerance.Eps)
+        {
+            return r;
+        }
+
+        var angle = 180 - (Math.Atan2(rise, length) * 180 / Math.PI);
+        return r with { EntryAngle = Math.Round(angle, 1) };
     }
 
     private static bool HasEnds(SideRoad r) => r.StartEnd != SideRoadEnd.Taper || r.EndEnd != SideRoadEnd.Taper;

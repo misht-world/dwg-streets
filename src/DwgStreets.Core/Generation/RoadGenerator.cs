@@ -62,15 +62,19 @@ public static class RoadGenerator
 
         var extra = new List<OutputCurve>();
         RoundCorners(cs, axis, lines, warnings);
+        Roundings.BikeCorners(axis, road, lines, cs.BikeCrossings.Select(c => (c.A, c.B)).ToList(), warnings);
         foreach (var nose in cs.Noses)
         {
             Nose(axis, nose, lines, extra);
         }
 
+        Roundings.WedgeNoses(lines, extra);
         foreach (var crossing in cs.BikeCrossings)
         {
-            BikeCrossing(cs, axis, builder, crossing, lines, extra);
+            BikeCrossing(cs, axis, road, builder, crossing, lines, extra, warnings);
         }
+
+        Roundings.BikeEnds(cs, axis, road, lines, extra, warnings);
 
         foreach (var dw in cs.Driveways)
         {
@@ -128,7 +132,7 @@ public static class RoadGenerator
     {
         foreach (var r in cs.Roundings)
         {
-            var corner = PointAt(axis, r.X, r.Slot.OuterOffset.At(r.X));
+            var corner = PointAt(axis, r.X, (r.Inner ? r.Slot.InnerOffset : r.Slot.OuterOffset).At(r.X));
             var done = false;
             foreach (var line in lines.Where(l => l.Role == Roles.Edge))
             {
@@ -229,28 +233,47 @@ public static class RoadGenerator
     /// Велодорожка на отгоне остановки идёт наискось через тротуар: кромки (и ось) велодорожки — прямыми от прежнего
     /// положения до нового, линии стопки на месте велодорожки убираются, кромки тротуара прерываются там, где по ним идёт велодорожка.
     /// </summary>
-    private static void BikeCrossing(CrossSection cs, Path2 axis, CurveBuilder builder, BikeCrossing c, List<Line> lines, List<OutputCurve> extra)
+    private static void BikeCrossing(CrossSection cs, Path2 axis, Road road, CurveBuilder builder, BikeCrossing c, List<Line> lines, List<OutputCurve> extra, List<string> warnings)
     {
         var (a, b) = (c.A, c.B);
         var (from, to) = c.Outward ? (c.Before, c.Behind) : (c.Behind, c.Before);
         PiecewiseLinear Diagonal(Func<Slot, PiecewiseLinear> edge) => new(new[] { (a, edge(from).At(a)), (b, edge(to).At(b)) });
         var inner = Diagonal(s => s.InnerOffset);
         var outer = Diagonal(s => s.OuterOffset);
-        foreach (var (offset, layer, role) in new[]
-                 {
-                     (inner, OutputLayers.EdgeOf(ElementType.Bike), Roles.Edge),
-                     (outer, OutputLayers.EdgeOf(ElementType.Bike), Roles.Edge),
-                 })
+
+        // Без изломов: дуга — прямая — дуга радиуса велодорожки (касательные к прямым кускам до и после перехода).
+        var rise = Math.Max(Math.Abs(inner.At(b) - inner.At(a)), Math.Abs(outer.At(b) - outer.At(a)));
+        if (rise > Tolerance.Eps && VariableOffset.TwoArcsRadius(b - a, rise) < DesignRadii.BikeMin - Tolerance.Eps)
         {
-            if (builder.Build(offset, a, b) is { } path)
+            var message = string.Format(
+                CultureInfo.InvariantCulture,
+                "Велодорожка у остановки {0} … {1}: переход за тротуар короткий — радиус {2:0.#} м меньше {3:0.#} м.",
+                StationFormat.Format(road.StationStart + a),
+                StationFormat.Format(road.StationStart + b),
+                VariableOffset.TwoArcsRadius(b - a, rise),
+                DesignRadii.BikeMin);
+            if (!warnings.Contains(message))
             {
-                extra.Add(new OutputCurve(path, layer, role));
+                warnings.Add(message);
             }
         }
 
-        if (cs.AttrAt(c.Before, (a + b) / 2).Element.Bidirectional && builder.Build((inner + outer) * 0.5, a, b) is { } center)
+        var shapes = new List<(PiecewiseLinear Offset, OutputLayer Layer, string Role)>
         {
-            extra.Add(new OutputCurve(center, OutputLayer.Bike, Roles.BikeCenter));
+            (inner, OutputLayers.EdgeOf(ElementType.Bike), Roles.Edge),
+            (outer, OutputLayers.EdgeOf(ElementType.Bike), Roles.Edge),
+        };
+        if (cs.AttrAt(c.Before, (a + b) / 2).Element.Bidirectional)
+        {
+            shapes.Add(((inner + outer) * 0.5, OutputLayer.Bike, Roles.BikeCenter));
+        }
+
+        foreach (var (offset, layer, role) in shapes)
+        {
+            if (builder.Build(offset, a, b, DesignRadii.Bike) is { } path)
+            {
+                extra.Add(new OutputCurve(path, layer, role));
+            }
         }
 
         var moving = new HashSet<Slot>(c.Moving);
@@ -696,6 +719,20 @@ public static class RoadGenerator
             try
             {
                 return VariableOffset.Build(_axis, offset, from, to, _shape, _rounded);
+            }
+            catch (GeometryException ex)
+            {
+                Warn(ex);
+                return null;
+            }
+        }
+
+        /// <summary>Кривая смещения, линейный отгон на [<paramref name="from"/>, <paramref name="to"/>] которой скругляется радиусом <paramref name="radius"/>.</summary>
+        public Path2? Build(PiecewiseLinear offset, double from, double to, double radius)
+        {
+            try
+            {
+                return VariableOffset.Build(_axis, offset, from, to, _shape, new[] { new RoundedRamp(from, to, radius) });
             }
             catch (GeometryException ex)
             {

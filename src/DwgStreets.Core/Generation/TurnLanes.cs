@@ -23,7 +23,7 @@ public static class TurnLanes
     /// <param name="junctionStation">Пикет точки узла на оси.</param>
     /// <param name="armDirection">+1 — ветвь идёт от узла в сторону роста пикета, −1 — убывания.</param>
     /// <param name="after">Полоса после узла (отъезд, разгон); иначе — перед узлом (подход).</param>
-    public static Widening Make(Road road, double axisLength, double junctionStation, int armDirection, TurnDirection turn, bool after, double length, double taper)
+    public static Widening Make(Road road, double axisLength, double junctionStation, int armDirection, TurnDirection turn, bool after, double length, double taper, double radius = 0)
     {
         if (armDirection is not (1 or -1))
         {
@@ -62,6 +62,6 @@ public static class TurnLanes
             ? (junctionStation, junctionStation + total, 0.0, taper)
             : (junctionStation - total, junctionStation, taper, 0.0);
         var mode = turn == TurnDirection.Right ? WideningMode.LaneOuter : WideningMode.LaneInner;
-        return new Widening(from, to, index, Math.Round(width, 3), tIn, tOut, mode) { Side = side };
+        return new Widening(from, to, index, Math.Round(width, 3), tIn, tOut, mode) { Side = side, Radius = Math.Max(0, radius) };
     }
 }

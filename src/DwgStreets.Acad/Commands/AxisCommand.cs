@@ -26,6 +26,9 @@ public sealed class AxisCommand
     /// <summary>Минимальный радиус по шаблону дороги на выбранной оси (если задан).</summary>
     private static double? _minRadius;
 
+    /// <summary>Радиус при самом первом вводе — из presets.json (axis.defaultRadius), если задан.</summary>
+    private static double? _defaultRadius;
+
     [CommandMethod("DWGSTREETS", "SF_AXIS", CommandFlags.Modal)]
     public void Axis()
     {
@@ -66,6 +69,7 @@ public sealed class AxisCommand
         }
 
         _minRadius = MinRadiusOf(doc, picked.Id);
+        _defaultRadius = Storage.PresetStore.Load(m => ed.WriteMessage(m)).Axis.DefaultRadius;
         if (_minRadius is { } min)
         {
             ed.WriteMessage(string.Format(CultureInfo.InvariantCulture, "\nМинимальный радиус оси по шаблону дороги: {0:0.##} м.", min));
@@ -185,8 +189,8 @@ public sealed class AxisCommand
         }
     }
 
-    /// <summary>Радиус по умолчанию: минимальный по шаблону, иначе последний введённый.</summary>
-    private static double? Suggested => _minRadius ?? _lastRadius;
+    /// <summary>Радиус по умолчанию: минимальный по шаблону, иначе последний введённый, иначе из presets.json.</summary>
+    private static double? Suggested => _minRadius ?? _lastRadius ?? _defaultRadius;
 
     private static double? AskRadius(Editor ed, string message, double? current)
     {

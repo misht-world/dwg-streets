@@ -37,6 +37,7 @@ public static class EventJson
                 N("transitionIn", w.TransitionIn);
                 N("transitionOut", w.TransitionOut);
                 o["mode"] = new JsonString(w.Mode.ToString());
+                N("radius", w.Radius);
                 break;
             case BusPocket p:
                 o["kind"] = new JsonString("busPocket");
@@ -65,7 +66,7 @@ public static class EventJson
                 o["endEnd"] = new JsonString(r.EndEnd.ToString());
                 N("laneLength", r.LaneLength);
                 N("laneTaper", r.LaneTaper);
-                N("entryLength", r.EntryLength);
+                N("entryAngle", r.EntryAngle);
                 N("entryRadius", r.EntryRadius);
                 N("islandRadius", r.IslandRadius);
                 N("bikeGap", r.BikeGap);
@@ -96,7 +97,10 @@ public static class EventJson
             "widening" => new Widening(
                 o.Number("from"), o.Number("to"), (int)o.Number("elementIndex"), o.Number("width"),
                 o.OptNumber("transitionIn", 0), o.OptNumber("transitionOut", 0),
-                ModelJson.ParseEnum<WideningMode>(o.OptString("mode") ?? nameof(WideningMode.LaneOuter), "mode")),
+                ModelJson.ParseEnum<WideningMode>(o.OptString("mode") ?? nameof(WideningMode.LaneOuter), "mode"))
+            {
+                Radius = o.OptNumber("radius", 0),
+            },
             "busPocket" => new BusPocket(
                 o.Number("station"), o.Number("approach"), o.Number("platform"), o.Number("exit"), o.Number("width"), o.OptNumber("platformWidth", 0)),
             "busStopOnLane" => new BusStopOnLane(o.Number("station"), o.Number("length"), o.Number("platformWidth")),
@@ -109,7 +113,7 @@ public static class EventJson
                 EndEnd = ModelJson.ParseEnum<SideRoadEnd>(o.OptString("endEnd") ?? nameof(SideRoadEnd.Taper), "endEnd"),
                 LaneLength = o.OptNumber("laneLength", 0),
                 LaneTaper = o.OptNumber("laneTaper", 0),
-                EntryLength = o.OptNumber("entryLength", 0),
+                EntryAngle = o.OptNumber("entryAngle", SideRoad.DefaultEntryAngle),
                 EntryRadius = o.OptNumber("entryRadius", 0),
                 IslandRadius = o.OptNumber("islandRadius", 0),
                 BikeGap = o.OptNumber("bikeGap", 0),

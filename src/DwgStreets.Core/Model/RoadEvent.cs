@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace DwgStreets.Core.Model;
 
@@ -36,6 +38,9 @@ public enum WideningMode
 /// </summary>
 public sealed record Widening(double From, double To, int ElementIndex, double Width, double TransitionIn, double TransitionOut, WideningMode Mode) : RoadEvent
 {
+    /// <summary>Радиус скругления изломов кромки в начале и конце отгонов, м (0 — без скругления).</summary>
+    public double Radius { get; init; }
+
     public override double StartStation => From;
 
     public override double EndStation => To;
@@ -86,7 +91,7 @@ public enum SideRoadEnd
 
     /// <summary>
     /// Полосой маневрирования: у основной проезжей части полоса (сужение <see cref="SideRoad.LaneTaper"/> + полоса
-    /// <see cref="SideRoad.LaneLength"/>), затем косой заезд длиной <see cref="SideRoad.EntryLength"/> со скруглением
+    /// <see cref="SideRoad.LaneLength"/>), затем косой заезд под углом <see cref="SideRoad.EntryAngle"/> со скруглением
     /// <see cref="SideRoad.EntryRadius"/>; островок начинается торцом со скруглениями <see cref="SideRoad.IslandRadius"/>.
     /// </summary>
     Lane,
@@ -114,8 +119,14 @@ public sealed record SideRoad(double From, double To, double SeparatorWidth, IRe
     /// <summary>Длина сужения (отгона) полосы маневрирования, м.</summary>
     public double LaneTaper { get; init; }
 
-    /// <summary>Длина косого заезда с полосы маневрирования на проезд, м.</summary>
-    public double EntryLength { get; init; }
+    /// <summary>Угол по умолчанию между кромкой дороги и косым заездом, ° (значение пользователя, 2026-12-06).</summary>
+    public const double DefaultEntryAngle = 146;
+
+    /// <summary>
+    /// Угол между кромкой полосы маневрирования и косым заездом на проезд, ° (больше 90 и меньше 180).
+    /// Длина заезда считается из угла и сдвига кромки: от внешней кромки полосы маневрирования до внешней кромки проезда.
+    /// </summary>
+    public double EntryAngle { get; init; } = DefaultEntryAngle;
 
     /// <summary>Радиус скругления кромки в начале косого заезда, м (0 — без скругления).</summary>
     public double EntryRadius { get; init; }
@@ -126,8 +137,21 @@ public sealed record SideRoad(double From, double To, double SeparatorWidth, IRe
     /// <summary>Отступ проезда от велодорожки, м (если за проездом велодорожка).</summary>
     public double BikeGap { get; init; }
 
-    /// <summary>Длина въезда/выезда за торцом островка (полоса маневрирования и заезд); для других концов — 0.</summary>
-    public double Approach(SideRoadEnd end) => end == SideRoadEnd.Lane ? LaneTaper + LaneLength + EntryLength : 0;
+    /// <summary>Ширина островка и полос проезда, м.</summary>
+    public double FullWidth => Math.Max(0, SeparatorWidth) + Lanes.Sum(l => l.Width);
+
+    /// <summary>Длина косого заезда при ширине полосы маневрирования <paramref name="laneWidth"/>, м; угол вне (90°, 180°) — 0.</summary>
+    public double EntryLengthFor(double laneWidth)
+    {
+        var rise = Math.Max(0, FullWidth - laneWidth);
+        return EntryAngle > 90 && EntryAngle < 180 ? rise / Math.Tan((180 - EntryAngle) * Math.PI / 180) : 0;
+    }
+
+    /// <summary>
+    /// Длина въезда/выезда за торцом островка (полоса маневрирования и заезд) — с запасом: заезд считается от кромки
+    /// основной проезжей части (точная длина зависит от ширины полосы маневрирования); для других концов — 0.
+    /// </summary>
+    public double Approach(SideRoadEnd end) => end == SideRoadEnd.Lane ? LaneTaper + LaneLength + EntryLengthFor(0) : 0;
 
     public override double StartStation => From - Approach(StartEnd);
 

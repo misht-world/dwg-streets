@@ -29,7 +29,9 @@ public class RoundedTransitionTests
     public void EdgesAreRoundedAndShortTransitionWarns()
     {
         var geometry = RoadGenerator.Generate(Axis, RoadWith(null, 100));
-        var arcs = geometry.Curves.SelectMany(c => c.Path.Segments).OfType<ArcSeg>().ToList();
+        // Кромки дороги (носы разделительной и велодорожка скругляются своими радиусами).
+        static bool Road(OutputCurve c) => c.Role == RoadGenerator.Roles.Edge && c.Layer != OutputLayer.Bike;
+        var arcs = geometry.Curves.Where(Road).SelectMany(c => c.Path.Segments).OfType<ArcSeg>().ToList();
 
         // Въезд 80 м: все сдвиги (до 9.75 м) вписывают R 100 — дуги R 100 и никаких других.
         Assert.Contains(arcs, a => a.Start.X < 180 && Tolerance.AreEqual(a.Radius, 100));
@@ -42,6 +44,6 @@ public class RoundedTransitionTests
         Assert.Contains("не короче 61.7", warning);
 
         // Без радиуса в шаблонах — прямые отгоны.
-        Assert.DoesNotContain(RoadGenerator.Generate(Axis, RoadWith(null, null)).Curves.SelectMany(c => c.Path.Segments), s => s is ArcSeg);
+        Assert.DoesNotContain(RoadGenerator.Generate(Axis, RoadWith(null, null)).Curves.Where(Road).SelectMany(c => c.Path.Segments), s => s is ArcSeg);
     }
 }

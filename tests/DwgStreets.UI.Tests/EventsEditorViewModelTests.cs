@@ -145,7 +145,7 @@ public class EventsEditorViewModelTests
         var road = new SideRoad(130, 300, 2, new[] { new Lane(7) }, 0, 0)
         {
             Side = Side.Right, StartEnd = SideRoadEnd.Lane, EndEnd = SideRoadEnd.Plain,
-            LaneLength = 70, LaneTaper = 30, EntryLength = 20, EntryRadius = 15, IslandRadius = 1, BikeGap = 0.75,
+            LaneLength = 70, LaneTaper = 30, EntryAngle = 146, EntryRadius = 15, IslandRadius = 1, BikeGap = 0.75,
         };
         var item = EventItemViewModel.From(road);
         var same = (SideRoad)item.ToModel();

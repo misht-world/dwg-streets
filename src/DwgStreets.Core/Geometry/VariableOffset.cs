@@ -89,7 +89,7 @@ public static class VariableOffset
             }
 
             var (oa, ob) = (offset.Right(a), offset.Left(b));
-            if (Math.Abs(ob - oa) > Tolerance.Eps && b - a >= 2 * Math.Abs(ob - oa) && r.Radius > Tolerance.Eps)
+            if (Math.Abs(ob - oa) > Tolerance.Eps && r.Radius > Tolerance.Eps)
             {
                 var (profile, breaks) = ArcLineArc(a, b, oa, ob, r.Radius);
                 result.Add(new ShapedRamp(a, b, profile, breaks));

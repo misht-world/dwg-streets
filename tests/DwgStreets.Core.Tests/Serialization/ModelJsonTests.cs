@@ -93,8 +93,8 @@ public class ModelJsonTests
     {
         var r = DwgStreets.Core.Tests.Debug.EventSnapshotTests.TypicalSideRoad(130, 300, SideRoadEnd.Lane, SideRoadEnd.Plain) with { Side = Side.Left };
         var back = (SideRoad)RoadSerializer.Deserialize(RoadSerializer.Serialize(new Road("r", "", SampleTemplates.TwoLane()) { Events = new RoadEvent[] { r } })).Events[0];
-        Assert.Equal((SideRoadEnd.Lane, SideRoadEnd.Plain, 70.0, 30.0, 20.0, 15.0, 1.0, 0.75),
-            (back.StartEnd, back.EndEnd, back.LaneLength, back.LaneTaper, back.EntryLength, back.EntryRadius, back.IslandRadius, back.BikeGap));
+        Assert.Equal((SideRoadEnd.Lane, SideRoadEnd.Plain, 70.0, 30.0, 146.0, 12.0, 1.0, 0.75),
+            (back.StartEnd, back.EndEnd, back.LaneLength, back.LaneTaper, back.EntryAngle, back.EntryRadius, back.IslandRadius, back.BikeGap));
         Assert.Equal(Side.Left, back.Side);
 
         var v3 = "{\"schemaVersion\":3,\"id\":\"r\",\"name\":\"\",\"template\":{\"id\":\"t\",\"name\":\"t\",\"left\":[{\"type\":\"Sidewalk\",\"width\":3}]},\"regions\":[],"
@@ -103,6 +103,27 @@ public class ModelJsonTests
         Assert.Equal("Taper", migrated.Array("events").Objects.Single().String("startEnd"));
         var old = (SideRoad)RoadSerializer.Deserialize(v3).Events[0];
         Assert.Equal((SideRoadEnd.Taper, SideRoadEnd.Taper, 25.0), (old.StartEnd, old.EndEnd, old.TransitionIn));
+    }
+
+    [Fact]
+    public void Version4GetsWideningRadiusAndSideRoadEntryAngle()
+    {
+        var v4 = "{\"schemaVersion\":4,\"id\":\"r\",\"name\":\"\",\"template\":{\"id\":\"t\",\"name\":\"t\",\"minAxisRadius\":null,\"left\":[{\"type\":\"Sidewalk\",\"width\":3}]},\"regions\":[],"
+                 + "\"events\":[{\"kind\":\"widening\",\"side\":\"Right\",\"from\":40,\"to\":140,\"elementIndex\":0,\"width\":3.5,\"transitionIn\":30,\"transitionOut\":0,\"mode\":\"LaneOuter\"},"
+                 + "{\"kind\":\"sideRoad\",\"side\":\"Right\",\"from\":200,\"to\":300,\"separatorWidth\":2,\"lanes\":[{\"width\":7}],\"transitionIn\":0,\"transitionOut\":0,"
+                 + "\"startEnd\":\"Lane\",\"endEnd\":\"Plain\",\"laneLength\":70,\"laneTaper\":30,\"entryLength\":20,\"entryRadius\":15,\"islandRadius\":1,\"bikeGap\":0.75}]}";
+        var migrated = RoadSerializer.MigrateToCurrent((JsonObject)JsonNode.Parse(v4), 4);
+        var events = migrated.Array("events").Objects.ToList();
+        Assert.Equal(0, events[0].OptNumber("radius", -1));
+        Assert.Equal(SideRoad.DefaultEntryAngle, events[1].OptNumber("entryAngle", -1));
+
+        var road = RoadSerializer.Deserialize(v4);
+        Assert.Equal(0, ((Widening)road.Events[0]).Radius);
+        Assert.Equal(146, ((SideRoad)road.Events[1]).EntryAngle);
+
+        var widening = (Widening)road.Events[0] with { Radius = 12 };
+        var back = RoadSerializer.Deserialize(RoadSerializer.Serialize(road with { Events = new RoadEvent[] { widening } }));
+        Assert.Equal(12, ((Widening)back.Events[0]).Radius);
     }
 
     [Fact]

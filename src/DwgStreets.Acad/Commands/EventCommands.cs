@@ -308,7 +308,8 @@ public sealed class EventCommands
         var preset = Storage.PresetStore.Load(m => ed.WriteMessage(m)).TurnLane;
         var length = Number(ed, "Длина полосы, м", "turnlane.length", preset.Length, allowZero: false);
         var taper = length is null ? null : Number(ed, "Длина отгона (сужения), м", "turnlane.taper", preset.Taper);
-        if (taper is null)
+        var radius = taper is null ? null : Number(ed, "Радиус скругления изломов кромки, м (0 — без скругления)", "turnlane.radius", preset.Radius);
+        if (radius is null)
         {
             return;
         }
@@ -317,7 +318,7 @@ public sealed class EventCommands
         try
         {
             lane = TurnLanes.Make(road.Road, road.Alignment.Length, junction.Value, direction,
-                turn == "Left" ? TurnDirection.Left : TurnDirection.Right, where == "After", length!.Value, taper.Value);
+                turn == "Left" ? TurnDirection.Left : TurnDirection.Right, where == "After", length!.Value, taper!.Value, radius.Value);
         }
         catch (GeometryException ex)
         {
@@ -404,7 +405,7 @@ public sealed class EventCommands
         {
             laneLength = Number(ed, "Длина полосы маневрирования, м", "side.laneLength", preset.LaneLength);
             taper = laneLength is null ? null : Number(ed, "Длина сужения полосы, м", "side.taper", preset.Taper);
-            entry = taper is null ? null : Number(ed, "Длина косого заезда, м", "side.entryLength", preset.EntryLength);
+            entry = taper is null ? null : Number(ed, "Угол косого заезда к кромке, ° (больше 90 и меньше 180)", "side.entryAngle", preset.EntryAngle ?? Core.Model.SideRoad.DefaultEntryAngle, allowZero: false);
             entryRadius = entry is null ? null : Number(ed, "Радиус заезда, м (0 — без скругления)", "side.entryRadius", preset.EntryRadius);
             islandRadius = entryRadius is null ? null : Number(ed, "Радиус торца островка, м (0 — прямой торец)", "side.islandRadius", preset.IslandRadius);
         }
@@ -421,7 +422,7 @@ public sealed class EventCommands
             EndEnd = endEnd == "Lane" ? SideRoadEnd.Lane : SideRoadEnd.Plain,
             LaneLength = laneLength!.Value,
             LaneTaper = taper!.Value,
-            EntryLength = entry!.Value,
+            EntryAngle = entry!.Value,
             EntryRadius = entryRadius!.Value,
             IslandRadius = islandRadius.Value,
             BikeGap = gap.Value,

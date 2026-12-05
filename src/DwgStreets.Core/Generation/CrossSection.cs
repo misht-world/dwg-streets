@@ -70,8 +70,17 @@ public sealed record DrivewayAt(Driveway Event, double Distance);
 /// </summary>
 public sealed record BikeCrossing(Slot Before, Slot Behind, double A, double B, bool Outward, Slot Sidewalk, IReadOnlyList<Slot> Moving);
 
+/// <summary>
+/// Тупик велодорожки <see cref="Bike"/> у тротуара <see cref="Sidewalk"/> на расстоянии <see cref="X"/>:
+/// <see cref="Ahead"/> — велодорожка идёт до X (кончается по ходу), иначе начинается в X.
+/// </summary>
+public sealed record BikeEnd(Slot Bike, Slot Sidewalk, double X, bool Ahead);
+
 /// <summary>Скругление излома внешней кромки слота <see cref="Slot"/> на расстоянии <see cref="X"/> радиусом <see cref="Radius"/>.</summary>
-public sealed record CornerRounding(Slot Slot, double X, double Radius);
+public sealed record CornerRounding(Slot Slot, double X, double Radius, bool Inner = false);
+
+/// <summary>Косые заезды бокового проезда: длины в начале и в конце и сдвиг кромки на них, м (0 — заезда нет).</summary>
+public sealed record SideRoadEntries(double StartLength, double StartRise, double EndLength, double EndRise);
 
 /// <summary>
 /// Торец островка (разделительной) <see cref="Island"/> на расстоянии <see cref="X"/>: островок идёт от торца
@@ -96,6 +105,8 @@ public sealed class CrossSection
     private readonly List<IslandNose> _noses = new();
     private readonly List<RoundedRamp> _roundedTransitions = new();
     private readonly List<BikeCrossing> _bikeCrossings = new();
+    private readonly List<BikeEnd> _bikeEnds = new();
+    private readonly Dictionary<SideRoad, SideRoadEntries> _entries = new(ReferenceComparer<SideRoad>.Instance);
     private List<(double X, int Template)>? _keys;
     private int _nextGroup;
 
@@ -132,6 +143,12 @@ public sealed class CrossSection
 
     /// <summary>Переходы велодорожек за тротуар у остановок.</summary>
     public IReadOnlyList<BikeCrossing> BikeCrossings => _bikeCrossings;
+
+    /// <summary>Косые заезды бокового проезда с полосами маневрирования (<c>null</c> — нет).</summary>
+    public SideRoadEntries? EntriesOf(SideRoad r) => _entries.TryGetValue(r, out var e) ? e : null;
+
+    /// <summary>Тупики велодорожек у тротуара.</summary>
+    public IReadOnlyList<BikeEnd> BikeEnds => _bikeEnds;
 
     /// <summary>
     /// Слот, границу которого двигает событие (тот же экземпляр, что в <see cref="Road.Events"/>): уширяемый элемент
@@ -471,6 +488,7 @@ public sealed class CrossSection
                     ? new[] { (x0, 0.0), (xs, -bs), (xs, w - bs), (x1, 0.0) }
                     : new[] { (x0, 0.0), (xs, w - bs), (xs, -bs), (x1, 0.0) };
                 delta += new PiecewiseLinear(shape);
+                _bikeEnds.Add(new BikeEnd(bike, sidewalk, xs, Ahead: !fromZero));
             }
 
             if (!delta.IsZero)
@@ -605,7 +623,17 @@ public sealed class CrossSection
             (tIn, tOut) = (tIn * k, tOut * k);
         }
 
-        var (lane, taper, entry) = (Math.Max(0, r.LaneLength), Math.Max(0, r.LaneTaper), Math.Max(0, r.EntryLength));
+        var (lane, taper) = (Math.Max(0, r.LaneLength), Math.Max(0, r.LaneTaper));
+        var outerMain = main[main.Count - 1];
+        double LaneWidth(double x) => outerMain.Width.At(x) > Tolerance.Eps ? outerMain.Width.At(x) : outerMain.Default.Lane?.Width ?? 0;
+        if ((r.StartEnd == SideRoadEnd.Lane || r.EndEnd == SideRoadEnd.Lane) && !(r.EntryAngle > 90 && r.EntryAngle < 180))
+        {
+            _warnings.Add(Invariant($"{r.Title} {StationFormat.Format(r.From)}: угол заезда {r.EntryAngle:0.#}° — нужен больше 90° и меньше 180°; заезд под прямым углом."));
+        }
+
+        var entryIn = r.StartEnd == SideRoadEnd.Lane ? r.EntryLengthFor(LaneWidth(f)) : 0;
+        var entryOut = r.EndEnd == SideRoadEnd.Lane ? r.EntryLengthFor(LaneWidth(t)) : 0;
+        _entries[r] = new SideRoadEntries(entryIn, Math.Max(0, full - LaneWidth(f)), entryOut, Math.Max(0, full - LaneWidth(t)));
 
         // Ширина элемента полной ширины h: как начинается и кончается.
         PiecewiseLinear Body(double h)
@@ -622,13 +650,13 @@ public sealed class CrossSection
             var pts = new List<(double, double)>();
             pts.AddRange(r.StartEnd switch
             {
-                SideRoadEnd.Lane => new[] { (f - entry, 0.0), (f, g) },
+                SideRoadEnd.Lane => new[] { (f - entryIn, 0.0), (f, g) },
                 SideRoadEnd.Plain => new[] { (f, 0.0), (f, g) },
                 _ => new[] { (f, 0.0), (f + tIn, g) },
             });
             pts.AddRange(r.EndEnd switch
             {
-                SideRoadEnd.Lane => new[] { (t, g), (t + entry, 0.0) },
+                SideRoadEnd.Lane => new[] { (t, g), (t + entryOut, 0.0) },
                 SideRoadEnd.Plain => new[] { (t, g), (t, 0.0) },
                 _ => new[] { (t - tOut, g), (t, 0.0) },
             });
@@ -636,22 +664,20 @@ public sealed class CrossSection
         }
 
         var inserted = new List<Slot>();
-        var outerMain = main[main.Count - 1];
         Slot? aux = null;
         if (r.StartEnd == SideRoadEnd.Lane || r.EndEnd == SideRoadEnd.Lane)
         {
-            double LaneWidth(double x) => outerMain.Width.At(x) > Tolerance.Eps ? outerMain.Width.At(x) : outerMain.Default.Lane?.Width ?? 0;
             var pts = new List<(double, double)>();
             if (r.StartEnd == SideRoadEnd.Lane)
             {
                 var w = LaneWidth(f);
-                pts.AddRange(new[] { (f - entry - lane - taper, 0.0), (f - entry - lane, w), (f - entry, w), (f, full), (f, 0.0) });
+                pts.AddRange(new[] { (f - entryIn - lane - taper, 0.0), (f - entryIn - lane, w), (f - entryIn, w), (f, full), (f, 0.0) });
             }
 
             if (r.EndEnd == SideRoadEnd.Lane)
             {
                 var w = LaneWidth(t);
-                pts.AddRange(new[] { (t, 0.0), (t, full), (t + entry, w), (t + entry + lane, w), (t + entry + lane + taper, 0.0) });
+                pts.AddRange(new[] { (t, 0.0), (t, full), (t + entryOut, w), (t + entryOut + lane, w), (t + entryOut + lane + taper, 0.0) });
             }
 
             aux = NewEventSlot(side, ElementType.Carriageway, outerMain.Group, new PiecewiseLinear(pts), outerMain.Default.Element, new Lane(LaneWidth(f)));
@@ -690,16 +716,16 @@ public sealed class CrossSection
         Absorb(total, next < list.Count ? list[next] : null, string.Empty, warn: false);
         _eventSlots[r] = lastLane;
 
-        if (aux is not null && r.EntryRadius > Tolerance.Eps && entry > Tolerance.Eps)
+        if (aux is not null && r.EntryRadius > Tolerance.Eps)
         {
-            if (r.StartEnd == SideRoadEnd.Lane)
+            if (r.StartEnd == SideRoadEnd.Lane && entryIn > Tolerance.Eps)
             {
-                _roundings.Add(new CornerRounding(aux, f - entry, r.EntryRadius));
+                _roundings.Add(new CornerRounding(aux, f - entryIn, r.EntryRadius));
             }
 
-            if (r.EndEnd == SideRoadEnd.Lane)
+            if (r.EndEnd == SideRoadEnd.Lane && entryOut > Tolerance.Eps)
             {
-                _roundings.Add(new CornerRounding(aux, t + entry, r.EntryRadius));
+                _roundings.Add(new CornerRounding(aux, t + entryOut, r.EntryRadius));
             }
         }
 
@@ -739,6 +765,7 @@ public sealed class CrossSection
         {
             targets[0].Width += shape;
             _eventSlots[w] = targets[0];
+            AddWideningRoundings(w, targets[0], shape, inner: false);
             return;
         }
 
@@ -758,6 +785,29 @@ public sealed class CrossSection
             var at = list.IndexOf(targets[targets.Count - 1]) + 1;
             list.Insert(at, slot);
             Absorb(shape, at + 1 < list.Count ? list[at + 1] : null, label);
+        }
+
+        AddWideningRoundings(w, slot, shape, inner: w.Mode == WideningMode.LaneInner);
+    }
+
+    /// <summary>Скругления изломов кромки уширения (начало и конец каждого отгона; у скачка — нет).</summary>
+    private void AddWideningRoundings(Widening w, Slot slot, PiecewiseLinear shape, bool inner)
+    {
+        if (!(w.Radius > Tolerance.Eps))
+        {
+            return;
+        }
+
+        var pts = shape.Points;
+        for (var k = 1; k < pts.Count; k++)
+        {
+            var (x0, y0) = pts[k - 1];
+            var (x1, y1) = pts[k];
+            if (x1 - x0 > Tolerance.Eps && !Tolerance.AreEqual(y0, y1))
+            {
+                _roundings.Add(new CornerRounding(slot, x0, w.Radius, inner));
+                _roundings.Add(new CornerRounding(slot, x1, w.Radius, inner));
+            }
         }
     }
 

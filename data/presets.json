@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "comment": "Типовые элементы для быстрой постановки (SF_STOP «Типовая», SF_TURNLANE, SF_SIDEROAD «Типовой»). Метры. null — не задано, команда спросит. Пользовательская копия: %APPDATA%/DwgStreets/presets.json.",
+  "comment": "Типовые элементы для быстрой постановки (SF_STOP «Типовая», SF_TURNLANE, SF_SIDEROAD «Типовой»). Метры, углы — в градусах. null — не задано, команда спросит. Пользовательская копия: %APPDATA%/DwgStreets/presets.json.",
   "busStop": {
     "pocketWidth": 2.75,
     "approach": 20,
@@ -13,7 +13,8 @@
   "turnLane": {
     "length": 70,
     "taper": 30,
-    "source": "пользователь, 2026-12-05",
+    "radius": 12,
+    "source": "пользователь, 2026-12-05; радиус — 2026-12-06",
     "verified": false
   },
   "sideRoad": {
@@ -21,10 +22,15 @@
     "bikeGap": 0.75,
     "laneLength": 70,
     "taper": 30,
-    "entryLength": null,
-    "entryRadius": null,
-    "islandRadius": null,
-    "source": "пользователь, 2026-12-05 (длина заезда и радиусы не заданы)",
+    "entryAngle": 146,
+    "entryRadius": 12,
+    "islandRadius": 1,
+    "source": "пользователь, 2026-12-05; угол заезда и радиусы — 2026-12-06",
+    "verified": false
+  },
+  "axis": {
+    "defaultRadius": 40,
+    "source": "пользователь, 2026-12-06 (радиус SF_AXIS при самом первом вводе)",
     "verified": false
   }
 }
