@@ -3,7 +3,7 @@
 Плагин AutoCAD для быстрой 2D-планировки улиц по модели «ось → шаблон поперечника → участки → узлы»
 (стадии ДПТ/ППТ и концепции). Без рельефа, профилей и виражей — только план.
 
-**Статус:** бета `0.3.0-beta.1` — ось + шаблон поперечника, участки с отгонами, уширения, остановки, боковые проезды,
+**Статус:** бета `0.4.0-beta.1` — ось + шаблон поперечника, участки с отгонами, уширения, остановки, боковые проезды,
 примыкания проездов, перекрёстки в одном уровне, правка событий в палитре, вкладка ленты. Проверяется в AutoCAD.
 **Установка — [docs/install.md](docs/install.md).** Полная спецификация — [SPEC.md](SPEC.md), изменения — [CHANGELOG.md](CHANGELOG.md).
 
@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1   # сборка bu
 ```
 
 `scripts\build-bundle.ps1` собирает `dist\DwgStreets.bundle` и архив релиза `dist\DwgStreets-v<версия>.zip`.
-Версия — в `Directory.Build.props` (`0.3.0-beta.1`; в манифест AutoCAD идёт числовая часть).
+Версия — в `Directory.Build.props` (`0.4.0-beta.1`; в манифест AutoCAD идёт числовая часть).
 
 ## Как запустить для проверки
 
@@ -29,7 +29,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1   # сборка bu
 2. В папке репозитория: `powershell -ExecutionPolicy Bypass -File scripts\install.ps1` — сборка и установка
    в `%APPDATA%\Autodesk\ApplicationPlugins\DwgStreets.bundle` (автозагрузка, NETLOAD не нужен).
    Без исходников: распаковать `DwgStreets-v<версия>.zip` и запустить `install.cmd`.
-3. Запустить AutoCAD, открыть чертёж в метрах. В командной строке — «DwgStreets 0.3.0-beta.1 … загружен»,
+3. Запустить AutoCAD, открыть чертёж в метрах. В командной строке — «DwgStreets 0.4.0-beta.1 … загружен»,
    на ленте — вкладка **DwgStreets** (если её нет — `SF_MENU`).
 4. Начертить полилинию оси → `SF_AXIS` (радиусы) → `SF_ROAD` (шаблон) → дальше кнопки вкладки.
    Что проверять — [docs/manual-tests.md](docs/manual-tests.md), как должно выглядеть — `tests/snapshots/*.svg`.
