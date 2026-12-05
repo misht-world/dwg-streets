@@ -220,6 +220,57 @@ public sealed class PiPolyline
     public PiPolyline WithAllRadii(double radius) =>
         new(_points, _radii.Select((_, i) => i == 0 || i == Count - 1 ? 0 : radius).ToArray());
 
+    /// <summary>Ближайшее к точке звено ломаной ВУ: номер i — звено между вершинами i и i + 1.</summary>
+    public int NearestLeg(Vec2 p)
+    {
+        var best = 0;
+        var bestDist = double.PositiveInfinity;
+        for (var i = 0; i < Count - 1; i++)
+        {
+            var leg = new LineSeg(_points[i], _points[i + 1]);
+            var d = leg.PointAt(leg.ClosestParameter(p)).DistanceTo(p);
+            if (d < bestDist)
+            {
+                best = i;
+                bestDist = d;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// Одна кривая радиуса <paramref name="radius"/> между двумя прямыми звеньями: всё, что было между ними
+    /// (вершины, кривые), заменяется одной вершиной на пересечении их продолжений. Звенья сохраняют направление.
+    /// </summary>
+    public PiPolyline Joined(int legA, int legB, double radius)
+    {
+        if (legA > legB)
+        {
+            (legA, legB) = (legB, legA);
+        }
+
+        if (legA == legB || legA < 0 || legB > Count - 2)
+        {
+            throw new GeometryException("Нужны два разных прямых участка оси.");
+        }
+
+        var a0 = _points[legA];
+        var dirA = (_points[legA + 1] - a0).Normalized();
+        var b1 = _points[legB + 1];
+        var dirB = (b1 - _points[legB]).Normalized();
+        var x = Intersections.LineLine(a0, dirA, b1, dirB)
+            ?? throw new GeometryException("Участки параллельны — кривую между ними не вписать.");
+        if ((x - a0).Dot(dirA) <= Tolerance.Eps || (b1 - x).Dot(dirB) <= Tolerance.Eps)
+        {
+            throw new GeometryException("Продолжения участков пересекаются не между ними — кривую не вписать.");
+        }
+
+        var points = _points.Take(legA + 1).Append(x).Concat(_points.Skip(legB + 1)).ToList();
+        var radii = _radii.Take(legA + 1).Append(radius).Concat(_radii.Skip(legB + 1)).ToList();
+        return new PiPolyline(points, radii);
+    }
+
     /// <summary>Ближайшая к точке внутренняя вершина (ВУ); −1, если их нет.</summary>
     public int NearestVertex(Vec2 p)
     {

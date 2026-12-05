@@ -14,7 +14,7 @@ using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 namespace DwgStreets.Acad.Commands;
 
 /// <summary>
-/// SF_AXIS — вписание радиусов в вершины угла поворота полилинии-оси.
+/// SF_AXIS — вписание радиусов в вершины угла поворота полилинии-оси; «Отрезки» — одна кривая между двумя прямыми участками.
 /// Полилиния может быть ломаной или уже скруглённой: дуги распознаются, их радиусы можно менять.
 /// Полилиния перезаписывается только по «Готово»; Esc — отмена без изменений.
 /// </summary>
@@ -69,8 +69,10 @@ public sealed class AxisCommand
 
         while (true)
         {
-            var options = new PromptPointOptions(
-                "\nУкажите вершину угла или [Все/Готово] <Готово>: ", "All Done") { AllowNone = true };
+            var options = new PromptPointOptions("\nУкажите вершину угла или [Все/Отрезки/Готово] <Готово>: ") { AllowNone = true, AppendKeywordsToMessage = false };
+            options.Keywords.Add("All", "Все", "Все");
+            options.Keywords.Add("Segments", "Отрезки", "Отрезки");
+            options.Keywords.Add("Done", "Готово", "Готово");
             var result = ed.GetPoint(options);
             PiPolyline? next = null;
 
@@ -90,6 +92,10 @@ public sealed class AxisCommand
                 {
                     next = pis.WithAllRadii(r);
                 }
+            }
+            else if (result.Status == PromptStatus.Keyword && result.StringResult == "Segments")
+            {
+                next = Join(ed, pis);
             }
             else if (result.Status == PromptStatus.None || (result.Status == PromptStatus.Keyword && result.StringResult == "Done"))
             {
@@ -121,6 +127,51 @@ public sealed class AxisCommand
                 Report(ed, pis);
                 Preview(markers, pis);
             }
+        }
+    }
+
+    /// <summary>
+    /// Одна кривая между двумя прямыми участками: всё между ними (вершины, кривые) заменяется одной вершиной.
+    /// Удобно, когда трассу перерисовали и на месте одного поворота оказалось несколько вершин.
+    /// </summary>
+    private static PiPolyline? Join(Editor ed, PiPolyline pis)
+    {
+        var a = ed.GetPoint(new PromptPointOptions("\nПервый прямой участок (точка на нём): "));
+        if (a.Status != PromptStatus.OK)
+        {
+            return null;
+        }
+
+        var b = ed.GetPoint(new PromptPointOptions("\nВторой прямой участок: "));
+        if (b.Status != PromptStatus.OK)
+        {
+            return null;
+        }
+
+        var legA = pis.NearestLeg(a.Value.TransformBy(ed.CurrentUserCoordinateSystem).ToVec2());
+        var legB = pis.NearestLeg(b.Value.TransformBy(ed.CurrentUserCoordinateSystem).ToVec2());
+        if (legA == legB)
+        {
+            ed.WriteMessage("\nУказан один и тот же участок.");
+            return null;
+        }
+
+        var radius = AskRadius(ed, "\nРадиус кривой между участками", _lastRadius);
+        if (radius is not { } r)
+        {
+            return null;
+        }
+
+        try
+        {
+            var joined = pis.Joined(legA, legB, r);
+            ed.WriteMessage($"\nВершины между участками заменены одной ({pis.Count - joined.Count + 1} → 1).");
+            return joined;
+        }
+        catch (GeometryException ex)
+        {
+            ed.WriteMessage("\n" + ex.Message);
+            return null;
         }
     }
 

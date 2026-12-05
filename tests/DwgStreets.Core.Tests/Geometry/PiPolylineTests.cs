@@ -156,4 +156,28 @@ public class PiPolylineTests
         Assert.Equal(path.Segments.Count, again.Segments.Count);
         Near.Equal(path.Length, again.Length, 1e-9);
     }
+
+    [Fact]
+    public void JoinReplacesEverythingBetweenTwoLegsWithOneCurve()
+    {
+        // Как на скриншоте: ВУ1 R=0 и ВУ2 R=50 между двумя прямыми — оставить одну кривую.
+        var pis = new PiPolyline(
+            new[] { new Vec2(0, 0), new Vec2(100, 0), new Vec2(120, 30), new Vec2(120, 150), new Vec2(160, 200) },
+            new double[] { 0, 0, 50, 50, 0 });
+        var joined = pis.Joined(pis.NearestLeg(new Vec2(50, 1)), pis.NearestLeg(new Vec2(119, 100)), 40);
+        Assert.Equal(4, joined.Count);
+        Near.Equal(new Vec2(120, 0), joined.Points[1]);
+        Assert.Equal(new double[] { 0, 40, 50, 0 }, joined.Radii);
+        Assert.Empty(joined.Check());
+        Near.Equal(new Vec2(160, 200), joined.ToPath().End);
+    }
+
+    [Fact]
+    public void JoinRejectsParallelLegs()
+    {
+        var pis = new PiPolyline(
+            new[] { new Vec2(0, 0), new Vec2(100, 0), new Vec2(100, 20), new Vec2(200, 20) },
+            new double[] { 0, 0, 0, 0 });
+        Assert.Throws<GeometryException>(() => pis.Joined(0, 2, 10));
+    }
 }

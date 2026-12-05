@@ -85,15 +85,55 @@ public sealed class EventCommands
 
         var (doc, ed, road) = started;
 
-        var a = Station(ed, road.Alignment, "Точка на уширяемом элементе в начале уширения", null, road.Elevation);
+        // Сначала — что уширяем: от этого зависит, как понимать точку (раньше элемент определялся по щелчку,
+        // и щелчок по разделительной расширял её вместо добавления полосы).
+        var what = Keyword(ed, "Что уширить", "Lane", ("Lane", "Полоса"), ("Element", "Элемент"));
+        if (what is null)
+        {
+            return;
+        }
+
+        var mode = WideningMode.Element;
+        if (what == "Lane")
+        {
+            var kw = Keyword(ed, "Где добавить полосу", "Outer", ("Outer", "Снаружи"), ("Inner", "УОси"));
+            if (kw is null)
+            {
+                return;
+            }
+
+            mode = kw == "Inner" ? WideningMode.LaneInner : WideningMode.LaneOuter;
+        }
+
+        var a = Station(ed, road.Alignment, mode == WideningMode.Element
+            ? "Точка на уширяемом элементе в начале уширения"
+            : "Начало уширения (точка с той стороны от оси, где нужна полоса)", null, road.Elevation);
         if (a is null)
         {
             return;
         }
 
-        if (road.Section.ElementAt(road.Distance(a.Value.Station), a.Value.Offset) is not var (slot, attr))
+        var d = road.Distance(a.Value.Station);
+        Slot slot;
+        SlotAttr attr;
+        if (mode == WideningMode.Element)
         {
-            ed.WriteMessage("\nТочка вне поперечника улицы.");
+            if (road.Section.ElementAt(d, a.Value.Offset) is not var (s, at))
+            {
+                ed.WriteMessage("\nТочка вне поперечника улицы.");
+                return;
+            }
+
+            (slot, attr) = (s, at);
+        }
+        else if (NearestCarriageway(road.Section, d, a.Value.Offset) is { } found)
+        {
+            slot = found;
+            attr = road.Section.AttrAt(slot, d);
+        }
+        else
+        {
+            ed.WriteMessage("\nС этой стороны от оси нет проезжей части.");
             return;
         }
 
@@ -110,21 +150,10 @@ public sealed class EventCommands
             return;
         }
 
-        var mode = WideningMode.Element;
-        double? fallback = null;
-        if (slot.Type == ElementType.Carriageway)
-        {
-            var kw = Keyword(ed, "Новая полоса", "Outer", ("Outer", "Снаружи"), ("Inner", "УОси"));
-            if (kw is null)
-            {
-                return;
-            }
-
-            mode = kw == "Inner" ? WideningMode.LaneInner : WideningMode.LaneOuter;
-            fallback = attr.Lane?.Width;
-        }
-
-        ed.WriteMessage($"\nУширяется: {Labels.Of(slot.Type)} {Side(a.Value.Offset)}, элемент №{index + 1}.");
+        var fallback = mode == WideningMode.Element ? (double?)null : attr.Lane?.Width;
+        ed.WriteMessage(mode == WideningMode.Element
+            ? $"\nУширяется: {Labels.Of(slot.Type)} {Side(a.Value.Offset)}, элемент №{index + 1}."
+            : $"\nНовая полоса {(mode == WideningMode.LaneInner ? "у оси" : "снаружи")} проезжей части {Side(a.Value.Offset)}.");
         var width = Number(ed, mode == WideningMode.Element ? "На сколько уширить, м" : "Ширина полосы, м", "widen.width." + mode, fallback, allowZero: false);
         var tIn = width is null ? null : Number(ed, "Отгон в начале (меньший пикет), м", "widen.in");
         var tOut = tIn is null ? null : Number(ed, "Отгон в конце (больший пикет), м", "widen.out");
@@ -134,6 +163,23 @@ public sealed class EventCommands
         }
 
         Add(doc, road, new Widening(from, to, index, width.Value, tIn.Value, tOut.Value, mode) { Side = slot.Side });
+    }
+
+    /// <summary>Основная проезжая часть со стороны точки, ближайшая к ней (боковые проезды — если основной нет).</summary>
+    private static Slot? NearestCarriageway(CrossSection cs, double d, double offset)
+    {
+        var side = offset >= 0 ? Core.Model.Side.Left : Core.Model.Side.Right;
+        var candidates = cs.On(side).Where(s => s.Type == ElementType.Carriageway && s.Width.At(d) > Tolerance.Eps).ToList();
+        var main = candidates.Where(s => !s.IsSideRoad).ToList();
+        double Distance(Slot s)
+        {
+            var inner = Math.Abs(s.InnerOffset.At(d));
+            var outer = Math.Abs(s.OuterOffset.At(d));
+            var x = Math.Abs(offset);
+            return x < inner ? inner - x : x > outer ? x - outer : 0;
+        }
+
+        return (main.Count > 0 ? main : candidates).OrderBy(Distance).FirstOrDefault();
     }
 
     [CommandMethod("DWGSTREETS", "SF_STOP", CommandFlags.Modal)]
