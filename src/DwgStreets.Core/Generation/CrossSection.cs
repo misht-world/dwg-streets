@@ -62,6 +62,14 @@ public sealed record PlatformOverlay(Side Side, double From, double To, Slot Anc
 /// <summary>Примыкание в координатах оси (расстояние от начала).</summary>
 public sealed record DrivewayAt(Driveway Event, double Distance);
 
+/// <summary>
+/// Переход велодорожки через тротуар у остановки на [<see cref="A"/>, <see cref="B"/>]: велодорожка до остановки — слот
+/// <see cref="Before"/> (ближе к проезжей части, чем тротуар), за тротуаром у площадки — слот <see cref="Behind"/>.
+/// <see cref="Outward"/> — переход наружу (к остановке), иначе обратно. <see cref="Moving"/> — слоты, которые меняются
+/// местами с тротуаром <see cref="Sidewalk"/> (велодорожка, газоны между ней и тротуаром и их копии за тротуаром).
+/// </summary>
+public sealed record BikeCrossing(Slot Before, Slot Behind, double A, double B, bool Outward, Slot Sidewalk, IReadOnlyList<Slot> Moving);
+
 /// <summary>Скругление излома внешней кромки слота <see cref="Slot"/> на расстоянии <see cref="X"/> радиусом <see cref="Radius"/>.</summary>
 public sealed record CornerRounding(Slot Slot, double X, double Radius);
 
@@ -86,6 +94,9 @@ public sealed class CrossSection
     private readonly Dictionary<RoadEvent, Slot> _eventSlots = new(ReferenceComparer<RoadEvent>.Instance);
     private readonly List<CornerRounding> _roundings = new();
     private readonly List<IslandNose> _noses = new();
+    private readonly List<RoundedRamp> _roundedTransitions = new();
+    private readonly List<BikeCrossing> _bikeCrossings = new();
+    private List<(double X, int Template)>? _keys;
     private int _nextGroup;
 
     private CrossSection(double length)
@@ -114,6 +125,15 @@ public sealed class CrossSection
     public IReadOnlyList<IslandNose> Noses => _noses;
 
     /// <summary>
+    /// Отгоны переходов между участками, которые скругляются: радиус — наибольший из «мин. R оси» двух шаблонов
+    /// (если ни у одного не задан — отгон прямой).
+    /// </summary>
+    public IReadOnlyList<RoundedRamp> RoundedTransitions => _roundedTransitions;
+
+    /// <summary>Переходы велодорожек за тротуар у остановок.</summary>
+    public IReadOnlyList<BikeCrossing> BikeCrossings => _bikeCrossings;
+
+    /// <summary>
     /// Слот, границу которого двигает событие (тот же экземпляр, что в <see cref="Road.Events"/>): уширяемый элемент
     /// или новая полоса, полоса кармана, проезжая часть под площадкой остановки, крайняя полоса бокового проезда.
     /// <c>null</c> — событие пропущено или слота нет (примыкание).
@@ -129,6 +149,8 @@ public sealed class CrossSection
             cs.BuildSlots(side);
             cs.EndBikePaths(side);
         }
+
+        cs.BuildRoundedTransitions();
 
         cs.ApplyEvents(road);
         foreach (var side in new[] { Side.Left, Side.Right })
@@ -271,6 +293,26 @@ public sealed class CrossSection
         return keys;
     }
 
+    private void BuildRoundedTransitions()
+    {
+        var keys = _keys ??= Keyframes();
+        for (var i = 1; i < keys.Count; i++)
+        {
+            var (x0, t0) = keys[i - 1];
+            var (x1, t1) = keys[i];
+            if (x1 - x0 <= Tolerance.Eps || t0 == t1)
+            {
+                continue;
+            }
+
+            var radius = new[] { _templates[t0].MinAxisRadius, _templates[t1].MinAxisRadius }.Max(r => r ?? 0);
+            if (radius > Tolerance.Eps)
+            {
+                _roundedTransitions.Add(new RoundedRamp(x0, x1, radius));
+            }
+        }
+    }
+
     // ---------------- слоты из шаблонов ----------------
 
     private void BuildSlots(Side side)
@@ -282,7 +324,7 @@ public sealed class CrossSection
             master = Merge(master, _templates[k].On(side), k);
         }
 
-        var keys = Keyframes();
+        var keys = _keys ??= Keyframes();
         foreach (var (type, map) in master)
         {
             var group = _nextGroup++;
@@ -774,7 +816,7 @@ public sealed class CrossSection
             _platforms.Add(new PlatformOverlay(p.Side, platformFrom, platformTo, slot, p.PlatformWidth));
 
             // Тротуар и велодорожка обходят площадку: за карманом — зона площадки с теми же отгонами.
-            AddPlatformZone(p.Side, at + 1, PiecewiseLinear.Trapezoid(start, platformFrom, platformTo, end, p.PlatformWidth), label);
+            AddPlatformZone(p.Side, at + 1, start, platformFrom, platformTo, end, p.PlatformWidth, label);
         }
     }
 
@@ -784,15 +826,76 @@ public sealed class CrossSection
     public const double StopBypassExit = 10;
 
     /// <summary>
-    /// Зона под посадочной площадкой (отступ без контура) в позиции <paramref name="at"/>: занимает газон,
+    /// Зона под посадочной площадкой (отступ без контура) в позиции <paramref name="at"/> с отгонами
+    /// [<paramref name="start"/>, <paramref name="from"/>] и [<paramref name="to"/>, <paramref name="end"/>]: занимает газон,
     /// остальное сдвигает тротуар и велодорожку наружу — они обходят площадку (это не ошибка, без предупреждения).
+    /// Велодорожка, идущая ближе к проезжей части, чем тротуар, на отгонах переходит за тротуар: к площадке примыкает тротуар.
     /// </summary>
-    private void AddPlatformZone(Side side, int at, PiecewiseLinear shape, string label)
+    private void AddPlatformZone(Side side, int at, double start, double from, double to, double end, double width, string label)
     {
         var list = _slots[side];
+        var shape = PiecewiseLinear.Trapezoid(start, from, to, end, width);
         var zone = NewEventSlot(side, ElementType.Gap, _nextGroup++, shape, TemplateElement.Of(ElementType.Gap, 0), null);
         list.Insert(at, zone);
         Absorb(shape, at + 1 < list.Count ? list[at + 1] : null, label, warn: false);
+        MoveBikeBehindSidewalk(side, at + 1, start, from, to, end);
+    }
+
+    private void MoveBikeBehindSidewalk(Side side, int at, double start, double from, double to, double end)
+    {
+        var list = _slots[side];
+        var mid = (from + to) / 2;
+        bool Present(Slot s) => s.Width.At(mid) > Tolerance.Eps;
+        bool Between(Slot s) => s.Type is ElementType.Green or ElementType.Gap || !Present(s);
+
+        // За зоной: газоны/отступы, велодорожка, газоны/отступы, тротуар.
+        var bike = at;
+        while (bike < list.Count && Between(list[bike]))
+        {
+            bike++;
+        }
+
+        if (bike >= list.Count || list[bike].Type != ElementType.Bike)
+        {
+            return;
+        }
+
+        var walk = bike + 1;
+        while (walk < list.Count && Between(list[walk]))
+        {
+            walk++;
+        }
+
+        if (walk >= list.Count || list[walk].Type != ElementType.Sidewalk || from - start <= Tolerance.Eps || end - to <= Tolerance.Eps)
+        {
+            return;
+        }
+
+        // Велодорожка и газоны между ней и тротуаром уходят за тротуар в обратном порядке: тротуар | газон | велодорожка.
+        var sidewalk = list[walk];
+        var moving = new List<Slot>();
+        var copies = new List<Slot>();
+        for (var k = bike; k < walk; k++)
+        {
+            var slot = list[k];
+            var w = slot.Width.At(mid);
+            if (w <= Tolerance.Eps)
+            {
+                continue;
+            }
+
+            var crossing = PiecewiseLinear.Trapezoid(start, from, to, end, w);
+            slot.Width = (slot.Width - crossing).ClampNonNegative();
+            var copy = NewEventSlot(side, slot.Type, _nextGroup++, crossing, slot.Default.Element, null);
+            moving.Add(slot);
+            copies.Insert(0, copy);
+        }
+
+        list.InsertRange(walk + 1, copies);
+        moving.AddRange(copies);
+        var (before, behind) = (list[bike], copies[copies.Count - 1]);
+        _bikeCrossings.Add(new BikeCrossing(before, behind, start, from, Outward: true, sidewalk, moving));
+        _bikeCrossings.Add(new BikeCrossing(before, behind, to, end, Outward: false, sidewalk, moving));
     }
 
     private void AddStopOnLane(BusStopOnLane s, double start, string label)
@@ -810,8 +913,7 @@ public sealed class CrossSection
 
         // Обход площадки по ходу движения: справа въезд со стороны меньшего пикета, слева — большего.
         var (before, after) = s.Side == Side.Right ? (StopBypassApproach, StopBypassExit) : (StopBypassExit, StopBypassApproach);
-        AddPlatformZone(s.Side, _slots[s.Side].IndexOf(anchor) + 1,
-            PiecewiseLinear.Trapezoid(start - before, start, start + s.Length, start + s.Length + after, s.PlatformWidth), label);
+        AddPlatformZone(s.Side, _slots[s.Side].IndexOf(anchor) + 1, start - before, start, start + s.Length, start + s.Length + after, s.PlatformWidth, label);
     }
 
     // ---------------- итог ----------------

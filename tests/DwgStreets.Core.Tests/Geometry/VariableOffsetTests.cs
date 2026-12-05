@@ -145,4 +145,46 @@ public class VariableOffsetTests
             Near.Equal(Expected(so.Station), so.Offset, 0.01);
         }
     }
+
+    [Fact]
+    public void RoundedRampIsArcLineArcWithGivenRadius()
+    {
+        // Отгон 0 → 3 м на 60 м, R 100 м (две дуги вписались бы с R 300.75).
+        var f = new PiecewiseLinear(new[] { (20.0, 0.0), (80.0, 3.0) });
+        var v = VariableOffset.Build(Straight, f, 0, 100, rounded: new[] { new RoundedRamp(20, 80, 100) })!;
+        Assert.Equal(5, v.Segments.Count); // прямая, дуга, прямая, дуга, прямая
+        var first = Assert.IsType<ArcSeg>(v.Segments[1]);
+        Assert.IsType<LineSeg>(v.Segments[2]);
+        var second = Assert.IsType<ArcSeg>(v.Segments[3]);
+        Near.Equal(100, first.Radius);
+        Near.Equal(100, second.Radius);
+        Assert.Equal(-first.Sign, second.Sign);
+        Near.Equal(new Vec2(20, 0), first.Start);
+        Near.Equal(new Vec2(80, 3), second.End);
+
+        // Касательные без изломов, на концах — вдоль оси.
+        Near.Equal(new Vec2(1, 0), first.StartTangent);
+        Near.Equal(first.EndTangent, v.Segments[2].StartTangent);
+        Near.Equal(v.Segments[2].EndTangent, second.StartTangent);
+        Near.Equal(new Vec2(1, 0), second.EndTangent);
+    }
+
+    [Fact]
+    public void RoundedRampTooLargeRadiusBecomesTwoArcs()
+    {
+        var f = new PiecewiseLinear(new[] { (20.0, 0.0), (80.0, 3.0) });
+        var v = VariableOffset.Build(Straight, f, 0, 100, rounded: new[] { new RoundedRamp(20, 80, 1000) })!;
+        Assert.Equal(4, v.Segments.Count);
+        Near.Equal(VariableOffset.TwoArcsRadius(60, 3), Assert.IsType<ArcSeg>(v.Segments[1]).Radius);
+        Near.Equal(60, VariableOffset.RequiredLength(3, VariableOffset.TwoArcsRadius(60, 3)));
+    }
+
+    [Fact]
+    public void RoundedRampAppliesOnlyToWholeRamp()
+    {
+        var f = new PiecewiseLinear(new[] { (20.0, 0.0), (80.0, 3.0) });
+        var v = VariableOffset.Build(Straight, f, 0, 100, rounded: new[] { new RoundedRamp(25, 80, 100) })!;
+        Assert.Equal(3, v.Segments.Count);
+        Assert.IsType<LineSeg>(v.Segments[1]);
+    }
 }

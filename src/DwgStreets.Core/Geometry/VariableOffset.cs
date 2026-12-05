@@ -16,6 +16,7 @@ namespace DwgStreets.Core.Geometry;
 /// </list>
 /// С формой <see cref="TransitionShape.TwoArcs"/> линейный участок смещения рисуется S-кривой из двух сопряжённых дуг
 /// (касательной к оси на обоих концах): на прямой — точно двумя дугами, на кривой оси — цепочкой дуг.
+/// Отгоны из списка <see cref="RoundedRamp"/> рисуются «дуга — прямая — дуга» заданного радиуса внутри отгона.
 /// </summary>
 public static class VariableOffset
 {
@@ -26,7 +27,13 @@ public static class VariableOffset
     /// Кривая смещения на участке оси [<paramref name="from"/>, <paramref name="to"/>] (расстояния от начала оси).
     /// <c>null</c> — участок пустой. Вырождение (радиус ≤ 0) — <see cref="GeometryException"/>.
     /// </summary>
-    public static Path2? Build(Path2 axis, PiecewiseLinear offset, double from, double to, TransitionShape shape = TransitionShape.Linear)
+    public static Path2? Build(
+        Path2 axis,
+        PiecewiseLinear offset,
+        double from,
+        double to,
+        TransitionShape shape = TransitionShape.Linear,
+        IReadOnlyList<RoundedRamp>? rounded = null)
     {
         from = Math.Max(0, from);
         to = Math.Min(axis.Length, to);
@@ -36,10 +43,10 @@ public static class VariableOffset
         }
 
         var joints = Enumerable.Range(1, axis.Segments.Count - 1).Select(axis.SegmentStart);
-        var ramps = shape == TransitionShape.TwoArcs ? Ramps(offset, from, to) : new List<(double A, double B)>();
+        var ramps = Shaped(offset, from, to, shape, rounded);
         var xs = new[] { from, to }.Concat(offset.BreaksWithin(from, to))
             .Concat(joints.Where(j => j > from + Tolerance.Eps && j < to - Tolerance.Eps))
-            .Concat(ramps.Select(r => (r.A + r.B) / 2)) // перегибы S-кривых
+            .Concat(ramps.SelectMany(r => r.Breaks).Where(x => x > from + Tolerance.Eps && x < to - Tolerance.Eps)) // перегибы и точки касания
             .OrderBy(x => x).ToList();
 
         var result = new List<Segment>();
@@ -54,10 +61,7 @@ public static class VariableOffset
             var (index, localA) = axis.Locate(a + (Tolerance.Eps / 2));
             localA = a - axis.SegmentStart(index);
             var localB = Math.Min(axis.Segments[index].Length, b - axis.SegmentStart(index));
-            var ramp = ramps.FirstOrDefault(r => a >= r.A - Tolerance.Eps && b <= r.B + Tolerance.Eps);
-            var profile = ramp.B - ramp.A > Tolerance.Eps
-                ? Profile(ramp.A, ramp.B, offset.Right(ramp.A), offset.Left(ramp.B))
-                : null;
+            var profile = ramps.FirstOrDefault(r => a >= r.A - Tolerance.Eps && b <= r.B + Tolerance.Eps)?.Profile;
             var piece = Piece(axis.Segments[index], localA, localB, offset.Right(a), offset.Left(b), profile is null ? null : t => profile(a + ((b - a) * t)));
             Append(result, piece, axis, a);
         }
@@ -67,6 +71,83 @@ public static class VariableOffset
 
     /// <summary>Кривая смещения по всей оси.</summary>
     public static Path2? Build(Path2 axis, PiecewiseLinear offset, TransitionShape shape = TransitionShape.Linear) => Build(axis, offset, 0, axis.Length, shape);
+
+    /// <summary>Отгон с особой формой: профиль смещения на [A, B] и точки, где профиль меняет дугу/прямую.</summary>
+    private sealed record ShapedRamp(double A, double B, Func<double, double> Profile, IReadOnlyList<double> Breaks);
+
+    private static List<ShapedRamp> Shaped(PiecewiseLinear offset, double from, double to, TransitionShape shape, IReadOnlyList<RoundedRamp>? rounded)
+    {
+        var result = new List<ShapedRamp>();
+        foreach (var r in rounded ?? Array.Empty<RoundedRamp>())
+        {
+            // Только целый линейный отгон: без изломов внутри и со сдвигом.
+            var (a, b) = (r.From, r.To);
+            bool IsBreak(double x) => offset.BreaksWithin(x - 1, x + 1).Any(y => Tolerance.AreEqual(x, y));
+            if (b <= from + Tolerance.Eps || a >= to - Tolerance.Eps || offset.BreaksWithin(a, b).Any() || !IsBreak(a) || !IsBreak(b))
+            {
+                continue;
+            }
+
+            var (oa, ob) = (offset.Right(a), offset.Left(b));
+            if (Math.Abs(ob - oa) > Tolerance.Eps && b - a >= 2 * Math.Abs(ob - oa) && r.Radius > Tolerance.Eps)
+            {
+                var (profile, breaks) = ArcLineArc(a, b, oa, ob, r.Radius);
+                result.Add(new ShapedRamp(a, b, profile, breaks));
+            }
+        }
+
+        if (shape == TransitionShape.TwoArcs)
+        {
+            foreach (var (a, b) in Ramps(offset, from, to).Where(x => !result.Any(r => x.A < r.B - Tolerance.Eps && x.B > r.A + Tolerance.Eps)))
+            {
+                result.Add(new ShapedRamp(a, b, Profile(a, b, offset.Right(a), offset.Left(b)), new[] { (a + b) / 2 }));
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Профиль «дуга — прямая — дуга» радиуса <paramref name="radius"/> от (<paramref name="a"/>, <paramref name="oa"/>)
+    /// до (<paramref name="b"/>, <paramref name="ob"/>), касательный к оси на концах. Если радиус не вписывается
+    /// (больше <see cref="TwoArcsRadius"/>), — две дуги наибольшего вписывающегося радиуса.
+    /// </summary>
+    internal static (Func<double, double> Profile, IReadOnlyList<double> Breaks) ArcLineArc(double a, double b, double oa, double ob, double radius)
+    {
+        var length = b - a;
+        var w = Math.Abs(ob - oa);
+        var sign = Math.Sign(ob - oa);
+        var max = TwoArcsRadius(length, w);
+        if (radius >= max - Tolerance.Eps)
+        {
+            return (Profile(a, b, oa, ob), new[] { (a + b) / 2 });
+        }
+
+        // Угол прямой θ: (L/2)·sinθ + (R − w/2)·cosθ = R.
+        var (p, q) = (length / 2, radius - (w / 2));
+        var theta = Math.Asin(Math.Min(1, radius / Math.Sqrt((p * p) + (q * q)))) - Math.Atan2(q, p);
+        var u1 = radius * Math.Sin(theta);
+        var o1 = radius * (1 - Math.Cos(theta));
+        var slope = Math.Tan(theta);
+        double Sag(double x) => radius - Math.Sqrt(Math.Max(0, (radius * radius) - (x * x)));
+        double Rounded(double x)
+        {
+            var u = Math.Max(0, Math.Min(length, x - a));
+            var rise = u <= u1 ? Sag(u)
+                : u >= length - u1 ? w - Sag(length - u)
+                : o1 + (slope * (u - u1));
+            return oa + (sign * rise);
+        }
+
+        return (Rounded, new[] { a + u1, b - u1 });
+    }
+
+    /// <summary>Наименьшая длина отгона со сдвигом <paramref name="rise"/>, в которую вписываются дуги радиуса <paramref name="radius"/>.</summary>
+    public static double RequiredLength(double rise, double radius)
+    {
+        var w = Math.Abs(rise);
+        return Math.Sqrt(Math.Max(0, (4 * w * radius) - (w * w)));
+    }
 
     /// <summary>
     /// Участки линейного изменения смещения (между изломами функции) — отгоны, которые рисуются S-кривой.

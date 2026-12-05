@@ -24,6 +24,17 @@ public class EventSnapshotTests
     }
 
     [Fact]
+    public void RegionWithRoundedTransitions()
+    {
+        // Мин. R 100 м: въезд 80 м вписывает дугу — прямая — дугу; выезд 50 м — только две дуги меньшего радиуса (предупреждение).
+        var road = new Road("r", "", SampleTemplates.TwoLane() with { MinAxisRadius = 100 })
+        {
+            Regions = new[] { new Region(40, 290, SampleTemplates.FourLane(), 80, 50) },
+        };
+        Snapshot.Match("event_region_rounded", RoadSnapshotTests.Render("Участок ПК 0+40…2+90, мин. R 100 м: отгоны 80 и 50 м скруглены", Axis(), road));
+    }
+
+    [Fact]
     public void Widenings()
     {
         var road = new Road("r", "", SampleTemplates.FourLane())
@@ -123,6 +134,33 @@ public class EventSnapshotTests
         };
         Snapshot.Match("event_driveways", RoadSnapshotTests.Render("Примыкания: борт в створе (серый), сквозной тротуар и с разрывом, косое 60° без борта, 75°, на кривой", Axis(), road));
     }
+
+    [Fact]
+    public void BusStopsWithBikePath()
+    {
+        var road = new Road("r", "", BikeTemplate())
+        {
+            Events = new RoadEvent[]
+            {
+                new BusPocket(60, 20, 20, 10, 2.75, 3.5) { Side = Side.Right },
+                new BusStopOnLane(170, 20, 3.5) { Side = Side.Left },
+            },
+        };
+        Snapshot.Match("event_bus_stops_bike", RoadSnapshotTests.Render("Велодорожка у остановок уходит за тротуар: карман справа, на полосе слева", Axis(), road));
+    }
+
+    /// <summary>2+2 полосы, газон 3 м, велодорожка 2.5 м, газон 1 м, тротуар 3 м.</summary>
+    internal static RoadTemplate BikeTemplate() => new(
+        "bike",
+        "С велодорожкой",
+        new[]
+        {
+            TemplateElement.Carriageway(new Lane(3.5), new Lane(3.5)),
+            TemplateElement.Of(ElementType.Green, 3),
+            TemplateElement.Of(ElementType.Bike, 2.5),
+            TemplateElement.Of(ElementType.Green, 1),
+            TemplateElement.Of(ElementType.Sidewalk, 3),
+        });
 
     /// <summary>2+2 полосы общего пользования, газон 4 м, тротуар 3 м.</summary>
     internal static RoadTemplate PocketTemplate() => new(
