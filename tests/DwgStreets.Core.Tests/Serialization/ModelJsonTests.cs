@@ -40,7 +40,7 @@ public class ModelJsonTests
             OutputBlockHandle = "2B10",
         };
         var json = RoadSerializer.Serialize(road);
-        Assert.Contains("\"schemaVersion\":1", json);
+        Assert.Contains($"\"schemaVersion\":{RoadSerializer.CurrentVersion}", json);
 
         var again = RoadSerializer.Deserialize(json);
         Assert.Equal(road.Id, again.Id);
@@ -55,9 +55,60 @@ public class ModelJsonTests
     [Fact]
     public void NewerSchemaIsRejected()
     {
-        var json = RoadSerializer.Serialize(new Road("x", "", SampleTemplates.TwoLane())).Replace("\"schemaVersion\":1", "\"schemaVersion\":99");
+        var json = RoadSerializer.Serialize(new Road("x", "", SampleTemplates.TwoLane())).Replace($"\"schemaVersion\":{RoadSerializer.CurrentVersion}", "\"schemaVersion\":99");
         var ex = Assert.Throws<JsonException>(() => RoadSerializer.Deserialize(json));
         Assert.Contains("новой версией", ex.Message);
+    }
+
+    [Fact]
+    public void Version1IsMigratedToCurrent()
+    {
+        // Модель этапа 1: шаблон без участков и событий.
+        var v1 = "{\"schemaVersion\":1,\"id\":\"r1\",\"name\":\"ул. Старая\",\"stationStart\":100,"
+                 + "\"template\":{\"id\":\"t\",\"name\":\"t\",\"symmetric\":true,\"left\":[{\"type\":\"Sidewalk\",\"width\":3}],\"right\":[]}}";
+        var road = RoadSerializer.Deserialize(v1);
+        Assert.Equal("ул. Старая", road.Name);
+        Assert.Equal(100, road.StationStart);
+        Assert.Empty(road.Regions);
+        Assert.Empty(road.Events);
+        Assert.Contains($"\"schemaVersion\":{RoadSerializer.CurrentVersion}", RoadSerializer.Serialize(road));
+    }
+
+    [Fact]
+    public void RegionsAndEventsRoundTrip()
+    {
+        var road = new Road("r", "Улица", SampleTemplates.TwoLane())
+        {
+            Regions = new[] { new Region(100, 300, SampleTemplates.FourLane(), 40, 30) },
+            Events = new RoadEvent[]
+            {
+                new Widening(50, 120, 0, 3.5, 30, 0, WideningMode.LaneInner) { Side = Side.Left },
+                new BusPocket(400, 20, 30, 15, 3, 2) { Side = Side.Right },
+                new BusStopOnLane(500, 25, 2.5) { Side = Side.Left },
+                new SideRoad(600, 800, 4, new[] { new Lane(3.5), new Lane(3.5, LaneUsage.BusShared) }, 20, 25) { Side = Side.Right },
+                new Driveway(700, 6, 8, 75, false, 4) { Side = Side.Left },
+            },
+        };
+        var back = RoadSerializer.Deserialize(RoadSerializer.Serialize(road));
+        var region = Assert.Single(back.Regions);
+        Assert.Equal((100.0, 300.0, 40.0, 30.0), (region.From, region.To, region.TransitionIn, region.TransitionOut));
+        Assert.True(region.Template.SameAs(SampleTemplates.FourLane()));
+        Assert.Equal(5, back.Events.Count);
+        Assert.Equal(road.Events[0], back.Events[0]);
+        Assert.Equal(road.Events[1], back.Events[1]);
+        Assert.Equal(road.Events[2], back.Events[2]);
+        var side = Assert.IsType<SideRoad>(back.Events[3]);
+        Assert.Equal(Side.Right, side.Side);
+        Assert.Equal(new[] { new Lane(3.5), new Lane(3.5, LaneUsage.BusShared) }, side.Lanes);
+        Assert.Equal(road.Events[4], back.Events[4]);
+    }
+
+    [Fact]
+    public void UnknownEventKindIsReported()
+    {
+        var json = RoadSerializer.Serialize(new Road("x", "", SampleTemplates.TwoLane())).Replace("\"events\":[]", "\"events\":[{\"kind\":\"ufo\",\"side\":\"Left\"}]");
+        var ex = Assert.Throws<JsonException>(() => RoadSerializer.Deserialize(json));
+        Assert.Contains("ufo", ex.Message);
     }
 
     [Fact]

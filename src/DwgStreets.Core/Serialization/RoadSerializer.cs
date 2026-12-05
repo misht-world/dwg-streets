@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using DwgStreets.Core.Model;
 
 namespace DwgStreets.Core.Serialization;
@@ -10,10 +11,19 @@ namespace DwgStreets.Core.Serialization;
 /// </summary>
 public static class RoadSerializer
 {
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
 
     /// <summary>Миграции: ключ — версия, ИЗ которой мигрируем.</summary>
-    private static readonly Dictionary<int, Func<JsonObject, JsonObject>> Migrations = new();
+    private static readonly Dictionary<int, Func<JsonObject, JsonObject>> Migrations = new()
+    {
+        // v1 → v2: появились участки и события (пустые списки).
+        [1] = o =>
+        {
+            o["regions"] = new JsonArray();
+            o["events"] = new JsonArray();
+            return o;
+        },
+    };
 
     public static string Serialize(Road road)
     {
@@ -26,6 +36,8 @@ public static class RoadSerializer
             ["axisHandle"] = ModelJson.Str(road.AxisHandle),
             ["stationStart"] = new JsonNumber(road.StationStart),
             ["template"] = ModelJson.Write(road.Template),
+            ["regions"] = new JsonArray(road.Regions.Select(r => (JsonNode)EventJson.Write(r))),
+            ["events"] = new JsonArray(road.Events.Select(e => (JsonNode)EventJson.Write(e))),
             ["outputBlockHandle"] = ModelJson.Str(road.OutputBlockHandle),
         };
         return o.ToJson(indented: false);
@@ -52,8 +64,13 @@ public static class RoadSerializer
             AxisHandle = o.OptString("axisHandle"),
             StationStart = o.OptNumber("stationStart", 0),
             OutputBlockHandle = o.OptString("outputBlockHandle"),
+            Regions = o.OptArray("regions").Objects.Select(EventJson.ReadRegion).ToArray(),
+            Events = o.OptArray("events").Objects.Select(EventJson.ReadEvent).ToArray(),
         };
     }
+
+    /// <summary>Миграция одного объекта до текущей версии (для тестов миграций).</summary>
+    internal static JsonObject MigrateToCurrent(JsonObject o, int from) => Migrate(o, from, CurrentVersion, Migrations);
 
     /// <summary>Прогоняет объект через миграции от версии <paramref name="from"/> до <paramref name="to"/>.</summary>
     internal static JsonObject Migrate(JsonObject o, int from, int to, IReadOnlyDictionary<int, Func<JsonObject, JsonObject>> migrations)
