@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="838.16" height="391.008" viewBox="0 0 838.16 391.008">
+<title>Несимметричный: трамвай обособленный слева, на полосе справа</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="8" y="16" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#7f8c8d">Несимметричный: трамвай обособленный слева, на полосе справа · 1 м = 4 px</text>
+<path d="M 40 112 L 302.338 112 A 480 480 0 0 1 556.737 184.961 L 760 312 L 774.84 288.256 L 571.577 161.217 A 508 508 0 0 0 302.338 84 L 40 84 L 40 112" fill="#d7bde2"/>
+<path d="M 40 84 L 302.338 84 A 508 508 0 0 1 571.577 161.217 L 774.84 288.256 L 789.68 264.512 L 586.417 137.473 A 536 536 0 0 0 302.338 56 L 40 56 L 40 84" fill="#d5d8dc"/>
+<path d="M 40 56 L 302.338 56 A 536 536 0 0 1 586.417 137.473 L 789.68 264.512 L 798.16 250.944 L 594.897 123.905 A 552 552 0 0 0 302.338 40 L 40 40 L 40 56" fill="#fae5d3"/>
+<path d="M 40 112 L 302.338 112 A 480 480 0 0 1 556.737 184.961 L 760 312 L 745.16 335.744 L 541.897 208.705 A 452 452 0 0 0 302.338 140 L 40 140 L 40 112" fill="#d5d8dc"/>
+<path d="M 40 146 L 302.338 146 A 446 446 0 0 1 538.717 213.793 L 741.98 340.832 L 735.62 351.008 L 532.357 223.969 A 434 434 0 0 0 302.338 158 L 40 158 L 40 146" fill="#fae5d3"/>
+<path d="M 40 158 L 302.338 158 A 434 434 0 0 1 532.357 223.969 L 735.62 351.008" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 146 L 302.338 146 A 446 446 0 0 1 538.717 213.793 L 741.98 340.832" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 140 L 302.338 140 A 452 452 0 0 1 541.897 208.705 L 745.16 335.744" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 112 L 302.338 112 A 480 480 0 0 1 556.737 184.961 L 760 312" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 84 L 302.338 84 A 508 508 0 0 1 571.577 161.217 L 774.84 288.256" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 56 L 302.338 56 A 536 536 0 0 1 586.417 137.473 L 789.68 264.512" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 40 L 302.338 40 A 552 552 0 0 1 594.897 123.905 L 798.16 250.944" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 104 L 302.338 104 A 488 488 0 0 1 560.977 178.177 L 764.24 305.216" fill="none" stroke="#8e44ad" stroke-width="1"/>
+<path d="M 40 92 L 302.338 92 A 500 500 0 0 1 567.337 168.001 L 770.6 295.04" fill="none" stroke="#8e44ad" stroke-width="1"/>
+<path d="M 40 70 L 302.338 70 A 522 522 0 0 1 578.997 149.345 L 782.26 276.384" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 40 119 L 302.338 119 A 473 473 0 0 1 553.027 190.897 L 756.29 317.936" fill="none" stroke="#8e44ad" stroke-width="1"/>
+<path d="M 40 126 L 302.338 126 A 466 466 0 0 1 549.317 196.833 L 752.58 323.872" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 40 112 L 302.338 112 A 480 480 0 0 1 556.737 184.961 L 760 312" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
+</svg>
