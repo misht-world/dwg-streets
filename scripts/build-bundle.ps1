@@ -23,7 +23,7 @@ foreach ($name in $targets.Keys) {
     $contents = Join-Path $bundle "Contents\Win64\$name"
     New-Item -ItemType Directory -Force $contents | Out-Null
     $out = Join-Path $bin $targets[$name]
-    Copy-Item (Join-Path $out 'DwgStreets.Acad.dll'), (Join-Path $out 'DwgStreets.Core.dll') $contents
+    Copy-Item (Join-Path $out 'DwgStreets.Acad.dll'), (Join-Path $out 'DwgStreets.Core.dll'), (Join-Path $out 'DwgStreets.UI.dll') $contents
     Copy-Item (Join-Path $out 'data') $contents -Recurse
 }
 

@@ -19,14 +19,13 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DwgStreets.Core\DwgStreets.Core.csproj" />
+    <ProjectReference Include="..\DwgStreets.UI\DwgStreets.UI.csproj" />
   </ItemGroup>
 
   <!-- Сборки AutoCAD нужны только для компиляции и не копируются в выходную папку. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
     <PackageReference Include="AutoCAD.NET" Version="24.0.0" ExcludeAssets="runtime" PrivateAssets="all" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
-    <!-- record / init в .NET Framework -->
-    <Compile Include="..\DwgStreets.Core\Polyfills\IsExternalInit.cs" Link="Polyfills\IsExternalInit.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net8.0-windows'">
     <PackageReference Include="AutoCAD.NET" Version="25.0.1" ExcludeAssets="runtime" PrivateAssets="all" />

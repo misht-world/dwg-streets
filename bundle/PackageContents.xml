@@ -24,6 +24,8 @@
         <Command Global="SF_HELLO" Local="SF_HELLO" />
         <Command Global="SF_ROAD" Local="SF_ROAD" />
         <Command Global="SF_REBUILD" Local="SF_REBUILD" />
+        <Command Global="SF_PALETTE" Local="SF_PALETTE" />
+        <Command Global="SF_TEMPLATE" Local="SF_TEMPLATE" />
         <Command Global="SF_AXIS" Local="SF_AXIS" />
         <Command Global="SF_STATION" Local="SF_STATION" />
       </Commands>
@@ -41,6 +43,8 @@
         <Command Global="SF_HELLO" Local="SF_HELLO" />
         <Command Global="SF_ROAD" Local="SF_ROAD" />
         <Command Global="SF_REBUILD" Local="SF_REBUILD" />
+        <Command Global="SF_PALETTE" Local="SF_PALETTE" />
+        <Command Global="SF_TEMPLATE" Local="SF_TEMPLATE" />
         <Command Global="SF_AXIS" Local="SF_AXIS" />
         <Command Global="SF_STATION" Local="SF_STATION" />
       </Commands>
