@@ -13,5 +13,7 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Deterministic>true</Deterministic>
+    <!-- CS1668: битый путь в переменной окружения LIB на машине сборки; к проекту отношения не имеет. -->
+    <NoWarn>$(NoWarn);CS1668</NoWarn>
   </PropertyGroup>
 </Project>
