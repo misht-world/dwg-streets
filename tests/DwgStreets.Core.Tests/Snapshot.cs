@@ -37,7 +37,7 @@ internal static class Snapshot
             : $"SVG отличается от эталона {approved}. Получено: {received}.");
     }
 
-    private static string RepoRoot()
+    public static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "DwgStreets.sln")))

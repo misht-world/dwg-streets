@@ -1,0 +1,16 @@
+// Пример несимметричного шаблона. Ширины условные и не являются нормативными.
+{
+  "id": "example_asymmetric",
+  "name": "Пример: несимметричный, трамвай на полосе справа",
+  "symmetric": false,
+  "left": [
+    { "type": "Carriageway", "lanes": [ { "width": 3.5, "usage": "General" }, { "width": 3.5, "usage": "General" } ] },
+    { "type": "Green", "width": 2.0 },
+    { "type": "Sidewalk", "width": 3.0 }
+  ],
+  "right": [
+    { "type": "Carriageway", "lanes": [ { "width": 3.5, "usage": "TramShared" }, { "width": 3.5, "usage": "General" } ] },
+    { "type": "Gap", "width": 1.0 },
+    { "type": "Sidewalk", "width": 2.25 }
+  ]
+}

@@ -1,0 +1,73 @@
+using System;
+using System.Collections.Generic;
+using DwgStreets.Core.Generation;
+
+namespace DwgStreets.Core.Serialization;
+
+/// <summary>Настройки слоя: имя, цвет ACI, тип линии.</summary>
+public sealed record LayerStyle(string Name, short Color, string Linetype);
+
+/// <summary>
+/// Соответствие логических слоёв (<see cref="OutputLayer"/>) реальным слоям чертежа (layers.json).
+/// Незаданные в файле слои берутся по умолчанию (SPEC §6).
+/// </summary>
+public sealed class LayerConfig
+{
+    /// <summary>Слой вставки блока дороги (не входит в <see cref="OutputLayer"/>).</summary>
+    public const string RoadKey = "Road";
+
+    private readonly Dictionary<string, LayerStyle> _styles;
+
+    private LayerConfig(Dictionary<string, LayerStyle> styles)
+    {
+        _styles = styles;
+    }
+
+    public static LayerConfig Default => new(Defaults());
+
+    public LayerStyle this[OutputLayer layer] => _styles[layer.ToString()];
+
+    public LayerStyle Road => _styles[RoadKey];
+
+    public static LayerConfig Parse(string json)
+    {
+        var styles = Defaults();
+        var root = JsonNode.Parse(json) as JsonObject ?? throw new JsonException("layers.json: ожидается объект.");
+        foreach (var item in root.Items)
+        {
+            if (item.Key.StartsWith("$", StringComparison.Ordinal) || item.Key == "comment")
+            {
+                continue;
+            }
+
+            if (!styles.TryGetValue(item.Key, out var current))
+            {
+                throw new JsonException($"layers.json: неизвестный слой \"{item.Key}\".");
+            }
+
+            var o = item.Value as JsonObject ?? throw new JsonException($"layers.json: \"{item.Key}\" — ожидается объект.");
+            styles[item.Key] = new LayerStyle(
+                o.OptString("name") ?? current.Name,
+                (short)o.OptNumber("color", current.Color),
+                o.OptString("linetype") ?? current.Linetype);
+        }
+
+        return new LayerConfig(styles);
+    }
+
+    /// <summary>Значения по умолчанию: имена из SPEC §6; цвета и типы линий — оформление, не нормы.</summary>
+    private static Dictionary<string, LayerStyle> Defaults() => new(StringComparer.Ordinal)
+    {
+        [RoadKey] = new("SF_ROAD", 7, "Continuous"),
+        [nameof(OutputLayer.Carriageway)] = new("SF_CARRIAGEWAY", 7, "Continuous"),
+        [nameof(OutputLayer.Lane)] = new("SF_LANE", 8, "DASHED"),
+        [nameof(OutputLayer.LaneBus)] = new("SF_LANE_BUS", 30, "DASHED"),
+        [nameof(OutputLayer.Median)] = new("SF_MEDIAN", 3, "Continuous"),
+        [nameof(OutputLayer.Green)] = new("SF_GREEN", 3, "Continuous"),
+        [nameof(OutputLayer.Sidewalk)] = new("SF_SIDEWALK", 32, "Continuous"),
+        [nameof(OutputLayer.Bike)] = new("SF_BIKE", 1, "Continuous"),
+        [nameof(OutputLayer.Tram)] = new("SF_TRAM", 6, "Continuous"),
+        [nameof(OutputLayer.Stop)] = new("SF_STOP", 5, "Continuous"),
+        [nameof(OutputLayer.Check)] = new("SF_CHECK", 1, "Continuous"),
+    };
+}

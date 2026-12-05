@@ -1,0 +1,11 @@
+// Пример шаблона. Ширины условные и не являются нормативными — проверяйте по своим нормам.
+{
+  "id": "example_2lane",
+  "name": "Пример: 2 полосы, газон, тротуар",
+  "symmetric": true,
+  "left": [
+    { "type": "Carriageway", "lanes": [ { "width": 3.5, "usage": "General" } ] },
+    { "type": "Green", "width": 2.0 },
+    { "type": "Sidewalk", "width": 2.25 }
+  ]
+}
