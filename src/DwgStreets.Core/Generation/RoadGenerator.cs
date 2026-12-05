@@ -53,7 +53,7 @@ public static class RoadGenerator
         var ordered = bands.Where(b => b.Side == Side.Right).OrderBy(b => b.Outer)
             .Concat(bands.Where(b => b.Side == Side.Left).OrderBy(b => b.Inner))
             .ToList();
-        for (var k = 0; k <= ordered.Count; k++)
+        for (var k = 0; k <= ordered.Count && ordered.Count > 0; k++)
         {
             var below = k > 0 ? ordered[k - 1] : null;
             var above = k < ordered.Count ? ordered[k] : null;

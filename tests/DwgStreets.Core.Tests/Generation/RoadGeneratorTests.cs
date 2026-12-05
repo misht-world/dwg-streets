@@ -151,4 +151,14 @@ public class RoadGeneratorTests
         Assert.Empty(g.Warnings);
         Assert.Equal(10, g.Strips.Count);
     }
+
+    [Fact]
+    public void EmptyTemplateGivesWarningsOnly()
+    {
+        var empty = new RoadTemplate("e", "пусто", new[] { TemplateElement.Of(ElementType.Green, 0) });
+        var g = RoadGenerator.Generate(Straight, empty);
+        Assert.Empty(g.Strips);
+        Assert.Empty(g.Curves);
+        Assert.NotEmpty(g.Warnings);
+    }
 }
