@@ -250,6 +250,87 @@ public sealed class EventCommands
         }
     }
 
+    /// <summary>
+    /// SF_TURNLANE — поворотная полоса у перекрёстка: точка на ветви у узла, правый/левый поворот, перед/после узла.
+    /// Ширина — как у соседней полосы, длина и отгон — из presets.json (70 + 30).
+    /// </summary>
+    [CommandMethod("DWGSTREETS", "SF_TURNLANE", CommandFlags.Modal)]
+    public void TurnLane()
+    {
+        if (Start() is not { } started)
+        {
+            return;
+        }
+
+        var (doc, ed, road) = started;
+        var arm = Station(ed, road.Alignment, "Точка на ветви улицы у перекрёстка", null, road.Elevation);
+        if (arm is null)
+        {
+            return;
+        }
+
+        // Узлы этой дороги — по пикету их точек; ближайший к указанной точке.
+        double? junction = null;
+        using (var tr = doc.Database.TransactionManager.StartOpenCloseTransaction())
+        {
+            var stations = Storage.JunctionStorage.ReadAll(tr, doc.Database)
+                .Where(j => j.RoadIds.Contains(road.Road.Id))
+                .Select(j => road.Alignment.Project(j.Point))
+                .Where(so => so.Position == StationPosition.Within)
+                .Select(so => so.Station)
+                .ToList();
+            tr.Commit();
+            if (stations.Count > 0)
+            {
+                junction = stations.OrderBy(st => Math.Abs(st - arm.Value.Station)).First();
+            }
+        }
+
+        if (junction is null)
+        {
+            var point = Station(ed, road.Alignment, "Узла на этой улице нет. Точка перекрёстка (начало полосы у узла)", arm.Value.Point, road.Elevation);
+            if (point is null)
+            {
+                return;
+            }
+
+            junction = point.Value.Station;
+        }
+
+        var direction = arm.Value.Station >= junction.Value ? 1 : -1;
+        var turn = Keyword(ed, "Поворот", "Right", ("Right", "Правый"), ("Left", "Левый"));
+        var where = turn is null ? null : Keyword(ed, "Полоса", "Before", ("Before", "Перед"), ("After", "После"));
+        if (where is null)
+        {
+            return;
+        }
+
+        var preset = Storage.PresetStore.Load(m => ed.WriteMessage(m)).TurnLane;
+        var length = Number(ed, "Длина полосы, м", "turnlane.length", preset.Length, allowZero: false);
+        var taper = length is null ? null : Number(ed, "Длина отгона (сужения), м", "turnlane.taper", preset.Taper);
+        if (taper is null)
+        {
+            return;
+        }
+
+        Widening lane;
+        try
+        {
+            lane = TurnLanes.Make(road.Road, road.Alignment.Length, junction.Value, direction,
+                turn == "Left" ? TurnDirection.Left : TurnDirection.Right, where == "After", length!.Value, taper.Value);
+        }
+        catch (GeometryException ex)
+        {
+            ed.WriteMessage("\n" + ex.Message);
+            return;
+        }
+
+        ed.WriteMessage(Invariant("\n{0} поворот, полоса {1} узла {2}: ширина {3:0.##} м, {4:0.##} + {5:0.##} м.",
+            turn == "Left" ? "Левый" : "Правый", where == "After" ? "после" : "перед", StationFormat.Format(junction.Value),
+            lane.Width, length.Value, taper.Value));
+        Add(doc, road, lane);
+    }
+
     [CommandMethod("DWGSTREETS", "SF_SIDEROAD", CommandFlags.Modal)]
     public void SideRoad()
     {
