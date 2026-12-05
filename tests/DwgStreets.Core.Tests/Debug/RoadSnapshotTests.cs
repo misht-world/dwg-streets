@@ -40,9 +40,11 @@ public class RoadSnapshotTests
         Snapshot.Match("road_asym_tram", Render("Несимметричный: трамвай обособленный слева, на полосе справа", axis, SampleTemplates.Asymmetric()));
     }
 
-    internal static string Render(string title, Path2 axis, RoadTemplate template)
+    internal static string Render(string title, Path2 axis, RoadTemplate template) => Render(title, axis, new Road("", "", template));
+
+    internal static string Render(string title, Path2 axis, Road road)
     {
-        var g = RoadGenerator.Generate(axis, template);
+        var g = RoadGenerator.Generate(axis, road);
         var scene = new SvgScene(title + (g.Warnings.Count > 0 ? " — ПРЕДУПРЕЖДЕНИЯ: " + string.Join("; ", g.Warnings) : string.Empty));
         foreach (var strip in g.Strips)
         {

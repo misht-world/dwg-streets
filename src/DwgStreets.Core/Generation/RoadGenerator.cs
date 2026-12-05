@@ -8,7 +8,7 @@ using DwgStreets.Core.Model;
 namespace DwgStreets.Core.Generation;
 
 /// <summary>
-/// Генерация плана дороги по оси и шаблону (этап 1: постоянный поперечник по всей оси).
+/// Генерация плана дороги: поперечник по длине (<see cref="CrossSection"/>) → границы, разметка, контуры, примыкания.
 /// </summary>
 public static class RoadGenerator
 {
@@ -20,68 +20,292 @@ public static class RoadGenerator
         public const string LaneDivider = "lane";
         public const string TrackAxis = "track";
         public const string BikeCenter = "bike-center";
+        public const string Platform = "platform";
+        public const string Driveway = "driveway";
     }
 
-    public static RoadGeometry Generate(Path2 axis, RoadTemplate template)
+    /// <summary>Один шаблон на всю ось (этап 1).</summary>
+    public static RoadGeometry Generate(Path2 axis, RoadTemplate template) => Generate(axis, new Road(string.Empty, string.Empty, template));
+
+    public static RoadGeometry Generate(Path2 axis, Road road)
     {
-        var warnings = new List<string>();
-        foreach (var error in template.Validate())
-        {
-            warnings.Add(error);
-        }
+        var cs = CrossSection.Build(road, axis.Length);
+        var warnings = new List<string>(cs.Warnings);
+        var builder = new CurveBuilder(axis, warnings);
 
-        var offsets = new OffsetCache(axis, warnings);
-        var bands = Bands(template);
-        var strips = new List<Strip>();
-        var curves = new List<OutputCurve>();
-
-        // Контуры элементов
-        foreach (var band in bands.Where(b => b.Element.Type != ElementType.Gap))
+        var xs = new[] { 0.0, axis.Length }
+            .Concat(cs.Left.Concat(cs.Right).SelectMany(s => s.Width.BreaksWithin(0, axis.Length)))
+            .OrderBy(x => x).ToList();
+        var intervals = new List<(double A, double B)>();
+        for (var i = 1; i < xs.Count; i++)
         {
-            var inner = offsets.Get(band.Inner);
-            var outer = offsets.Get(band.Outer);
-            if (inner is null || outer is null)
+            if (xs[i] - xs[i - 1] > Tolerance.Eps)
             {
-                continue;
-            }
-
-            var contour = Contour(inner, outer);
-            strips.Add(new Strip(band.Element.Type, band.Side, band.Index, band.Inner, band.Outer, inner, outer, contour));
-        }
-
-        // Границы: последовательность элементов справа налево, по одной линии на каждую границу.
-        var ordered = bands.Where(b => b.Side == Side.Right).OrderBy(b => b.Outer)
-            .Concat(bands.Where(b => b.Side == Side.Left).OrderBy(b => b.Inner))
-            .ToList();
-        for (var k = 0; k <= ordered.Count && ordered.Count > 0; k++)
-        {
-            var below = k > 0 ? ordered[k - 1] : null;
-            var above = k < ordered.Count ? ordered[k] : null;
-            var at = below?.Upper ?? above!.Lower;
-            var line = Boundary(below, above);
-            if (line is { } l && offsets.Get(at) is { } path)
-            {
-                curves.Add(new OutputCurve(path, l.Layer, l.Role));
+                intervals.Add((xs[i - 1], xs[i]));
             }
         }
 
-        // Внутренняя разметка элементов
-        foreach (var band in bands)
+        var boundaries = BoundaryRuns(cs, intervals);
+        var inner = InnerRuns(cs, intervals);
+        var lines = new List<Line>();
+        foreach (var run in boundaries.Concat(inner))
         {
-            foreach (var (offset, layer, role) in InnerLines(band))
+            if (builder.Build(run.Pieces) is { } path)
             {
-                if (offsets.Get(offset) is { } path)
+                lines.Add(new Line(path, run.Layer, run.Role, run));
+            }
+        }
+
+        var extra = new List<OutputCurve>();
+        foreach (var dw in cs.Driveways)
+        {
+            DrivewayBuilder.Apply(cs, axis, dw, lines, extra, warnings);
+        }
+
+        var curves = lines.SelectMany(l => l.Parts().Select(p => new OutputCurve(p, l.Layer, l.Role))).ToList();
+        curves.AddRange(Platforms(cs, builder));
+        curves.AddRange(extra);
+        return new RoadGeometry(Strips(cs, intervals, builder), curves, warnings);
+    }
+
+    // ---------------- границы ----------------
+
+    /// <summary>Границы на каждом интервале, связанные в непрерывные линии.</summary>
+    private static List<Run> BoundaryRuns(CrossSection cs, List<(double A, double B)> intervals)
+    {
+        var runs = new List<Run>();
+        var open = new List<Run>();
+        foreach (var (a, b) in intervals)
+        {
+            var mid = (a + b) / 2;
+            bool Present(Slot s) => !s.Width.IsZeroOn(a, b);
+            var sequence = cs.Right.Where(Present).Reverse().Concat(cs.Left.Where(Present)).ToList();
+            var pieces = new List<Piece>();
+            for (var k = 0; k <= sequence.Count && sequence.Count > 0; k++)
+            {
+                var below = k > 0 ? sequence[k - 1] : null;
+                var above = k < sequence.Count ? sequence[k] : null;
+                var style = Boundary(cs, below, above, mid);
+                if (style is not { } st)
                 {
-                    curves.Add(new OutputCurve(path, layer, role));
+                    continue;
+                }
+
+                var offset = above is { Side: Side.Right } ? above.OuterOffset
+                    : below is { Side: Side.Left } ? below.OuterOffset
+                    : PiecewiseLinear.Zero;
+                pieces.Add(new Piece(a, b, offset, below, above, st.Layer, st.Role));
+            }
+
+            open = Chain(runs, open, pieces, a);
+        }
+
+        return runs;
+    }
+
+    /// <summary>Присоединяет куски интервала к линиям, закончившимся в <paramref name="a"/>; возвращает новые «открытые» линии.</summary>
+    private static List<Run> Chain(List<Run> runs, List<Run> open, List<Piece> pieces, double a)
+    {
+        var next = new List<Run>();
+        var used = new HashSet<Run>();
+        foreach (var piece in pieces)
+        {
+            Run? best = null;
+            var bestScore = 0;
+            foreach (var run in open)
+            {
+                if (used.Contains(run) || run.Layer != piece.Layer || run.Role != piece.Role)
+                {
+                    continue;
+                }
+
+                var last = run.Pieces[run.Pieces.Count - 1];
+                var continuous = Tolerance.AreEqual(last.Offset.Left(a), piece.Offset.Right(a));
+                var score = (last.Lower == piece.Lower && last.Upper == piece.Upper ? 4 : 0)
+                            + (last.Lower == piece.Lower || last.Upper == piece.Upper ? 2 : 0)
+                            + (continuous ? 1 : 0);
+                if ((continuous || score >= 4) && score > bestScore)
+                {
+                    best = run;
+                    bestScore = score;
+                }
+            }
+
+            if (best is null)
+            {
+                best = new Run(piece.Layer, piece.Role);
+                runs.Add(best);
+            }
+
+            best.Pieces.Add(piece);
+            used.Add(best);
+            next.Add(best);
+        }
+
+        return next;
+    }
+
+    private static (OutputLayer Layer, string Role)? Boundary(CrossSection cs, Slot? below, Slot? above, double d)
+    {
+        var a = below?.Type;
+        var b = above?.Type;
+
+        // Ось: одинаковые первые элементы слева и справа — это один элемент.
+        if (below is { Side: Side.Right } && above is { Side: Side.Left } && a == b)
+        {
+            return a == ElementType.Carriageway ? (OutputLayer.Lane, Roles.CenterLine) : null;
+        }
+
+        // Полосы одной проезжей части.
+        if (below is not null && above is not null && below.Group == above.Group && below.Side == above.Side)
+        {
+            var bus = cs.AttrAt(below, d).Lane?.Usage == LaneUsage.BusDedicated || cs.AttrAt(above, d).Lane?.Usage == LaneUsage.BusDedicated;
+            return (bus ? OutputLayer.LaneBus : OutputLayer.Lane, Roles.LaneDivider);
+        }
+
+        var candidates = new[] { a, b }.Where(t => t is not null && t != ElementType.Gap).Select(t => t!.Value).ToList();
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
+
+        var winner = candidates.OrderByDescending(OutputLayers.Priority).First();
+        return (OutputLayers.EdgeOf(winner), Roles.Edge);
+    }
+
+    // ---------------- внутренняя разметка элементов ----------------
+
+    private static List<Run> InnerRuns(CrossSection cs, List<(double A, double B)> intervals)
+    {
+        var runs = new List<Run>();
+        foreach (var slot in cs.Left.Concat(cs.Right))
+        {
+            var open = new List<Run>();
+            foreach (var (a, b) in intervals)
+            {
+                var pieces = new List<Piece>();
+                if (!slot.Width.IsZeroOn(a, b))
+                {
+                    var attr = cs.AttrAt(slot, (a + b) / 2);
+                    var sign = slot.Side == Side.Left ? 1.0 : -1.0;
+                    var center = slot.InnerOffset + (slot.Width * (sign / 2));
+                    foreach (var (offset, layer, role) in InnerLines(slot, attr, center, sign))
+                    {
+                        pieces.Add(new Piece(a, b, offset, slot, slot, layer, role));
+                    }
+                }
+
+                open = Chain(runs, open, pieces, a);
+            }
+        }
+
+        return runs;
+    }
+
+    private static IEnumerable<(PiecewiseLinear Offset, OutputLayer Layer, string Role)> InnerLines(Slot slot, SlotAttr attr, PiecewiseLinear center, double sign)
+    {
+        switch (slot.Type)
+        {
+            case ElementType.Carriageway when attr.Lane?.Usage == LaneUsage.TramShared:
+                yield return (center, OutputLayer.Tram, Roles.TrackAxis);
+                break;
+
+            case ElementType.TramBed:
+                var spacing = attr.Element.TrackSpacing;
+                if (spacing > 0)
+                {
+                    yield return (center - PiecewiseLinear.Constant(spacing / 2), OutputLayer.Tram, Roles.TrackAxis);
+                    yield return (center + PiecewiseLinear.Constant(spacing / 2), OutputLayer.Tram, Roles.TrackAxis);
+                }
+                else
+                {
+                    yield return (center, OutputLayer.Tram, Roles.TrackAxis);
+                }
+
+                break;
+
+            case ElementType.Bike when attr.Element.Bidirectional:
+                yield return (center, OutputLayer.Bike, Roles.BikeCenter);
+                break;
+        }
+    }
+
+    // ---------------- контуры и площадки ----------------
+
+    private static List<Strip> Strips(CrossSection cs, List<(double A, double B)> intervals, CurveBuilder builder)
+    {
+        var strips = new List<Strip>();
+        foreach (var side in new[] { Side.Left, Side.Right })
+        {
+            foreach (var group in cs.On(side).Where(s => s.Type != ElementType.Gap).GroupBy(s => s.Group))
+            {
+                var slots = group.ToList();
+                var width = PiecewiseLinear.Sum(slots.Select(s => s.Width));
+                var first = slots[0];
+                var last = slots[slots.Count - 1];
+                foreach (var (from, to) in PresenceRuns(width, intervals))
+                {
+                    var inner = builder.Build(first.InnerOffset, from, to);
+                    var outer = builder.Build(last.OuterOffset, from, to);
+                    if (inner is null || outer is null)
+                    {
+                        continue;
+                    }
+
+                    var index = slots.Select(s => cs.AttrAt(s, (from + to) / 2).ElementIndex).FirstOrDefault(i => i >= 0);
+                    strips.Add(new Strip(first.Type, side, index, first.InnerOffset.At(from), last.OuterOffset.At(from), inner, outer, Contour(inner, outer)));
                 }
             }
         }
 
-        return new RoadGeometry(strips, curves, warnings);
+        return strips;
+    }
+
+    private static IEnumerable<OutputCurve> Platforms(CrossSection cs, CurveBuilder builder)
+    {
+        foreach (var p in cs.Platforms)
+        {
+            var sign = p.Side == Side.Left ? 1.0 : -1.0;
+            var inner = builder.Build(p.Anchor.OuterOffset, p.From, p.To);
+            var outer = builder.Build(p.Anchor.OuterOffset + PiecewiseLinear.Constant(sign * p.Width), p.From, p.To);
+            if (inner is not null && outer is not null)
+            {
+                yield return new OutputCurve(Contour(inner, outer), OutputLayer.Stop, Roles.Platform);
+            }
+        }
+    }
+
+    /// <summary>Непрерывные участки, где функция не тождественный ноль.</summary>
+    private static IEnumerable<(double From, double To)> PresenceRuns(PiecewiseLinear width, List<(double A, double B)> intervals)
+    {
+        double? start = null;
+        var end = 0.0;
+        foreach (var (a, b) in intervals)
+        {
+            if (!width.IsZeroOn(a, b))
+            {
+                if (start is null || !Tolerance.AreEqual(end, a))
+                {
+                    if (start is { } s)
+                    {
+                        yield return (s, end);
+                    }
+
+                    start = a;
+                }
+
+                end = b;
+            }
+        }
+
+        if (start is { } last)
+        {
+            yield return (last, end);
+        }
     }
 
     /// <summary>Контур: внутренняя граница, торец, внешняя в обратную сторону, торец.</summary>
-    private static Path2 Contour(Path2 inner, Path2 outer)
+    internal static Path2 Contour(Path2 inner, Path2 outer)
     {
         var parts = new List<Segment>(inner.Segments);
         AddIfLong(parts, inner.End, outer.End);
@@ -98,139 +322,111 @@ public static class RoadGenerator
         }
     }
 
-    private static (OutputLayer Layer, string Role)? Boundary(Band? below, Band? above)
+    // ---------------- типы ----------------
+
+    /// <summary>Кусок линии на интервале оси [A, B] со смещением <see cref="Offset"/>; между слотами Lower (ниже по смещению) и Upper.</summary>
+    internal sealed record Piece(double A, double B, PiecewiseLinear Offset, Slot? Lower, Slot? Upper, OutputLayer Layer, string Role)
     {
-        var a = below?.Element.Type;
-        var b = above?.Element.Type;
+        /// <summary>Сторона линии; <c>null</c> — по оси (между правой и левой сторонами).</summary>
+        public Side? Side => Lower is { Side: Model.Side.Left } ? Model.Side.Left
+            : Upper is { Side: Model.Side.Right } ? Model.Side.Right
+            : null;
 
-        // Ось: одинаковые первые элементы слева и справа — это один элемент.
-        if (below is not null && above is not null && below.Side != above.Side && a == b)
-        {
-            return a == ElementType.Carriageway ? (OutputLayer.Lane, Roles.CenterLine) : null;
-        }
+        /// <summary>Слот ближе к оси (для линии внутри слота — сам слот).</summary>
+        public Slot? Inner => Side == Model.Side.Left ? Lower : Side == Model.Side.Right ? Upper : null;
 
-        var candidates = new[] { a, b }.Where(t => t is not null && t != ElementType.Gap).Select(t => t!.Value).ToList();
-        if (candidates.Count == 0)
-        {
-            return null;
-        }
-
-        var winner = candidates.OrderByDescending(OutputLayers.Priority).First();
-        return (OutputLayers.EdgeOf(winner), Roles.Edge);
+        /// <summary>Слот дальше от оси.</summary>
+        public Slot? Outer => Side == Model.Side.Left ? Upper : Side == Model.Side.Right ? Lower : null;
     }
 
-    private static IEnumerable<(double Offset, OutputLayer Layer, string Role)> InnerLines(Band band)
+    /// <summary>Непрерывная линия из кусков на соседних интервалах.</summary>
+    internal sealed class Run
     {
-        var e = band.Element;
-        var sign = band.Side == Side.Left ? 1 : -1;
-        switch (e.Type)
+        public Run(OutputLayer layer, string role)
         {
-            case ElementType.Carriageway:
-                var position = Math.Abs(band.Inner);
-                for (var i = 0; i < e.Lanes.Count; i++)
-                {
-                    var lane = e.Lanes[i];
-                    if (lane.Usage == LaneUsage.TramShared)
-                    {
-                        yield return (sign * (position + (lane.Width / 2)), OutputLayer.Tram, Roles.TrackAxis);
-                    }
-
-                    position += lane.Width;
-                    if (i < e.Lanes.Count - 1)
-                    {
-                        var bus = lane.Usage == LaneUsage.BusDedicated || e.Lanes[i + 1].Usage == LaneUsage.BusDedicated;
-                        yield return (sign * position, bus ? OutputLayer.LaneBus : OutputLayer.Lane, Roles.LaneDivider);
-                    }
-                }
-
-                break;
-
-            case ElementType.TramBed:
-                var center = sign * (Math.Abs(band.Inner) + (e.Width / 2));
-                if (e.TrackSpacing > 0)
-                {
-                    yield return (center - (e.TrackSpacing / 2), OutputLayer.Tram, Roles.TrackAxis);
-                    yield return (center + (e.TrackSpacing / 2), OutputLayer.Tram, Roles.TrackAxis);
-                }
-                else
-                {
-                    yield return (center, OutputLayer.Tram, Roles.TrackAxis);
-                }
-
-                break;
-
-            case ElementType.Bike when e.Bidirectional:
-                yield return (sign * (Math.Abs(band.Inner) + (e.Width / 2)), OutputLayer.Bike, Roles.BikeCenter);
-                break;
-        }
-    }
-
-    private static List<Band> Bands(RoadTemplate template)
-    {
-        var bands = new List<Band>();
-        foreach (var side in new[] { Side.Left, Side.Right })
-        {
-            var sign = side == Side.Left ? 1 : -1;
-            var position = 0.0;
-            var elements = template.On(side);
-            for (var i = 0; i < elements.Count; i++)
-            {
-                var width = elements[i].TotalWidth;
-                if (!(width > 0))
-                {
-                    continue;
-                }
-
-                bands.Add(new Band(side, i, elements[i], sign * position, sign * (position + width)));
-                position += width;
-            }
+            Layer = layer;
+            Role = role;
         }
 
-        return bands;
+        public OutputLayer Layer { get; }
+
+        public string Role { get; }
+
+        public List<Piece> Pieces { get; } = new();
+
+        public Piece? PieceAt(double d) =>
+            Pieces.FirstOrDefault(p => d >= p.A - Tolerance.Eps && d <= p.B + Tolerance.Eps);
     }
 
-    /// <summary>Полоса поперечника: элемент с абсолютными знаковыми смещениями границ.</summary>
-    private sealed record Band(Side Side, int Index, TemplateElement Element, double Inner, double Outer)
+    /// <summary>Построенная линия и вырезы из неё (параметры вдоль пути).</summary>
+    internal sealed class Line
     {
-        public double Lower => Math.Min(Inner, Outer);
+        public Line(Path2 path, OutputLayer layer, string role, Run run)
+        {
+            Path = path;
+            Layer = layer;
+            Role = role;
+            Run = run;
+        }
 
-        public double Upper => Math.Max(Inner, Outer);
+        public Path2 Path { get; }
+
+        public OutputLayer Layer { get; }
+
+        public string Role { get; }
+
+        public Run Run { get; }
+
+        public List<(double From, double To)> Cuts { get; } = new();
+
+        public IEnumerable<Path2> Parts() => Cuts.Count == 0 ? new[] { Path } : Path.Without(Cuts);
     }
 
-    /// <summary>Эквидистанты оси с кешем; ошибки построения — в предупреждения.</summary>
-    private sealed class OffsetCache
+    /// <summary>Пути смещения; ошибки построения — в предупреждения (без повторов).</summary>
+    internal sealed class CurveBuilder
     {
         private readonly Path2 _axis;
         private readonly List<string> _warnings;
-        private readonly Dictionary<long, Path2?> _cache = new();
 
-        public OffsetCache(Path2 axis, List<string> warnings)
+        public CurveBuilder(Path2 axis, List<string> warnings)
         {
             _axis = axis;
             _warnings = warnings;
         }
 
-        public Path2? Get(double offset)
+        public Path2? Build(PiecewiseLinear offset, double from, double to)
         {
-            var key = (long)Math.Round(offset * 1e6);
-            if (_cache.TryGetValue(key, out var cached))
-            {
-                return cached;
-            }
-
-            Path2? path;
             try
             {
-                path = _axis.Offset(offset);
+                return VariableOffset.Build(_axis, offset, from, to);
             }
             catch (GeometryException ex)
             {
-                _warnings.Add(string.Format(CultureInfo.InvariantCulture, "Смещение {0:0.###} м: {1}", offset, ex.Message));
-                path = null;
+                Warn(ex);
+                return null;
+            }
+        }
+
+        /// <summary>Линия из кусков: смещение склеивается из функций кусков (скачки на стыках сохраняются).</summary>
+        public Path2? Build(IReadOnlyList<Piece> pieces)
+        {
+            var points = new List<(double, double)>();
+            foreach (var p in pieces)
+            {
+                points.Add((p.A, p.Offset.Right(p.A)));
+                points.AddRange(p.Offset.BreaksWithin(p.A, p.B).Select(x => (x, p.Offset.At(x))));
+                points.Add((p.B, p.Offset.Left(p.B)));
             }
 
-            _cache[key] = path;
-            return path;
+            return Build(new PiecewiseLinear(points), pieces[0].A, pieces[pieces.Count - 1].B);
+        }
+
+        private void Warn(GeometryException ex)
+        {
+            if (!_warnings.Contains(ex.Message))
+            {
+                _warnings.Add(ex.Message);
+            }
         }
     }
 }

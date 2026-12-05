@@ -1,0 +1,570 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using DwgStreets.Core.Geometry;
+using DwgStreets.Core.Model;
+
+namespace DwgStreets.Core.Generation;
+
+/// <summary>
+/// Слот поперечника — полоса с шириной, меняющейся по длине оси (кусочно-линейно).
+/// Полосы одной проезжей части — отдельные слоты с общей группой <see cref="Group"/>.
+/// Слот с нулевой шириной на участке там отсутствует.
+/// </summary>
+public sealed class Slot
+{
+    internal Slot(Side side, ElementType type, int group, PiecewiseLinear width, SlotAttr attr)
+    {
+        Side = side;
+        Type = type;
+        Group = group;
+        Width = width;
+        Default = attr;
+    }
+
+    public Side Side { get; }
+
+    /// <summary>Порядок от оси наружу на своей стороне (0 — у оси).</summary>
+    public int Order { get; internal set; }
+
+    public ElementType Type { get; }
+
+    /// <summary>Группа: элемент поперечника (полосы одной проезжей части — одна группа).</summary>
+    public int Group { get; }
+
+    /// <summary>Проезжая часть бокового проезда.</summary>
+    public bool IsSideRoad { get; internal set; }
+
+    /// <summary>Ширина, м, как функция расстояния от начала оси.</summary>
+    public PiecewiseLinear Width { get; internal set; }
+
+    /// <summary>Знаковое смещение внутренней (ближней к оси) границы.</summary>
+    public PiecewiseLinear InnerOffset { get; internal set; } = PiecewiseLinear.Zero;
+
+    /// <summary>Знаковое смещение внешней границы.</summary>
+    public PiecewiseLinear OuterOffset { get; internal set; } = PiecewiseLinear.Zero;
+
+    /// <summary>Свойства слота по шаблонам: индекс шаблона → (элемент, полоса, индекс элемента на стороне).</summary>
+    internal Dictionary<int, SlotAttr> ByTemplate { get; } = new();
+
+    internal SlotAttr Default { get; }
+
+    public override string ToString() => $"{Side} #{Order} {Type} g{Group}";
+}
+
+/// <summary>Свойства слота: элемент шаблона и (для проезжей части) полоса.</summary>
+public sealed record SlotAttr(TemplateElement Element, Lane? Lane, int ElementIndex);
+
+/// <summary>Посадочная площадка: полоса шириной <see cref="Width"/> снаружи от слота <see cref="Anchor"/> на [From, To].</summary>
+public sealed record PlatformOverlay(Side Side, double From, double To, Slot Anchor, double Width);
+
+/// <summary>Примыкание в координатах оси (расстояние от начала).</summary>
+public sealed record DrivewayAt(Driveway Event, double Distance);
+
+/// <summary>
+/// Поперечник по всей длине оси: основной шаблон, участки с отгонами, события.
+/// Все расстояния — от начала оси (пикет − <see cref="Road.StationStart"/>).
+/// </summary>
+public sealed class CrossSection
+{
+    private readonly List<RoadTemplate> _templates = new();
+    private readonly List<(double From, double To)> _regionSpans = new();
+    private readonly List<string> _warnings = new();
+    private readonly List<PlatformOverlay> _platforms = new();
+    private readonly List<DrivewayAt> _driveways = new();
+    private readonly Dictionary<Side, List<Slot>> _slots = new() { [Side.Left] = new(), [Side.Right] = new() };
+    private int _nextGroup;
+
+    private CrossSection(double length)
+    {
+        Length = length;
+    }
+
+    public double Length { get; }
+
+    public IReadOnlyList<Slot> Left => _slots[Side.Left];
+
+    public IReadOnlyList<Slot> Right => _slots[Side.Right];
+
+    public IReadOnlyList<Slot> On(Side side) => _slots[side];
+
+    public IReadOnlyList<string> Warnings => _warnings;
+
+    public IReadOnlyList<PlatformOverlay> Platforms => _platforms;
+
+    public IReadOnlyList<DrivewayAt> Driveways => _driveways;
+
+    public static CrossSection Build(Road road, double length)
+    {
+        var cs = new CrossSection(length);
+        cs.BuildTemplates(road);
+        foreach (var side in new[] { Side.Left, Side.Right })
+        {
+            cs.BuildSlots(side);
+        }
+
+        cs.ApplyEvents(road);
+        foreach (var side in new[] { Side.Left, Side.Right })
+        {
+            cs.Finish(side);
+        }
+
+        return cs;
+    }
+
+    /// <summary>Индекс шаблона, действующего на расстоянии <paramref name="d"/>: 0 — основной, i + 1 — участок i.</summary>
+    public int TemplateIndexAt(double d)
+    {
+        for (var i = 0; i < _regionSpans.Count; i++)
+        {
+            if (d >= _regionSpans[i].From - Tolerance.Eps && d < _regionSpans[i].To - Tolerance.Eps)
+            {
+                return i + 1;
+            }
+        }
+
+        return 0;
+    }
+
+    public RoadTemplate TemplateAt(double d) => _templates[TemplateIndexAt(d)];
+
+    /// <summary>Свойства слота на расстоянии <paramref name="d"/>.</summary>
+    public SlotAttr AttrAt(Slot slot, double d) =>
+        slot.ByTemplate.TryGetValue(TemplateIndexAt(d), out var attr) ? attr : slot.Default;
+
+    /// <summary>
+    /// Что находится в точке поперечника: сторона, слот, индекс элемента на стороне в действующем шаблоне.
+    /// <c>null</c> — за пределами улицы.
+    /// </summary>
+    public (Slot Slot, SlotAttr Attr)? ElementAt(double d, double offset)
+    {
+        var side = offset >= 0 ? Side.Left : Side.Right;
+        var distance = Math.Abs(offset);
+        foreach (var slot in On(side))
+        {
+            var inner = Math.Abs(slot.InnerOffset.At(d));
+            var outer = Math.Abs(slot.OuterOffset.At(d));
+            if (outer - inner > Tolerance.Eps && distance >= inner - Tolerance.Eps && distance <= outer + Tolerance.Eps)
+            {
+                return (slot, AttrAt(slot, d));
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Крайняя (самая дальняя от оси) проезжая часть, присутствующая на <paramref name="d"/>: её слоты.</summary>
+    public IReadOnlyList<Slot> OutermostCarriagewayAt(Side side, double d)
+    {
+        var last = On(side).LastOrDefault(s => s.Type == ElementType.Carriageway && s.Width.At(d) > Tolerance.Eps);
+        return last is null ? Array.Empty<Slot>() : On(side).Where(s => s.Group == last.Group).ToList();
+    }
+
+    // ---------------- шаблоны и участки ----------------
+
+    private void BuildTemplates(Road road)
+    {
+        _templates.Add(road.Template);
+        AddValidation(road.Template, null);
+        var previousTo = double.NegativeInfinity;
+        foreach (var region in road.Regions.OrderBy(r => r.From))
+        {
+            var from = region.From - road.StationStart;
+            var to = region.To - road.StationStart;
+            if (to - from <= Tolerance.Eps)
+            {
+                _warnings.Add(Invariant($"Участок {StationFormat.Format(region.From)} … {StationFormat.Format(region.To)}: пустой, пропущен."));
+                continue;
+            }
+
+            if (from < previousTo - Tolerance.Eps)
+            {
+                _warnings.Add(Invariant($"Участок с {StationFormat.Format(region.From)} перекрывает предыдущий, пропущен."));
+                continue;
+            }
+
+            _templates.Add(region.Template);
+            _regionSpans.Add((from, to));
+            _regionTransitions.Add((Math.Max(0, region.TransitionIn), Math.Max(0, region.TransitionOut)));
+            AddValidation(region.Template, region);
+            previousTo = to;
+        }
+    }
+
+    private readonly List<(double In, double Out)> _regionTransitions = new();
+
+    private void AddValidation(RoadTemplate template, Region? region)
+    {
+        foreach (var error in template.Validate())
+        {
+            _warnings.Add(region is null ? error : Invariant($"Участок {StationFormat.Format(region.From)}: {error}"));
+        }
+    }
+
+    /// <summary>
+    /// Опорные точки поперечника: (расстояние, индекс шаблона), между ними — линейный переход.
+    /// Две точки с одним расстоянием — скачок.
+    /// </summary>
+    private List<(double X, int Template)> Keyframes()
+    {
+        var keys = new List<(double X, int Template)> { (0, 0) };
+        for (var i = 0; i < _regionSpans.Count; i++)
+        {
+            var (from, to) = _regionSpans[i];
+            var (tIn, tOut) = _regionTransitions[i];
+            var adjacentBefore = i > 0 && Tolerance.AreEqual(_regionSpans[i - 1].To, from);
+            var adjacentAfter = i + 1 < _regionSpans.Count && Tolerance.AreEqual(_regionSpans[i + 1].From, to);
+            if (adjacentAfter)
+            {
+                tOut = 0;
+            }
+
+            if (tIn + tOut > to - from)
+            {
+                var k = (to - from) / (tIn + tOut);
+                tIn *= k;
+                tOut *= k;
+                _warnings.Add(Invariant($"Участок {i + 1}: отгоны длиннее участка, укорочены."));
+            }
+
+            var previous = adjacentBefore ? i : 0;
+            keys.Add((from, previous));
+            keys.Add((from + tIn, i + 1));
+            if (!adjacentAfter)
+            {
+                keys.Add((to - tOut, i + 1));
+                keys.Add((to, 0));
+            }
+        }
+
+        return keys;
+    }
+
+    // ---------------- слоты из шаблонов ----------------
+
+    private void BuildSlots(Side side)
+    {
+        // Слияние последовательностей элементов всех шаблонов (наибольшая общая подпоследовательность по типам).
+        var master = new List<(ElementType Type, Dictionary<int, int> Map)>();
+        for (var k = 0; k < _templates.Count; k++)
+        {
+            master = Merge(master, _templates[k].On(side), k);
+        }
+
+        var keys = Keyframes();
+        foreach (var (type, map) in master)
+        {
+            var group = _nextGroup++;
+            if (type == ElementType.Carriageway)
+            {
+                var laneCount = map.Max(p => _templates[p.Key].On(side)[p.Value].Lanes.Count);
+                for (var lane = 0; lane < laneCount; lane++)
+                {
+                    var l = lane;
+                    double WidthIn(int k) => map.TryGetValue(k, out var i) && l < _templates[k].On(side)[i].Lanes.Count
+                        ? _templates[k].On(side)[i].Lanes[l].Width
+                        : 0;
+                    var slot = NewSlot(side, type, group, keys, WidthIn, map, k => _templates[k].On(side)[map[k]].Lanes is var ls && l < ls.Count ? ls[l] : null);
+                    _slots[side].Add(slot);
+                }
+            }
+            else
+            {
+                double WidthIn(int k) => map.TryGetValue(k, out var i) ? _templates[k].On(side)[i].Width : 0;
+                _slots[side].Add(NewSlot(side, type, group, keys, WidthIn, map, _ => null));
+            }
+        }
+    }
+
+    private Slot NewSlot(
+        Side side,
+        ElementType type,
+        int group,
+        List<(double X, int Template)> keys,
+        Func<int, double> widthIn,
+        Dictionary<int, int> map,
+        Func<int, Lane?> laneIn)
+    {
+        var width = new PiecewiseLinear(keys.Select(k => (k.X, Math.Max(0, widthIn(k.Template)))));
+        SlotAttr? first = null;
+        var attrs = new Dictionary<int, SlotAttr>();
+        foreach (var pair in map.OrderBy(p => p.Key))
+        {
+            var (k, index) = (pair.Key, pair.Value);
+            var attr = new SlotAttr(_templates[k].On(side)[index], laneIn(k), index);
+            attrs[k] = attr;
+            first ??= attr;
+        }
+
+        var slot = new Slot(side, type, group, width, first!);
+        foreach (var p in attrs)
+        {
+            slot.ByTemplate[p.Key] = p.Value;
+        }
+
+        return slot;
+    }
+
+    private static List<(ElementType Type, Dictionary<int, int> Map)> Merge(
+        List<(ElementType Type, Dictionary<int, int> Map)> master,
+        IReadOnlyList<TemplateElement> elements,
+        int template)
+    {
+        var n = master.Count;
+        var m = elements.Count;
+        var lcs = new int[n + 1, m + 1];
+        for (var i = n - 1; i >= 0; i--)
+        {
+            for (var j = m - 1; j >= 0; j--)
+            {
+                lcs[i, j] = master[i].Type == elements[j].Type ? lcs[i + 1, j + 1] + 1 : Math.Max(lcs[i + 1, j], lcs[i, j + 1]);
+            }
+        }
+
+        var result = new List<(ElementType Type, Dictionary<int, int> Map)>();
+        int a = 0, b = 0;
+        while (a < n || b < m)
+        {
+            if (a < n && b < m && master[a].Type == elements[b].Type && lcs[a, b] == lcs[a + 1, b + 1] + 1)
+            {
+                master[a].Map[template] = b;
+                result.Add(master[a]);
+                a++;
+                b++;
+            }
+            else if (b < m && (a >= n || lcs[a, b + 1] >= lcs[a + 1, b]))
+            {
+                result.Add((elements[b].Type, new Dictionary<int, int> { [template] = b }));
+                b++;
+            }
+            else
+            {
+                result.Add(master[a]);
+                a++;
+            }
+        }
+
+        return result;
+    }
+
+    // ---------------- события ----------------
+
+    private void ApplyEvents(Road road)
+    {
+        double D(double station) => station - road.StationStart;
+
+        // Сначала то, что меняет состав поперечника, затем уширения, карманы, площадки.
+        var ordered = road.Events
+            .OrderBy(e => e switch { SideRoad => 0, Widening => 1, BusPocket => 2, BusStopOnLane => 3, _ => 4 })
+            .ThenBy(e => e.StartStation);
+        foreach (var e in ordered)
+        {
+            var label = Invariant($"{e.Title} {StationFormat.Format(e.StartStation)} ({(e.Side == Side.Left ? "слева" : "справа")})");
+            if (D(e.EndStation) < -Tolerance.Eps || D(e.StartStation) > Length + Tolerance.Eps)
+            {
+                _warnings.Add($"{label}: вне оси, пропущено.");
+                continue;
+            }
+
+            switch (e)
+            {
+                case SideRoad r:
+                    AddSideRoad(r, D(r.From), D(r.To), label);
+                    break;
+                case Widening w:
+                    AddWidening(w, D(w.From), D(w.To), label);
+                    break;
+                case BusPocket p:
+                    AddPocket(p, D(p.Station), label);
+                    break;
+                case BusStopOnLane s:
+                    AddStopOnLane(s, D(s.Station), label);
+                    break;
+                case Driveway dw:
+                    _driveways.Add(new DrivewayAt(dw, D(dw.Station)));
+                    break;
+            }
+        }
+    }
+
+    /// <summary>Слоты основной (не боковой) проезжей части, крайней от оси, на <paramref name="d"/>.</summary>
+    private List<Slot>? MainCarriageway(Side side, double d)
+    {
+        var groups = _slots[side].Where(s => s.Type == ElementType.Carriageway && !s.IsSideRoad).GroupBy(s => s.Group).ToList();
+        var present = groups.LastOrDefault(g => g.Any(s => s.Width.At(d) > Tolerance.Eps)) ?? groups.LastOrDefault();
+        return present?.ToList();
+    }
+
+    private static PiecewiseLinear Trapezoid(double from, double to, double tIn, double tOut, double height)
+    {
+        tIn = Math.Max(0, tIn);
+        tOut = Math.Max(0, tOut);
+        if (tIn + tOut > to - from)
+        {
+            var k = (to - from) / (tIn + tOut);
+            tIn *= k;
+            tOut *= k;
+        }
+
+        return PiecewiseLinear.Trapezoid(from, from + tIn, to - tOut, to, height);
+    }
+
+    private Slot NewEventSlot(Side side, ElementType type, int group, PiecewiseLinear width, TemplateElement element, Lane? lane) =>
+        new(side, type, group, width, new SlotAttr(element, lane, -1));
+
+    private void AddSideRoad(SideRoad r, double from, double to, string label)
+    {
+        var main = MainCarriageway(r.Side, (from + to) / 2);
+        if (main is null || r.Lanes.Count == 0 || to - from <= Tolerance.Eps)
+        {
+            _warnings.Add($"{label}: нет проезжей части или полос, пропущено.");
+            return;
+        }
+
+        var list = _slots[r.Side];
+        var at = list.IndexOf(main[main.Count - 1]) + 1;
+        var separator = NewEventSlot(r.Side, ElementType.Median, _nextGroup++,
+            Trapezoid(from, to, r.TransitionIn, r.TransitionOut, r.SeparatorWidth), TemplateElement.Of(ElementType.Median, r.SeparatorWidth), null);
+        var inserted = new List<Slot>();
+        if (r.SeparatorWidth > Tolerance.Eps)
+        {
+            inserted.Add(separator);
+        }
+
+        var group = _nextGroup++;
+        var element = TemplateElement.Carriageway(r.Lanes.ToArray());
+        foreach (var lane in r.Lanes)
+        {
+            var slot = NewEventSlot(r.Side, ElementType.Carriageway, group, Trapezoid(from, to, r.TransitionIn, r.TransitionOut, lane.Width), element, lane);
+            slot.IsSideRoad = true;
+            inserted.Add(slot);
+        }
+
+        list.InsertRange(at, inserted);
+    }
+
+    private void AddWidening(Widening w, double from, double to, string label)
+    {
+        if (to - from <= Tolerance.Eps || !(w.Width > 0))
+        {
+            _warnings.Add($"{label}: пустой участок или нулевая ширина, пропущено.");
+            return;
+        }
+
+        var k = TemplateIndexAt(from);
+        var list = _slots[w.Side];
+        var targets = list.Where(s => s.ByTemplate.TryGetValue(k, out var a) && a.ElementIndex == w.ElementIndex).ToList();
+        if (targets.Count == 0)
+        {
+            _warnings.Add($"{label}: элемент №{w.ElementIndex + 1} не найден в поперечнике, пропущено.");
+            return;
+        }
+
+        var shape = Trapezoid(from, to, w.TransitionIn, w.TransitionOut, w.Width);
+        if (targets[0].Type != ElementType.Carriageway)
+        {
+            targets[0].Width += shape;
+            return;
+        }
+
+        var lane = new Lane(w.Width);
+        var slot = NewEventSlot(w.Side, ElementType.Carriageway, targets[0].Group, shape, targets[0].Default.Element, lane);
+        slot.IsSideRoad = targets[0].IsSideRoad;
+        // Полоса у оси занимает разделительную/газон со стороны оси, внешняя — газон снаружи.
+        if (w.Mode == WideningMode.LaneInner)
+        {
+            var at = list.IndexOf(targets[0]);
+            list.Insert(at, slot);
+            Absorb(shape, at > 0 ? list[at - 1] : null, label);
+        }
+        else
+        {
+            var at = list.IndexOf(targets[targets.Count - 1]) + 1;
+            list.Insert(at, slot);
+            Absorb(shape, at + 1 < list.Count ? list[at + 1] : null, label);
+        }
+    }
+
+    /// <summary>
+    /// Новая полоса шириной <paramref name="shape"/> занимает соседний газон / разделительную / отступ (сколько есть);
+    /// остаток сдвигает внешние элементы — об этом предупреждение.
+    /// </summary>
+    private void Absorb(PiecewiseLinear shape, Slot? neighbor, string label)
+    {
+        var absorbed = PiecewiseLinear.Zero;
+        if (neighbor is not null && neighbor.Type is ElementType.Green or ElementType.Gap or ElementType.Median)
+        {
+            absorbed = PiecewiseLinear.Min(shape, neighbor.Width);
+            neighbor.Width = (neighbor.Width - absorbed).ClampNonNegative();
+        }
+
+        var shortfall = (shape - absorbed).Points.Select(pt => pt.Y).DefaultIfEmpty(0).Max();
+        if (shortfall > Tolerance.Eps)
+        {
+            _warnings.Add(Invariant($"{label}: не хватает газона/разделительной на {shortfall:0.##} м — соседние элементы сдвинуты."));
+        }
+    }
+
+    private void AddPocket(BusPocket p, double start, string label)
+    {
+        var end = start + p.Approach + p.Platform + p.Exit;
+        var main = MainCarriageway(p.Side, start + p.Approach + (p.Platform / 2));
+        if (main is null || !(p.Width > 0))
+        {
+            _warnings.Add($"{label}: нет проезжей части или нулевая ширина, пропущено.");
+            return;
+        }
+
+        var outerLane = main.LastOrDefault(s => s.Default.Lane is not null && s.Width.At(start + p.Approach) > Tolerance.Eps);
+        if (outerLane is not null && AttrAt(outerLane, start + p.Approach).Lane?.Usage is LaneUsage.BusDedicated or LaneUsage.TramShared)
+        {
+            _warnings.Add($"{label}: крайняя полоса — выделенная/трамвайная, карман не нужен (остановка на полосе).");
+        }
+
+        var list = _slots[p.Side];
+        var shape = PiecewiseLinear.Trapezoid(start, start + p.Approach, start + p.Approach + p.Platform, end, p.Width);
+        var slot = NewEventSlot(p.Side, ElementType.Carriageway, main[0].Group, shape, main[0].Default.Element, new Lane(p.Width, LaneUsage.BusShared));
+        var at = list.IndexOf(main[main.Count - 1]) + 1;
+        list.Insert(at, slot);
+
+        // Карман занимает соседний снаружи газон / отступ.
+        Absorb(shape, at + 1 < list.Count ? list[at + 1] : null, label);
+
+        if (p.PlatformWidth > 0 && p.Platform > 0)
+        {
+            _platforms.Add(new PlatformOverlay(p.Side, start + p.Approach, start + p.Approach + p.Platform, slot, p.PlatformWidth));
+        }
+    }
+
+    private void AddStopOnLane(BusStopOnLane s, double start, string label)
+    {
+        var main = MainCarriageway(s.Side, start);
+        if (main is null || !(s.Length > 0) || !(s.PlatformWidth > 0))
+        {
+            _warnings.Add($"{label}: нет проезжей части или нулевые размеры, пропущено.");
+            return;
+        }
+
+        _platforms.Add(new PlatformOverlay(s.Side, start, start + s.Length, main[main.Count - 1], s.PlatformWidth));
+    }
+
+    // ---------------- итог ----------------
+
+    private void Finish(Side side)
+    {
+        var sign = side == Side.Left ? 1.0 : -1.0;
+        var cumulative = PiecewiseLinear.Zero;
+        var list = _slots[side];
+        for (var i = 0; i < list.Count; i++)
+        {
+            var slot = list[i];
+            slot.Order = i;
+            slot.InnerOffset = cumulative * sign;
+            cumulative += slot.Width;
+            slot.OuterOffset = cumulative * sign;
+        }
+    }
+
+    private static string Invariant(FormattableString s) => s.ToString(CultureInfo.InvariantCulture);
+}
