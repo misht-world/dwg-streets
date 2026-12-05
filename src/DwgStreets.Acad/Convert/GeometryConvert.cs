@@ -38,4 +38,33 @@ internal static class GeometryConvert
 
         return Path2.FromBulgeVertices(vertices, bulges, polyline.Closed);
     }
+
+    /// <summary>
+    /// Записывает путь Core в существующую полилинию (открытую на запись) вместо её вершин.
+    /// Слой, цвет, отметка и прочие свойства сохраняются; ширины существующих вершин не трогаются.
+    /// </summary>
+    public static void WritePath(Polyline polyline, Path2 path)
+    {
+        var (vertices, bulges) = path.ToBulgeVertices();
+        while (polyline.NumberOfVertices > vertices.Count)
+        {
+            polyline.RemoveVertexAt(polyline.NumberOfVertices - 1);
+        }
+
+        for (var i = 0; i < vertices.Count; i++)
+        {
+            var point = new Point2d(vertices[i].X, vertices[i].Y);
+            if (i < polyline.NumberOfVertices)
+            {
+                polyline.SetPointAt(i, point);
+                polyline.SetBulgeAt(i, bulges[i]);
+            }
+            else
+            {
+                polyline.AddVertexAt(i, point, bulges[i], 0, 0);
+            }
+        }
+
+        polyline.Closed = false;
+    }
 }

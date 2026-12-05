@@ -12,7 +12,7 @@ public sealed class Plugin : IExtensionApplication
     {
         // При автозагрузке документа может ещё не быть — тогда просто молчим.
         AcApp.DocumentManager.MdiActiveDocument?.Editor.WriteMessage(
-            $"\nDwgStreets {PluginInfo.Version} ({PluginInfo.Runtime}) загружен. Команды: SF_HELLO, SF_STATION.\n");
+            $"\nDwgStreets {PluginInfo.Version} ({PluginInfo.Runtime}) загружен. Команды: SF_HELLO, SF_AXIS, SF_STATION.\n");
     }
 
     public void Terminate()

@@ -1,0 +1,195 @@
+using System;
+using System.Globalization;
+using System.Linq;
+using Autodesk.AutoCAD.DatabaseServices;
+using Autodesk.AutoCAD.EditorInput;
+using Autodesk.AutoCAD.Runtime;
+using DwgStreets.Acad.Convert;
+using DwgStreets.Acad.Display;
+using DwgStreets.Core.Geometry;
+using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
+
+[assembly: CommandClass(typeof(DwgStreets.Acad.Commands.AxisCommand))]
+
+namespace DwgStreets.Acad.Commands;
+
+/// <summary>
+/// SF_AXIS — вписание радиусов в вершины угла поворота полилинии-оси.
+/// Полилиния может быть ломаной или уже скруглённой: дуги распознаются, их радиусы можно менять.
+/// Полилиния перезаписывается только по «Готово»; Esc — отмена без изменений.
+/// </summary>
+public sealed class AxisCommand
+{
+    private static double _lastRadius = 30;
+
+    [CommandMethod("DWGSTREETS", "SF_AXIS", CommandFlags.Modal)]
+    public void Axis()
+    {
+        var doc = AcApp.DocumentManager.MdiActiveDocument;
+        if (doc is null)
+        {
+            return;
+        }
+
+        var ed = doc.Editor;
+        var picked = AxisPicker.Pick(doc, "\nВыберите полилинию оси (ломаную или со скруглениями): ");
+        if (picked is null)
+        {
+            return;
+        }
+
+        if (picked.Path.IsClosed)
+        {
+            ed.WriteMessage("\nЗамкнутая полилиния не может быть осью улицы.");
+            return;
+        }
+
+        PiPolyline pis;
+        try
+        {
+            pis = PiPolyline.FromPath(picked.Path);
+        }
+        catch (GeometryException ex)
+        {
+            ed.WriteMessage("\nОшибка: " + ex.Message);
+            return;
+        }
+
+        if (pis.Count < 3)
+        {
+            ed.WriteMessage("\nУ полилинии нет вершин угла поворота — вписывать нечего.");
+            return;
+        }
+
+        ed.WriteMessage(DrawingUnits.Warning(doc.Database) ?? string.Empty);
+        using var markers = new TransientMarkers(ed, picked.Elevation);
+        var changed = false;
+        Report(ed, pis);
+        Preview(markers, pis);
+
+        while (true)
+        {
+            var options = new PromptPointOptions(
+                "\nУкажите вершину угла или [Все/Готово] <Готово>: ", "All Done") { AllowNone = true };
+            var result = ed.GetPoint(options);
+            PiPolyline? next = null;
+
+            if (result.Status == PromptStatus.OK)
+            {
+                var vertex = pis.NearestVertex(result.Value.TransformBy(ed.CurrentUserCoordinateSystem).ToVec2());
+                var radius = AskRadius(ed, $"\nРадиус в {pis.Label(vertex)}", pis.Radii[vertex]);
+                if (radius is { } r)
+                {
+                    next = pis.WithRadius(vertex, r);
+                }
+            }
+            else if (result.Status == PromptStatus.Keyword && result.StringResult == "All")
+            {
+                var radius = AskRadius(ed, "\nРадиус во всех вершинах", _lastRadius);
+                if (radius is { } r)
+                {
+                    next = pis.WithAllRadii(r);
+                }
+            }
+            else if (result.Status == PromptStatus.None || (result.Status == PromptStatus.Keyword && result.StringResult == "Done"))
+            {
+                var problems = pis.Check();
+                if (problems.Count > 0)
+                {
+                    ed.WriteMessage("\nКривые не помещаются — исправьте радиусы или нажмите Esc для отмены.");
+                    continue;
+                }
+
+                if (changed)
+                {
+                    Write(doc.Database, picked.Id, pis.ToPath());
+                    ed.WriteMessage("\nОсь обновлена.");
+                }
+
+                return;
+            }
+            else
+            {
+                ed.WriteMessage("\nОтменено, полилиния не изменена.");
+                return;
+            }
+
+            if (next is not null)
+            {
+                pis = next;
+                changed = true;
+                Report(ed, pis);
+                Preview(markers, pis);
+            }
+        }
+    }
+
+    private static double? AskRadius(Editor ed, string message, double current)
+    {
+        var options = new PromptDistanceOptions(message + " (0 — без кривой)")
+        {
+            AllowNegative = false,
+            AllowZero = true,
+            DefaultValue = current,
+            UseDefaultValue = true,
+        };
+        var result = ed.GetDistance(options);
+        if (result.Status != PromptStatus.OK)
+        {
+            return null;
+        }
+
+        if (result.Value > 0)
+        {
+            _lastRadius = result.Value;
+        }
+
+        return result.Value;
+    }
+
+    private static void Report(Editor ed, PiPolyline pis)
+    {
+        var radii = Enumerable.Range(1, pis.Count - 2)
+            .Select(i => string.Format(CultureInfo.InvariantCulture, "{0} R={1:0.##}", pis.Label(i), pis.Radii[i]));
+        ed.WriteMessage("\n" + string.Join(", ", radii));
+        foreach (var problem in pis.Check())
+        {
+            ed.WriteMessage("\n  ! " + problem.Message);
+        }
+    }
+
+    /// <summary>Ломаная ВУ (пурпурная), подписи радиусов, ось с кривыми (жёлтая); проблемные ВУ — красным.</summary>
+    private static void Preview(TransientMarkers markers, PiPolyline pis)
+    {
+        markers.Clear();
+        var problems = pis.Check().Select(p => p.Vertex).ToList();
+        for (var i = 0; i < pis.Count - 1; i++)
+        {
+            markers.Line(pis.Points[i], pis.Points[i + 1], TransientMarkers.Magenta);
+        }
+
+        for (var i = 1; i < pis.Count - 1; i++)
+        {
+            var color = problems.Contains(i) ? TransientMarkers.Red : TransientMarkers.Magenta;
+            markers.Circle(pis.Points[i], markers.Size * 0.4, color);
+            markers.Text(
+                pis.Points[i] + new Vec2(markers.Size * 0.6, markers.Size * 0.6),
+                string.Format(CultureInfo.InvariantCulture, "{0} R={1:0.##}", pis.Label(i), pis.Radii[i]),
+                color);
+        }
+
+        markers.Arrow(pis.Points[0], pis.Points[1] - pis.Points[0], TransientMarkers.Cyan);
+        if (problems.Count == 0)
+        {
+            markers.Path(pis.ToPath(), TransientMarkers.Yellow);
+        }
+    }
+
+    private static void Write(Database db, ObjectId id, Path2 path)
+    {
+        using var tr = db.TransactionManager.StartTransaction();
+        var polyline = (Polyline)tr.GetObject(id, OpenMode.ForWrite);
+        GeometryConvert.WritePath(polyline, path);
+        tr.Commit();
+    }
+}

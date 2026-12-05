@@ -22,6 +22,7 @@
                     LoadOnAutoCADStartup="True">
       <Commands GroupName="DWGSTREETS">
         <Command Global="SF_HELLO" Local="SF_HELLO" />
+        <Command Global="SF_AXIS" Local="SF_AXIS" />
         <Command Global="SF_STATION" Local="SF_STATION" />
       </Commands>
     </ComponentEntry>
@@ -36,6 +37,7 @@
                     LoadOnAutoCADStartup="True">
       <Commands GroupName="DWGSTREETS">
         <Command Global="SF_HELLO" Local="SF_HELLO" />
+        <Command Global="SF_AXIS" Local="SF_AXIS" />
         <Command Global="SF_STATION" Local="SF_STATION" />
       </Commands>
     </ComponentEntry>
