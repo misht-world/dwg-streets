@@ -32,6 +32,12 @@ internal static class RoadService
                 continue;
             }
 
+            // Только оси в пространстве модели/листа; полилинии внутри определений блоков не трогаем.
+            if (tr.GetObject(axis.OwnerId, OpenMode.ForRead) is not BlockTableRecord { IsLayout: true })
+            {
+                continue;
+            }
+
             try
             {
                 var road = RoadStorage.Read(tr, axis);

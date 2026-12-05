@@ -107,7 +107,15 @@ internal static class RoadWatcher
             return;
         }
 
-        Process(doc, q);
+        if (q.IsEmpty)
+        {
+            return;
+        }
+
+        using (doc.LockDocument())
+        {
+            Process(doc, q);
+        }
     }
 
     private static void OnIdle(object? sender, EventArgs e)

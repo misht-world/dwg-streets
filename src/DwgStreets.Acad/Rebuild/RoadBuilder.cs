@@ -59,6 +59,14 @@ internal static class RoadBuilder
         else
         {
             reference.UpgradeOpen();
+
+            // Геометрия блока — в мировых координатах. Если вставку сдвинули/повернули (например, MOVE оси вместе с блоком),
+            // возвращаем её на место, иначе план сместится дважды.
+            if (!reference.BlockTransform.IsEqualTo(Matrix3d.Identity))
+            {
+                reference.BlockTransform = Matrix3d.Identity;
+            }
+
             block = (BlockTableRecord)tr.GetObject(reference.BlockTableRecord, OpenMode.ForWrite);
             foreach (ObjectId id in block)
             {
