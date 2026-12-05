@@ -401,7 +401,7 @@ public static class RoadGenerator
         {
             try
             {
-                return VariableOffset.Build(_axis, offset, from, to);
+                return VariableOffset.Build(_axis, offset, from, to, TransitionShape.TwoArcs);
             }
             catch (GeometryException ex)
             {

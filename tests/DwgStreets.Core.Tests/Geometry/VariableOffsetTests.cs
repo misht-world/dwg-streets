@@ -93,4 +93,56 @@ public class VariableOffsetTests
         var axis = Path2Tests.LineArcLine();
         Assert.Throws<GeometryException>(() => VariableOffset.Build(axis, new PiecewiseLinear(new[] { (50.0, 0.0), (60.0, 45.0) })));
     }
+    [Fact]
+    public void TwoArcsRampOnLineIsReverseCurveTangentAtEnds()
+    {
+        var f = new PiecewiseLinear(new[] { (20.0, 3.0), (40.0, 6.0) });
+        var v = VariableOffset.Build(Straight, f, TransitionShape.TwoArcs)!;
+        Assert.Equal(4, v.Segments.Count); // прямая, дуга, дуга, прямая
+        var first = Assert.IsType<ArcSeg>(v.Segments[1]);
+        var second = Assert.IsType<ArcSeg>(v.Segments[2]);
+        var radius = VariableOffset.TwoArcsRadius(20, 3);
+        Near.Equal((400 + 9) / 12.0, radius);
+        Near.Equal(radius, first.Radius);
+        Near.Equal(radius, second.Radius);
+        Assert.Equal(-first.Sign, second.Sign);
+        Near.Equal(new Vec2(20, 3), first.Start);
+        Near.Equal(new Vec2(30, 4.5), first.End);
+        Near.Equal(new Vec2(40, 6), second.End);
+
+        // Касательные: на концах вдоль оси, в перегибе — без излома.
+        Near.Equal(new Vec2(1, 0), first.StartTangent);
+        Near.Equal(new Vec2(1, 0), second.EndTangent);
+        Near.Equal(first.EndTangent, second.StartTangent);
+    }
+
+    [Fact]
+    public void ShortRampStaysStraight()
+    {
+        // Длина 5 м меньше двойного сдвига 2·3 м — S-кривая загнулась бы назад.
+        var f = new PiecewiseLinear(new[] { (20.0, 3.0), (25.0, 6.0) });
+        var v = VariableOffset.Build(Straight, f, TransitionShape.TwoArcs)!;
+        Assert.Equal(3, v.Segments.Count);
+        Assert.IsType<LineSeg>(v.Segments[1]);
+    }
+
+    [Fact]
+    public void TwoArcsRampAcrossAxisJointAndOnArcFollowsProfile()
+    {
+        var axis = Path2Tests.LineArcLine();
+        // Отгон 3 → 6 м с прямой на дугу (40 … 80), дуга начинается на 50.
+        var f = new PiecewiseLinear(new[] { (40.0, 3.0), (80.0, 6.0) });
+        var v = VariableOffset.Build(axis, f, TransitionShape.TwoArcs)!;
+        var alignment = new Alignment(axis);
+        var radius = VariableOffset.TwoArcsRadius(40, 3);
+        double Expected(double x) => x <= 40 ? 3
+            : x >= 80 ? 6
+            : x <= 60 ? 3 + radius - Math.Sqrt((radius * radius) - ((x - 40) * (x - 40)))
+            : 6 - (radius - Math.Sqrt((radius * radius) - ((80 - x) * (80 - x))));
+        foreach (var t in Enumerable.Range(0, 41).Select(i => i / 40.0))
+        {
+            var so = alignment.Project(v.PointAt(v.Length * t));
+            Near.Equal(Expected(so.Station), so.Offset, 0.01);
+        }
+    }
 }
