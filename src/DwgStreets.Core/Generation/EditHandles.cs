@@ -106,6 +106,12 @@ public static class EditHandles
     {
         switch (e)
         {
+            case SideRoad r when HasEnds(r):
+                // Проезд с полосами маневрирования: ручки — торцы островка и сдвиг; полосы и заезды идут за торцами.
+                yield return (HandleKind.Start, r.From, false);
+                yield return (HandleKind.Move, (r.From + r.To) / 2, false);
+                yield return (HandleKind.End, r.To, false);
+                break;
             case Widening or BusPocket or SideRoad:
                 var t = TrapezoidOf(e);
                 var across = e is not SideRoad;
@@ -154,6 +160,8 @@ public static class EditHandles
 
     private static string Tip(RoadEvent e, HandleKind kind) => kind switch
     {
+        HandleKind.Start when e is SideRoad { StartEnd: not SideRoadEnd.Taper } => e.Title + ": торец островка (начало)",
+        HandleKind.End when e is SideRoad { EndEnd: not SideRoadEnd.Taper } => e.Title + ": торец островка (конец)",
         HandleKind.Start => e.Title + ": начало отгона",
         HandleKind.FullStart => e is SideRoad ? e.Title + ": конец отгона въезда" : e.Title + ": начало полной ширины (вдоль — отгон, поперёк — ширина)",
         HandleKind.FullEnd => e is SideRoad ? e.Title + ": начало отгона выезда" : e.Title + ": конец полной ширины (вдоль — отгон, поперёк — ширина)",
@@ -206,6 +214,15 @@ public static class EditHandles
         shift = Round(shift);
         switch (e)
         {
+            case SideRoad r when HasEnds(r):
+                return kind switch
+                {
+                    HandleKind.Start => r with { From = Math.Min(station, r.To - Step) },
+                    HandleKind.End => r with { To = Math.Max(station, r.From + Step) },
+                    HandleKind.Move => r with { From = Round(r.From + shift), To = Round(r.To + shift) },
+                    _ => r,
+                };
+
             case Widening or BusPocket or SideRoad:
             {
                 var t = Moved(TrapezoidOf(e), kind, station, shift);
@@ -259,6 +276,8 @@ public static class EditHandles
                 return e;
         }
     }
+
+    private static bool HasEnds(SideRoad r) => r.StartEnd != SideRoadEnd.Taper || r.EndEnd != SideRoadEnd.Taper;
 
     private static bool Across(HandleKind kind) => kind is HandleKind.FullStart or HandleKind.FullEnd;
 

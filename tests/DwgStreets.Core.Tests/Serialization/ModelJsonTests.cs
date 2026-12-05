@@ -89,6 +89,23 @@ public class ModelJsonTests
     }
 
     [Fact]
+    public void SideRoadEndsRoundTripAndOldSideRoadsKeepTapers()
+    {
+        var r = DwgStreets.Core.Tests.Debug.EventSnapshotTests.TypicalSideRoad(130, 300, SideRoadEnd.Lane, SideRoadEnd.Plain) with { Side = Side.Left };
+        var back = (SideRoad)RoadSerializer.Deserialize(RoadSerializer.Serialize(new Road("r", "", SampleTemplates.TwoLane()) { Events = new RoadEvent[] { r } })).Events[0];
+        Assert.Equal((SideRoadEnd.Lane, SideRoadEnd.Plain, 70.0, 30.0, 20.0, 15.0, 1.0, 0.75),
+            (back.StartEnd, back.EndEnd, back.LaneLength, back.LaneTaper, back.EntryLength, back.EntryRadius, back.IslandRadius, back.BikeGap));
+        Assert.Equal(Side.Left, back.Side);
+
+        var v3 = "{\"schemaVersion\":3,\"id\":\"r\",\"name\":\"\",\"template\":{\"id\":\"t\",\"name\":\"t\",\"left\":[{\"type\":\"Sidewalk\",\"width\":3}]},\"regions\":[],"
+                 + "\"events\":[{\"kind\":\"sideRoad\",\"side\":\"Right\",\"from\":40,\"to\":220,\"separatorWidth\":2,\"lanes\":[{\"width\":3.5}],\"transitionIn\":25,\"transitionOut\":25}]}";
+        var migrated = RoadSerializer.MigrateToCurrent((JsonObject)JsonNode.Parse(v3), 3);
+        Assert.Equal("Taper", migrated.Array("events").Objects.Single().String("startEnd"));
+        var old = (SideRoad)RoadSerializer.Deserialize(v3).Events[0];
+        Assert.Equal((SideRoadEnd.Taper, SideRoadEnd.Taper, 25.0), (old.StartEnd, old.EndEnd, old.TransitionIn));
+    }
+
+    [Fact]
     public void MinAxisRadiusRoundTripsAndIsValidated()
     {
         var template = SampleTemplates.TwoLane() with { MinAxisRadius = 250 };

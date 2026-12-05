@@ -60,6 +60,12 @@ public static class RoadGenerator
         }
 
         var extra = new List<OutputCurve>();
+        RoundCorners(cs, axis, lines, warnings);
+        foreach (var nose in cs.Noses)
+        {
+            Nose(axis, nose, lines, extra);
+        }
+
         foreach (var dw in cs.Driveways)
         {
             DrivewayBuilder.Apply(cs, axis, dw, lines, extra, warnings);
@@ -69,6 +75,114 @@ public static class RoadGenerator
         curves.AddRange(Platforms(cs, builder));
         curves.AddRange(extra);
         return new RoadGeometry(Strips(cs, intervals, builder), curves, warnings);
+    }
+
+    // ---------------- скругления и торцы островков ----------------
+
+    private static Vec2 PointAt(Path2 axis, double x, double offset)
+    {
+        var s = Math.Max(0, Math.Min(axis.Length, x));
+        return axis.PointAt(s) + (axis.TangentAt(s).PerpLeft * offset);
+    }
+
+    /// <summary>Скругления изломов кромок: излом ищется среди вершин построенных линий.</summary>
+    private static void RoundCorners(CrossSection cs, Path2 axis, List<Line> lines, List<string> warnings)
+    {
+        foreach (var r in cs.Roundings)
+        {
+            var corner = PointAt(axis, r.X, r.Slot.OuterOffset.At(r.X));
+            var done = false;
+            foreach (var line in lines.Where(l => l.Role == Roles.Edge))
+            {
+                var joint = Fillets.JointAt(line.Path, corner, 1e-4);
+                if (joint < 0)
+                {
+                    continue;
+                }
+
+                if (Fillets.Round(line.Path, joint, r.Radius) is { } rounded)
+                {
+                    line.Path = rounded;
+                    done = true;
+                }
+
+                break;
+            }
+
+            if (!done)
+            {
+                var message = string.Format(CultureInfo.InvariantCulture, "Скругление R {0:0.##} м на {1:0.##} м от начала оси не вписалось.", r.Radius, r.X);
+                if (!warnings.Contains(message))
+                {
+                    warnings.Add(message);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Торец островка: поперечная линия со скруглёнными углами; кромки островка у торца подрезаются на радиус.
+    /// Скругление строится в касательной плоскости оси в точке торца (на кривой — с погрешностью r²/2R).
+    /// </summary>
+    private static void Nose(Path2 axis, IslandNose nose, List<Line> lines, List<OutputCurve> extra)
+    {
+        var x = nose.X;
+        var oi = nose.Direction > 0 ? nose.Island.InnerOffset.Right(x) : nose.Island.InnerOffset.Left(x);
+        var oo = nose.Direction > 0 ? nose.Island.OuterOffset.Right(x) : nose.Island.OuterOffset.Left(x);
+        var pi = PointAt(axis, x, oi);
+        var po = PointAt(axis, x, oo);
+        var width = pi.DistanceTo(po);
+        if (width <= Tolerance.Eps)
+        {
+            return;
+        }
+
+        var along = axis.TangentAt(Math.Max(0, Math.Min(axis.Length, x))) * nose.Direction;
+        var across = (po - pi).Normalized();
+        var r = Math.Min(nose.Radius, width / 2);
+        var layer = OutputLayers.EdgeOf(ElementType.Carriageway);
+        foreach (var corner in new[] { pi, po })
+        {
+            foreach (var line in lines.Where(l => l.Role == Roles.Edge))
+            {
+                var t0 = line.Path.ClosestParameter(corner);
+                if (line.Path.PointAt(t0).DistanceTo(corner) > 1e-3)
+                {
+                    continue;
+                }
+
+                layer = line.Layer;
+                if (r > Tolerance.Eps)
+                {
+                    var end = corner + (along * r);
+                    var t1 = line.Path.ClosestParameter(end);
+                    if (line.Path.PointAt(t1).DistanceTo(end) < 0.05 && Math.Abs(t1 - t0) > Tolerance.Eps)
+                    {
+                        line.Cuts.Add((Math.Min(t0, t1), Math.Max(t0, t1)));
+                    }
+                }
+            }
+        }
+
+        var segments = new List<Segment>();
+        if (r > Tolerance.Eps)
+        {
+            var c1 = pi + (along * r) + (across * r);
+            segments.Add(ArcSeg.Through(pi + (along * r), c1 + ((pi - c1).Normalized() * r), pi + (across * r)) ?? (Segment)new LineSeg(pi + (along * r), pi + (across * r)));
+            if (width - (2 * r) > Tolerance.Eps)
+            {
+                segments.Add(new LineSeg(pi + (across * r), po - (across * r)));
+            }
+
+            var c2 = po + (along * r) - (across * r);
+            segments.Add(ArcSeg.Through(po - (across * r), c2 + ((po - c2).Normalized() * r), po + (along * r)) ?? (Segment)new LineSeg(po - (across * r), po + (along * r)));
+        }
+        else
+        {
+            segments.Add(new LineSeg(pi, po));
+        }
+
+        extra.Add(new OutputCurve(new Path2(segments), layer, Roles.Cap));
     }
 
     // ---------------- границы ----------------
@@ -372,7 +486,7 @@ public static class RoadGenerator
             Run = run;
         }
 
-        public Path2 Path { get; }
+        public Path2 Path { get; set; }
 
         public OutputLayer Layer { get; }
 

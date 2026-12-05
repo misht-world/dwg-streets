@@ -35,9 +35,16 @@ public static class RoadSerializer
             return o;
         },
 
-        // v3 → v4: у шаблонов (основного и участков) появился минимальный радиус оси — в старых не задан.
+        // v3 → v4: у шаблонов (основного и участков) появился минимальный радиус оси — в старых не задан;
+        // у бокового проезда — виды концов (старые проезды — отгонами, как были).
         [3] = o =>
         {
+            foreach (var e in o.OptArray("events").Objects.Where(e => e.OptString("kind") == "sideRoad"))
+            {
+                e["startEnd"] ??= new JsonString("Taper");
+                e["endEnd"] ??= new JsonString("Taper");
+            }
+
             var templates = new[] { o["template"] as JsonObject }
                 .Concat(o.OptArray("regions").Objects.Select(r => r["template"] as JsonObject));
             foreach (var t in templates.Where(t => t is not null && !t.Has("minAxisRadius")))

@@ -78,15 +78,60 @@ public sealed record BusStopOnLane(double Station, double Length, double Platfor
     public override string Title => "Остановка на полосе";
 }
 
+/// <summary>Как начинается или кончается боковой проезд.</summary>
+public enum SideRoadEnd
+{
+    /// <summary>Отгоном: разделительная и полосы нарастают от нуля на длине отгона (как в 0.2–0.3).</summary>
+    Taper,
+
+    /// <summary>
+    /// Полосой маневрирования: у основной проезжей части полоса (сужение <see cref="SideRoad.LaneTaper"/> + полоса
+    /// <see cref="SideRoad.LaneLength"/>), затем косой заезд длиной <see cref="SideRoad.EntryLength"/> со скруглением
+    /// <see cref="SideRoad.EntryRadius"/>; островок начинается торцом со скруглениями <see cref="SideRoad.IslandRadius"/>.
+    /// </summary>
+    Lane,
+
+    /// <summary>Сразу полной шириной (например, от перекрёстка — дальше его обрезает узел).</summary>
+    Plain,
+}
+
 /// <summary>
-/// Боковой (местный) проезд за крайней основной проезжей частью: разделительная + полосы.
-/// Нарастает на [From, From + TransitionIn], спадает на [To − TransitionOut, To]. Внешние элементы сдвигаются наружу.
+/// Боковой (местный) проезд за крайней основной проезжей частью: островок (разделительная) + полосы.
+/// <see cref="From"/> … <see cref="To"/> — проезд полной ширины (от торца до торца островка); концы — <see cref="StartEnd"/>,
+/// <see cref="EndEnd"/>. Для концов <see cref="SideRoadEnd.Taper"/> — нарастание на [From, From + TransitionIn] и спад
+/// на [To − TransitionOut, To]. Внешние элементы (велодорожка, тротуар) сдвигаются наружу, если не хватает газона;
+/// <see cref="BikeGap"/> — отступ проезда от велодорожки (к тротуару проезд примыкает вплотную).
 /// </summary>
 public sealed record SideRoad(double From, double To, double SeparatorWidth, IReadOnlyList<Lane> Lanes, double TransitionIn, double TransitionOut) : RoadEvent
 {
-    public override double StartStation => From;
+    public SideRoadEnd StartEnd { get; init; } = SideRoadEnd.Taper;
 
-    public override double EndStation => To;
+    public SideRoadEnd EndEnd { get; init; } = SideRoadEnd.Taper;
+
+    /// <summary>Длина полосы маневрирования полной ширины, м.</summary>
+    public double LaneLength { get; init; }
+
+    /// <summary>Длина сужения (отгона) полосы маневрирования, м.</summary>
+    public double LaneTaper { get; init; }
+
+    /// <summary>Длина косого заезда с полосы маневрирования на проезд, м.</summary>
+    public double EntryLength { get; init; }
+
+    /// <summary>Радиус скругления кромки в начале косого заезда, м (0 — без скругления).</summary>
+    public double EntryRadius { get; init; }
+
+    /// <summary>Радиус скругления углов торца островка, м (0 — прямой торец).</summary>
+    public double IslandRadius { get; init; }
+
+    /// <summary>Отступ проезда от велодорожки, м (если за проездом велодорожка).</summary>
+    public double BikeGap { get; init; }
+
+    /// <summary>Длина въезда/выезда за торцом островка (полоса маневрирования и заезд); для других концов — 0.</summary>
+    public double Approach(SideRoadEnd end) => end == SideRoadEnd.Lane ? LaneTaper + LaneLength + EntryLength : 0;
+
+    public override double StartStation => From - Approach(StartEnd);
+
+    public override double EndStation => To + Approach(EndEnd);
 
     public override string Title => "Боковой проезд";
 }

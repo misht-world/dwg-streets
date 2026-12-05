@@ -65,6 +65,48 @@ public class EventSnapshotTests
         Snapshot.Match("event_side_road", RoadSnapshotTests.Render("Боковой проезд справа ПК 0+40…2+20, разделительная 2 м", Axis(), road));
     }
 
+    /// <summary>Типовой боковой проезд (значения пользователя: 7 м, 0,75 до велодорожки, полоса 70 + 30); длина заезда, радиусы и островок — условные.</summary>
+    internal static SideRoad TypicalSideRoad(double from, double to, SideRoadEnd start, SideRoadEnd end) =>
+        new(from, to, 2, new[] { new Lane(7) }, 0, 0)
+        {
+            StartEnd = start,
+            EndEnd = end,
+            LaneLength = 70,
+            LaneTaper = 30,
+            EntryLength = 20,
+            EntryRadius = 15,
+            IslandRadius = 1,
+            BikeGap = 0.75,
+        };
+
+    [Fact]
+    public void SideRoadWithManeuveringLanes()
+    {
+        var axis = new Path2(new Segment[] { new LineSeg(new Vec2(0, 0), new Vec2(480, 0)) });
+        var road = new Road("r", "", SampleTemplates.FourLane())
+        {
+            Events = new RoadEvent[]
+            {
+                TypicalSideRoad(150, 330, SideRoadEnd.Lane, SideRoadEnd.Lane) with { Side = Side.Right },
+                TypicalSideRoad(40, 300, SideRoadEnd.Plain, SideRoadEnd.Lane) with { Side = Side.Left },
+            },
+        };
+        Snapshot.Match("event_side_road_lanes", RoadSnapshotTests.Render(
+            "Боковые проезды 7 м: справа — въезд и выезд полосой 70+30 с косым заездом, слева — от начала (перекрёсток) и выезд полосой", axis, road));
+    }
+
+    [Fact]
+    public void SideRoadEntryCloseUp()
+    {
+        var axis = new Path2(new Segment[] { new LineSeg(new Vec2(0, 0), new Vec2(180, 0)) });
+        var road = new Road("r", "", SampleTemplates.FourLane())
+        {
+            Events = new RoadEvent[] { TypicalSideRoad(130, 180, SideRoadEnd.Lane, SideRoadEnd.Plain) with { Side = Side.Right } },
+        };
+        Snapshot.Match("event_side_road_entry", RoadSnapshotTests.Render(
+            "Въезд на боковой проезд справа: сужение 30, полоса 70, косой заезд 20 (R 15), торец островка R 1", axis, road));
+    }
+
     [Fact]
     public void Driveways()
     {

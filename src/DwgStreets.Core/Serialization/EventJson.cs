@@ -61,6 +61,14 @@ public static class EventJson
                 o["lanes"] = ModelJson.Write(TemplateElement.Carriageway(r.Lanes.ToArray())).Array("lanes");
                 N("transitionIn", r.TransitionIn);
                 N("transitionOut", r.TransitionOut);
+                o["startEnd"] = new JsonString(r.StartEnd.ToString());
+                o["endEnd"] = new JsonString(r.EndEnd.ToString());
+                N("laneLength", r.LaneLength);
+                N("laneTaper", r.LaneTaper);
+                N("entryLength", r.EntryLength);
+                N("entryRadius", r.EntryRadius);
+                N("islandRadius", r.IslandRadius);
+                N("bikeGap", r.BikeGap);
                 break;
             case Driveway d:
                 o["kind"] = new JsonString("driveway");
@@ -95,7 +103,17 @@ public static class EventJson
             "sideRoad" => new SideRoad(
                 o.Number("from"), o.Number("to"), o.Number("separatorWidth"),
                 ModelJson.ReadElement(new JsonObject { ["type"] = new JsonString("Carriageway"), ["lanes"] = o.Array("lanes") }).Lanes,
-                o.OptNumber("transitionIn", 0), o.OptNumber("transitionOut", 0)),
+                o.OptNumber("transitionIn", 0), o.OptNumber("transitionOut", 0))
+            {
+                StartEnd = ModelJson.ParseEnum<SideRoadEnd>(o.OptString("startEnd") ?? nameof(SideRoadEnd.Taper), "startEnd"),
+                EndEnd = ModelJson.ParseEnum<SideRoadEnd>(o.OptString("endEnd") ?? nameof(SideRoadEnd.Taper), "endEnd"),
+                LaneLength = o.OptNumber("laneLength", 0),
+                LaneTaper = o.OptNumber("laneTaper", 0),
+                EntryLength = o.OptNumber("entryLength", 0),
+                EntryRadius = o.OptNumber("entryRadius", 0),
+                IslandRadius = o.OptNumber("islandRadius", 0),
+                BikeGap = o.OptNumber("bikeGap", 0),
+            },
             "driveway" => new Driveway(
                 o.Number("station"), o.Number("width"), o.OptNumber("radius", 0), o.OptNumber("angle", 90),
                 o.OptBool("throughSidewalk", true), o.OptNumber("extension", 5), o.OptBool("curb", true)),

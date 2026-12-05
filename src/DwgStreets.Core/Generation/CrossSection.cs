@@ -62,6 +62,15 @@ public sealed record PlatformOverlay(Side Side, double From, double To, Slot Anc
 /// <summary>Примыкание в координатах оси (расстояние от начала).</summary>
 public sealed record DrivewayAt(Driveway Event, double Distance);
 
+/// <summary>Скругление излома внешней кромки слота <see cref="Slot"/> на расстоянии <see cref="X"/> радиусом <see cref="Radius"/>.</summary>
+public sealed record CornerRounding(Slot Slot, double X, double Radius);
+
+/// <summary>
+/// Торец островка (разделительной) <see cref="Island"/> на расстоянии <see cref="X"/>: островок идёт от торца
+/// в сторону <see cref="Direction"/> (+1 — к большим расстояниям). Углы торца скругляются радиусом <see cref="Radius"/>.
+/// </summary>
+public sealed record IslandNose(Slot Island, double X, int Direction, double Radius);
+
 /// <summary>
 /// Поперечник по всей длине оси: основной шаблон, участки с отгонами, события.
 /// Все расстояния — от начала оси (пикет − <see cref="Road.StationStart"/>).
@@ -75,6 +84,8 @@ public sealed class CrossSection
     private readonly List<DrivewayAt> _driveways = new();
     private readonly Dictionary<Side, List<Slot>> _slots = new() { [Side.Left] = new(), [Side.Right] = new() };
     private readonly Dictionary<RoadEvent, Slot> _eventSlots = new(ReferenceComparer<RoadEvent>.Instance);
+    private readonly List<CornerRounding> _roundings = new();
+    private readonly List<IslandNose> _noses = new();
     private int _nextGroup;
 
     private CrossSection(double length)
@@ -95,6 +106,12 @@ public sealed class CrossSection
     public IReadOnlyList<PlatformOverlay> Platforms => _platforms;
 
     public IReadOnlyList<DrivewayAt> Driveways => _driveways;
+
+    /// <summary>Скругления изломов кромок (заезды боковых проездов).</summary>
+    public IReadOnlyList<CornerRounding> Roundings => _roundings;
+
+    /// <summary>Торцы островков (боковые проезды).</summary>
+    public IReadOnlyList<IslandNose> Noses => _noses;
 
     /// <summary>
     /// Слот, границу которого двигает событие (тот же экземпляр, что в <see cref="Road.Events"/>): уширяемый элемент
@@ -496,6 +513,12 @@ public sealed class CrossSection
             return;
         }
 
+        if (r.StartEnd != SideRoadEnd.Taper || r.EndEnd != SideRoadEnd.Taper)
+        {
+            AddSideRoadWithEnds(r, main, from, to);
+            return;
+        }
+
         var list = _slots[r.Side];
         var at = list.IndexOf(main[main.Count - 1]) + 1;
         var separator = NewEventSlot(r.Side, ElementType.Median, _nextGroup++,
@@ -517,6 +540,139 @@ public sealed class CrossSection
 
         list.InsertRange(at, inserted);
         _eventSlots[r] = inserted[inserted.Count - 1];
+    }
+
+    /// <summary>
+    /// Боковой проезд с концами «полосой маневрирования» / «сразу»: за основной проезжей частью — полоса маневрирования
+    /// (в той же проезжей части), островок, проезд, отступ от велодорожки. Полоса маневрирования: сужение, полоса,
+    /// косой заезд до полной ширины островка и проезда; в торце островка полоса кончается, дальше — островок и проезд.
+    /// Внешняя кромка непрерывна, всё вместе занимает газон, остальное сдвигает велодорожку и тротуар наружу.
+    /// </summary>
+    private void AddSideRoadWithEnds(SideRoad r, List<Slot> main, double f, double t)
+    {
+        var side = r.Side;
+        var list = _slots[side];
+        var at = list.IndexOf(main[main.Count - 1]) + 1;
+        var island = Math.Max(0, r.SeparatorWidth);
+        var road = r.Lanes.Sum(l => l.Width);
+        var full = island + road;
+        var (tIn, tOut) = (Math.Max(0, r.TransitionIn), Math.Max(0, r.TransitionOut));
+        if (tIn + tOut > t - f)
+        {
+            var k = (t - f) / (tIn + tOut);
+            (tIn, tOut) = (tIn * k, tOut * k);
+        }
+
+        var (lane, taper, entry) = (Math.Max(0, r.LaneLength), Math.Max(0, r.LaneTaper), Math.Max(0, r.EntryLength));
+
+        // Ширина элемента полной ширины h: как начинается и кончается.
+        PiecewiseLinear Body(double h)
+        {
+            var pts = new List<(double, double)>();
+            pts.AddRange(r.StartEnd == SideRoadEnd.Taper ? new[] { (f, 0.0), (f + tIn, h) } : new[] { (f, 0.0), (f, h) });
+            pts.AddRange(r.EndEnd == SideRoadEnd.Taper ? new[] { (t - tOut, h), (t, 0.0) } : new[] { (t, h), (t, 0.0) });
+            return new PiecewiseLinear(pts);
+        }
+
+        // Отступ от велодорожки: на заезде нарастает вместе с косой кромкой, чтобы внешние элементы не прыгали.
+        PiecewiseLinear GapShape(double g)
+        {
+            var pts = new List<(double, double)>();
+            pts.AddRange(r.StartEnd switch
+            {
+                SideRoadEnd.Lane => new[] { (f - entry, 0.0), (f, g) },
+                SideRoadEnd.Plain => new[] { (f, 0.0), (f, g) },
+                _ => new[] { (f, 0.0), (f + tIn, g) },
+            });
+            pts.AddRange(r.EndEnd switch
+            {
+                SideRoadEnd.Lane => new[] { (t, g), (t + entry, 0.0) },
+                SideRoadEnd.Plain => new[] { (t, g), (t, 0.0) },
+                _ => new[] { (t - tOut, g), (t, 0.0) },
+            });
+            return new PiecewiseLinear(pts);
+        }
+
+        var inserted = new List<Slot>();
+        var outerMain = main[main.Count - 1];
+        Slot? aux = null;
+        if (r.StartEnd == SideRoadEnd.Lane || r.EndEnd == SideRoadEnd.Lane)
+        {
+            double LaneWidth(double x) => outerMain.Width.At(x) > Tolerance.Eps ? outerMain.Width.At(x) : outerMain.Default.Lane?.Width ?? 0;
+            var pts = new List<(double, double)>();
+            if (r.StartEnd == SideRoadEnd.Lane)
+            {
+                var w = LaneWidth(f);
+                pts.AddRange(new[] { (f - entry - lane - taper, 0.0), (f - entry - lane, w), (f - entry, w), (f, full), (f, 0.0) });
+            }
+
+            if (r.EndEnd == SideRoadEnd.Lane)
+            {
+                var w = LaneWidth(t);
+                pts.AddRange(new[] { (t, 0.0), (t, full), (t + entry, w), (t + entry + lane, w), (t + entry + lane + taper, 0.0) });
+            }
+
+            aux = NewEventSlot(side, ElementType.Carriageway, outerMain.Group, new PiecewiseLinear(pts), outerMain.Default.Element, new Lane(LaneWidth(f)));
+            inserted.Add(aux);
+        }
+
+        Slot? islandSlot = null;
+        if (island > Tolerance.Eps)
+        {
+            islandSlot = NewEventSlot(side, ElementType.Median, _nextGroup++, Body(island), TemplateElement.Of(ElementType.Median, island), null);
+            inserted.Add(islandSlot);
+        }
+
+        var group = _nextGroup++;
+        var element = TemplateElement.Carriageway(r.Lanes.ToArray());
+        foreach (var l in r.Lanes)
+        {
+            var slot = NewEventSlot(side, ElementType.Carriageway, group, Body(l.Width), element, l);
+            slot.IsSideRoad = true;
+            inserted.Add(slot);
+        }
+
+        var lastLane = inserted[inserted.Count - 1];
+
+        // За проездом велодорожка (сразу или через газон) — отступ; к тротуару — вплотную.
+        var beyond = list.Skip(at).Where(s => s.Type != ElementType.Gap).Take(2).ToList();
+        var bikeNext = beyond.Count > 0 && (beyond[0].Type == ElementType.Bike || (beyond[0].Type == ElementType.Green && beyond.Count > 1 && beyond[1].Type == ElementType.Bike));
+        if (bikeNext && r.BikeGap > Tolerance.Eps)
+        {
+            inserted.Add(NewEventSlot(side, ElementType.Gap, _nextGroup++, GapShape(r.BikeGap), TemplateElement.Of(ElementType.Gap, r.BikeGap), null));
+        }
+
+        list.InsertRange(at, inserted);
+        var total = PiecewiseLinear.Sum(inserted.Select(s => s.Width));
+        var next = at + inserted.Count;
+        Absorb(total, next < list.Count ? list[next] : null, string.Empty, warn: false);
+        _eventSlots[r] = lastLane;
+
+        if (aux is not null && r.EntryRadius > Tolerance.Eps && entry > Tolerance.Eps)
+        {
+            if (r.StartEnd == SideRoadEnd.Lane)
+            {
+                _roundings.Add(new CornerRounding(aux, f - entry, r.EntryRadius));
+            }
+
+            if (r.EndEnd == SideRoadEnd.Lane)
+            {
+                _roundings.Add(new CornerRounding(aux, t + entry, r.EntryRadius));
+            }
+        }
+
+        if (islandSlot is not null)
+        {
+            if (r.StartEnd != SideRoadEnd.Taper)
+            {
+                _noses.Add(new IslandNose(islandSlot, f, +1, r.StartEnd == SideRoadEnd.Lane ? Math.Max(0, r.IslandRadius) : 0));
+            }
+
+            if (r.EndEnd != SideRoadEnd.Taper)
+            {
+                _noses.Add(new IslandNose(islandSlot, t, -1, r.EndEnd == SideRoadEnd.Lane ? Math.Max(0, r.IslandRadius) : 0));
+            }
+        }
     }
 
     private void AddWidening(Widening w, double from, double to, string label)
