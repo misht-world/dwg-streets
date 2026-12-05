@@ -88,17 +88,17 @@ DwgStreets.UI          — WPF-палитра: редактор шаблона, 
 ```jsonc
 // Road
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "guid",
   "name": "ул. Новая",
   "categoryId": "magistral_rr",          // ссылка на norms.json
   "axisHandle": "2A3F",
   "stationStart": 0.0,
   "regions": [                           // участки поперечника по длине
-    { "from": 0, "to": 350, "templateId": "4lane_tram_sep", "transitionIn": 0 },
-    { "from": 350, "to": 900, "templateId": "4lane", "transitionIn": 60 }   // отгон 60 м
+    // вне участков — основной "template"; у участка своя копия шаблона, отгоны внутри участка
+    { "from": 350, "to": 900, "template": { /* … */ }, "transitionIn": 60, "transitionOut": 40 }
   ],
-  "events": [ /* BusStopPocket | SideRoad | Widening */ ],
+  "events": [ /* {"kind": "widening" | "busPocket" | "busStopOnLane" | "sideRoad" | "driveway", "side": "Left|Right", …} */ ],
   "outputBlockHandle": "2B10"
 }
 
@@ -136,10 +136,20 @@ DwgStreets.UI          — WPF-палитра: редактор шаблона, 
 - `TramShared` — трамвай в одном уровне с проезжей частью: внутри полосы рисуется ось пути.
 
 ### 4.3 События по длине
-- `BusStopPocket { side, station, approachLength, platformLength, exitLength, width }` — уширение крайней полосы трапецией; при `BusDedicated`/`TramShared` — ошибка/предупреждение «карман не нужен, остановка на полосе» (через проверки).
-- `BusStopOnLane { side, station, platformLength, platformWidth }` — посадочная площадка в зоне тротуара/разделительной (для выделенной полосы и трамвая).
-- `SideRoad { side, from, to, separatorWidth, lanes[], transitionIn, transitionOut }` — местный (боковой) проезд, встраивается в поперечник между основными элементами на заданном участке.
-- `Widening { side, from, to, deltaWidth, transitionLength, elementIndex }` — локальное уширение (например, полоса поворота перед перекрёстком).
+Пикеты абсолютные (как в подписях ПК). Подробности решений — `docs/decisions.md` п. 19–27.
+- `busPocket { side, station, approach, platform, exit, width, platformWidth }` — полоса-трапеция у внешней кромки крайней
+  основной проезжей части, занимает соседний газон; `station` — начало въезда по ходу движения (слева — против пикетажа).
+  При `BusDedicated`/`TramShared` — предупреждение «карман не нужен, остановка на полосе».
+- `busStopOnLane { side, station, length, platformWidth }` — посадочная площадка у внешней кромки проезжей части.
+- `sideRoad { side, from, to, separatorWidth, lanes[], transitionIn, transitionOut }` — местный (боковой) проезд за крайней
+  основной проезжей частью; внешние элементы сдвигаются.
+- `widening { side, from, to, elementIndex, width, transitionIn, transitionOut, mode: LaneOuter|LaneInner|Element }` —
+  локальное уширение (полоса поворота, разгона; шире газон/тротуар). Полоса занимает соседнюю разделительную/газон.
+- `driveway { side, station, width, radius, angle, throughSidewalk, extension }` — **примыкание проезда с прилегающей
+  территории**: кромки проезда шириной `width` под углом `angle` к направлению пикетажа, закругления радиуса `radius`
+  к кромке крайней проезжей части (в т.ч. бокового проезда), разрыв кромки между точками касания. `throughSidewalk` —
+  тротуар не прерывается (кромки проезда обрываются на его границах), иначе пересекаемые линии вырезаются.
+  `extension` — длина кромок за внешней границей улицы.
 
 ### 4.4 Узлы
 ```jsonc
@@ -217,6 +227,8 @@ DwgStreets.UI          — WPF-палитра: редактор шаблона, 
 | `SF_STOP` | Добавить остановку (карман / на полосе) |
 | `SF_SIDEROAD` | Добавить боковой проезд |
 | `SF_WIDEN` | Локальное уширение |
+| `SF_DRIVEWAY` | Примыкания проездов с прилегающих территорий (серия щелчков) |
+| `SF_EVENTS` | Список участков и событий, удаление |
 | `SF_JUNCTION` | Создать узел в пересечении выбранных осей |
 | `SF_ROUNDABOUT` | Создать кольцевое пересечение |
 | `SF_REBUILD` | Перестроить выбранные/все |
@@ -245,6 +257,7 @@ DwgStreets.UI          — WPF-палитра: редактор шаблона, 
 ### Этап 2 — участки и события
 - Несколько участков, отгоны ширины.
 - Карманы, остановки на полосе, боковые проезды, уширения.
+- Примыкания проездов с прилегающих территорий (радиусы, угол, сквозной тротуар).
 - ✅ SVG-снапшоты для каждого типа события; в AutoCAD — визуальная проверка.
 
 ### Этап 3 — категории и проверки
