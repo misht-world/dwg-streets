@@ -3,7 +3,8 @@
 Плагин AutoCAD для быстрой 2D-планировки улиц по модели «ось → шаблон поперечника → участки → узлы»
 (стадии ДПТ/ППТ и концепции). Без рельефа, профилей и виражей — только план.
 
-**Статус:** этап 1 — ось + шаблон поперечника, живое перестроение, палитра. Ждёт ручной проверки в AutoCAD. Полная спецификация — [SPEC.md](SPEC.md).
+**Статус:** бета `0.2.0-beta.1` — ось + шаблон поперечника, участки с отгонами, уширения, остановки, боковые проезды,
+примыкания проездов, вкладка ленты. Проверяется в AutoCAD. Полная спецификация — [SPEC.md](SPEC.md), изменения — [CHANGELOG.md](CHANGELOG.md).
 
 ## Требования
 
@@ -19,7 +20,25 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1   # сборка bu
 ```
 
 `scripts\build-bundle.ps1` собирает `dist\DwgStreets.bundle` и архив релиза `dist\DwgStreets-v<версия>.zip`.
-Версия — в `Directory.Build.props`.
+Версия — в `Directory.Build.props` (`0.2.0-beta.1`; в манифест AutoCAD идёт числовая часть).
+
+## Как запустить для проверки
+
+1. Закрыть AutoCAD (он держит файлы плагина).
+2. В папке репозитория: `powershell -ExecutionPolicy Bypass -File scripts\install.ps1` — сборка и установка
+   в `%APPDATA%\Autodesk\ApplicationPlugins\DwgStreets.bundle` (автозагрузка, NETLOAD не нужен).
+   Без исходников: распаковать `DwgStreets-v<версия>.zip` и запустить `install.cmd`.
+3. Запустить AutoCAD, открыть чертёж в метрах. В командной строке — «DwgStreets 0.2.0-beta.1 … загружен»,
+   на ленте — вкладка **DwgStreets** (если её нет — `SF_MENU`).
+4. Начертить полилинию оси → `SF_AXIS` (радиусы) → `SF_ROAD` (шаблон) → дальше кнопки вкладки.
+   Что проверять — [docs/manual-tests.md](docs/manual-tests.md), как должно выглядеть — `tests/snapshots/*.svg`.
+
+Удаление: `scripts\uninstall.ps1` (или `uninstall.cmd` из архива).
+
+## Выпуск версии
+
+Поднять `<Version>` в `Directory.Build.props`, дописать [CHANGELOG.md](CHANGELOG.md), `scripts\build-bundle.ps1`,
+тег `vX.Y.Z[-beta.N]`, релиз на GitHub с архивом (бета — как pre-release).
 
 ## Команды
 
@@ -29,6 +48,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1   # сборка bu
 | `SF_PALETTE` / `SF_TEMPLATE` | Палитра: редактор шаблона поперечника выбранной улицы |
 | `SF_REBUILD` | Перестроить выбранные улицы (Enter — все) |
 | `SF_HELLO` | Версия плагина и AutoCAD, проверка загрузки |
+| `SF_MENU` | Вернуть и открыть вкладку ленты «DwgStreets» |
 | `SF_AXIS` | Вписать радиусы кривых в вершины угла полилинии-оси (или изменить существующие) |
 | `SF_STATION` | Пикет и смещение точки относительно полилинии-оси; точка по пикету |
 | `SF_REGION` | Участок оси с другим шаблоном поперечника и отгонами |

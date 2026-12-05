@@ -7,7 +7,9 @@ $proj = Join-Path $root 'src\DwgStreets.Acad\DwgStreets.Acad.csproj'
 
 $version = ([xml](Get-Content (Join-Path $root 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version |
     Where-Object { $_ } | Select-Object -First 1
-if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Version in Directory.Build.props must be MAJOR.MINOR.PATCH, got '$version'" }
+if ($version -notmatch '^(\d+\.\d+\.\d+)(-[0-9A-Za-z.]+)?$') { throw "Version in Directory.Build.props must be MAJOR.MINOR.PATCH[-beta.N], got '$version'" }
+# В манифест AutoCAD — только числа (0.2.0), в имя архива — полная версия (0.2.0-beta.1).
+$appVersion = $Matches[1]
 
 dotnet build $proj -c Release
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
@@ -29,7 +31,7 @@ foreach ($name in $targets.Keys) {
 
 # Манифест с версией проекта
 $manifest = Get-Content (Join-Path $root 'bundle\PackageContents.xml') -Raw -Encoding UTF8
-$manifest = $manifest -replace 'AppVersion="[^"]*"', "AppVersion=`"$version`""
+$manifest = $manifest -replace 'AppVersion="[^"]*"', "AppVersion=`"$appVersion`""
 [IO.File]::WriteAllText((Join-Path $bundle 'PackageContents.xml'), $manifest, (New-Object Text.UTF8Encoding($false)))
 
 # Архив релиза: bundle + скрипты установки + readme + лицензия
