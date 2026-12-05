@@ -15,8 +15,11 @@ namespace DwgStreets.Acad.Rebuild;
 /// </summary>
 internal static class OutputBlock
 {
-    /// <summary>Заменяет содержимое блока с вставкой <paramref name="handle"/> (или создаёт новый в <paramref name="spaceId"/>); возвращает handle вставки.</summary>
-    public static string Write(Transaction tr, Database db, ObjectId spaceId, string? handle, IEnumerable<OutputCurve> curves, double elevation, LayerConfig config)
+    /// <summary>
+    /// Заменяет содержимое блока с вставкой <paramref name="handle"/> (или создаёт новый в <paramref name="spaceId"/>); возвращает handle вставки.
+    /// <paramref name="axisHandle"/> — для плана дороги: метка оси на вставке (для ручек).
+    /// </summary>
+    public static string Write(Transaction tr, Database db, ObjectId spaceId, string? handle, IEnumerable<OutputCurve> curves, double elevation, LayerConfig config, string? axisHandle = null)
     {
         var (layers, roadLayer) = LayerManager.Ensure(tr, db, config);
         var reference = Find(tr, db, handle);
@@ -56,6 +59,11 @@ internal static class OutputBlock
             polyline.LayerId = layers[curve.Layer];
             block.AppendEntity(polyline);
             tr.AddNewlyCreatedDBObject(polyline, true);
+        }
+
+        if (axisHandle is not null)
+        {
+            RoadTag.Write(tr, db, reference, axisHandle);
         }
 
         reference.RecordGraphicsModified(true);

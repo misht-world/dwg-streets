@@ -205,6 +205,15 @@ public sealed class PaletteCommands : IPaletteHost
         }
     }
 
+    /// <summary>Модель дороги изменена не из палитры (ручками) — обновить палитру, если в ней эта ось.</summary>
+    internal static void RoadChanged(ObjectId axisId)
+    {
+        if (_palette is not null && axisId == _axis && !axisId.IsErased)
+        {
+            LoadAxis(axisId);
+        }
+    }
+
     private static void LoadAxis(ObjectId id)
     {
         var doc = AcApp.DocumentManager.MdiActiveDocument;

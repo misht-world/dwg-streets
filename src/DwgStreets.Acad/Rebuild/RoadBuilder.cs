@@ -42,7 +42,7 @@ internal static class RoadBuilder
         var geometry = RoadGenerator.Generate(path, road);
         var curves = junctions is null ? geometry.Curves : JunctionGeometry.TrimRoad(road.Id, geometry.Curves, junctions.ToList());
 
-        var handle = OutputBlock.Write(tr, db, axis.OwnerId, road.OutputBlockHandle, curves, axis.Elevation, config);
+        var handle = OutputBlock.Write(tr, db, axis.OwnerId, road.OutputBlockHandle, curves, axis.Elevation, config, road.AxisHandle);
         road = road with { OutputBlockHandle = handle };
         RoadStorage.Write(tr, axis, road);
         return new BuildResult(road, geometry.Warnings, isCopy);

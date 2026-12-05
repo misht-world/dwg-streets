@@ -31,6 +31,18 @@ internal static class RoadWatcher
         Autodesk.AutoCAD.ApplicationServices.Application.Idle += OnIdle;
     }
 
+    /// <summary>
+    /// Отложить действие до конца текущей команды (или до простоя): так правка ручкой записывается
+    /// одним пересчётом после отпускания, а не во время drag.
+    /// </summary>
+    public static void Defer(Database db, Action<Document> action)
+    {
+        if (Queues.TryGetValue(db, out var q))
+        {
+            q.Deferred.Add(action);
+        }
+    }
+
     /// <summary>Приостановить наблюдение на время собственных изменений плагина.</summary>
     public static IDisposable Pause() => new PauseScope();
 
@@ -142,9 +154,15 @@ internal static class RoadWatcher
 
         var erased = q.Erased.ToList();
         var modified = q.Modified.Except(erased).ToList();
+        var deferred = q.Deferred.ToList();
         q.Clear();
         try
         {
+            foreach (var action in deferred)
+            {
+                action(doc);
+            }
+
             if (erased.Count > 0)
             {
                 RoadService.RemoveOutputs(doc, erased);
@@ -167,12 +185,15 @@ internal static class RoadWatcher
 
         public HashSet<ObjectId> Erased { get; } = new();
 
-        public bool IsEmpty => Modified.Count == 0 && Erased.Count == 0;
+        public List<Action<Document>> Deferred { get; } = new();
+
+        public bool IsEmpty => Modified.Count == 0 && Erased.Count == 0 && Deferred.Count == 0;
 
         public void Clear()
         {
             Modified.Clear();
             Erased.Clear();
+            Deferred.Clear();
         }
     }
 

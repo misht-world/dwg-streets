@@ -11,6 +11,7 @@ public sealed class Plugin : IExtensionApplication
     public void Initialize()
     {
         Rebuild.RoadWatcher.Attach();
+        Rebuild.RoadGrips.Register();
         Ribbon.RibbonMenu.Attach();
 
         // При автозагрузке документа может ещё не быть — тогда просто молчим.
