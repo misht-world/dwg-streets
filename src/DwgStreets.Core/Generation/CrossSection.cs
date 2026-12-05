@@ -74,6 +74,7 @@ public sealed class CrossSection
     private readonly List<PlatformOverlay> _platforms = new();
     private readonly List<DrivewayAt> _driveways = new();
     private readonly Dictionary<Side, List<Slot>> _slots = new() { [Side.Left] = new(), [Side.Right] = new() };
+    private readonly Dictionary<RoadEvent, Slot> _eventSlots = new(ReferenceComparer<RoadEvent>.Instance);
     private int _nextGroup;
 
     private CrossSection(double length)
@@ -94,6 +95,13 @@ public sealed class CrossSection
     public IReadOnlyList<PlatformOverlay> Platforms => _platforms;
 
     public IReadOnlyList<DrivewayAt> Driveways => _driveways;
+
+    /// <summary>
+    /// Слот, границу которого двигает событие (тот же экземпляр, что в <see cref="Road.Events"/>): уширяемый элемент
+    /// или новая полоса, полоса кармана, проезжая часть под площадкой остановки, крайняя полоса бокового проезда.
+    /// <c>null</c> — событие пропущено или слота нет (примыкание).
+    /// </summary>
+    public Slot? SlotOf(RoadEvent e) => _eventSlots.TryGetValue(e, out var slot) ? slot : null;
 
     public static CrossSection Build(Road road, double length)
     {
@@ -446,6 +454,7 @@ public sealed class CrossSection
         }
 
         list.InsertRange(at, inserted);
+        _eventSlots[r] = inserted[inserted.Count - 1];
     }
 
     private void AddWidening(Widening w, double from, double to, string label)
@@ -469,12 +478,14 @@ public sealed class CrossSection
         if (targets[0].Type != ElementType.Carriageway)
         {
             targets[0].Width += shape;
+            _eventSlots[w] = targets[0];
             return;
         }
 
         var lane = new Lane(w.Width);
         var slot = NewEventSlot(w.Side, ElementType.Carriageway, targets[0].Group, shape, targets[0].Default.Element, lane);
         slot.IsSideRoad = targets[0].IsSideRoad;
+        _eventSlots[w] = slot;
         // Полоса у оси занимает разделительную/газон со стороны оси, внешняя — газон снаружи.
         if (w.Mode == WideningMode.LaneInner)
         {
@@ -535,6 +546,7 @@ public sealed class CrossSection
         var slot = NewEventSlot(p.Side, ElementType.Carriageway, main[0].Group, shape, main[0].Default.Element, new Lane(p.Width, LaneUsage.BusShared));
         var at = list.IndexOf(main[main.Count - 1]) + 1;
         list.Insert(at, slot);
+        _eventSlots[p] = slot;
 
         // Карман занимает соседний снаружи газон / отступ.
         Absorb(shape, at + 1 < list.Count ? list[at + 1] : null, label);
@@ -555,6 +567,7 @@ public sealed class CrossSection
         }
 
         _platforms.Add(new PlatformOverlay(s.Side, start, start + s.Length, main[main.Count - 1], s.PlatformWidth));
+        _eventSlots[s] = main[main.Count - 1];
     }
 
     // ---------------- итог ----------------
