@@ -24,6 +24,7 @@ foreach ($name in $targets.Keys) {
     New-Item -ItemType Directory -Force $contents | Out-Null
     $out = Join-Path $bin $targets[$name]
     Copy-Item (Join-Path $out 'DwgStreets.Acad.dll'), (Join-Path $out 'DwgStreets.Core.dll') $contents
+    Copy-Item (Join-Path $out 'data') $contents -Recurse
 }
 
 # Манифест с версией проекта

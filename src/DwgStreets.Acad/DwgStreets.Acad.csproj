@@ -12,6 +12,11 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
   </PropertyGroup>
 
+  <!-- Шаблоны и слои — в data\ рядом со сборкой -->
+  <ItemGroup>
+    <None Include="..\..\data\**\*" LinkBase="data" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\DwgStreets.Core\DwgStreets.Core.csproj" />
   </ItemGroup>
