@@ -138,4 +138,23 @@ public class EventsEditorViewModelTests
         Assert.False(vm.IsDirty);
         Assert.Equal("3.5", vm.Items[0].Field("width")!.Text);
     }
+
+    [Fact]
+    public void SideRoadEndsAreEditable()
+    {
+        var road = new SideRoad(130, 300, 2, new[] { new Lane(7) }, 0, 0)
+        {
+            Side = Side.Right, StartEnd = SideRoadEnd.Lane, EndEnd = SideRoadEnd.Plain,
+            LaneLength = 70, LaneTaper = 30, EntryLength = 20, EntryRadius = 15, IslandRadius = 1, BikeGap = 0.75,
+        };
+        var item = EventItemViewModel.From(road);
+        var same = (SideRoad)item.ToModel();
+        Assert.Equal(road with { Lanes = same.Lanes }, same);
+        Assert.Equal(7, Assert.Single(same.Lanes).Width);
+
+        item.Field("endEnd")!.Choice = nameof(SideRoadEnd.Lane);
+        item.Field("entryRadius")!.Text = "12";
+        var changed = (SideRoad)item.ToModel();
+        Assert.Equal((SideRoadEnd.Lane, 12.0, 70.0), (changed.EndEnd, changed.EntryRadius, changed.LaneLength));
+    }
 }

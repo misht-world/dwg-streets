@@ -341,13 +341,13 @@ public sealed class EventCommands
 
         var (doc, ed, road) = started;
 
-        var a = Station(ed, road.Alignment, "Начало бокового проезда (сторона — по точке)", null, road.Elevation);
+        var a = Station(ed, road.Alignment, "Начало бокового проезда — торец островка (сторона — по точке)", null, road.Elevation);
         if (a is null)
         {
             return;
         }
 
-        var b = Station(ed, road.Alignment, "Конец бокового проезда", a.Value.Point, road.Elevation);
+        var b = Station(ed, road.Alignment, "Конец бокового проезда — торец островка", a.Value.Point, road.Elevation);
         if (b is null)
         {
             return;
@@ -359,18 +359,73 @@ public sealed class EventCommands
         var outerLane = road.Section.OutermostCarriagewayAt(side, d).LastOrDefault();
         var laneHint = outerLane is null ? null : road.Section.AttrAt(outerLane, d).Lane?.Width;
 
-        var separator = Number(ed, "Ширина разделительной полосы, м", "side.separator");
-        var count = separator is null ? null : Integer(ed, "Число полос", "side.lanes", 1, 1, 4);
-        var laneWidth = count is null ? null : Number(ed, "Ширина полосы, м", "side.laneWidth", laneHint, allowZero: false);
-        var tIn = laneWidth is null ? null : Number(ed, "Отгон в начале, м", "side.in");
-        var tOut = tIn is null ? null : Number(ed, "Отгон в конце, м", "side.out");
-        if (tOut is null)
+        var kind = Keyword(ed, "Вид", "Standard", ("Standard", "Типовой"), ("Tapered", "Отгонами"));
+        if (kind is null)
         {
             return;
         }
 
-        var lanes = Enumerable.Range(0, count!.Value).Select(_ => new Lane(laneWidth!.Value)).ToArray();
-        Add(doc, road, new SideRoad(from, to, separator!.Value, lanes, tIn!.Value, tOut.Value) { Side = side });
+        var separator = Number(ed, "Ширина островка (разделительной полосы), м", "side.separator");
+        if (separator is null)
+        {
+            return;
+        }
+
+        if (kind == "Tapered")
+        {
+            var count = Integer(ed, "Число полос", "side.lanes", 1, 1, 4);
+            var laneWidth = count is null ? null : Number(ed, "Ширина полосы, м", "side.laneWidth", laneHint, allowZero: false);
+            var tIn = laneWidth is null ? null : Number(ed, "Отгон в начале, м", "side.in");
+            var tOut = tIn is null ? null : Number(ed, "Отгон в конце, м", "side.out");
+            if (tOut is null)
+            {
+                return;
+            }
+
+            var lanes = Enumerable.Range(0, count!.Value).Select(_ => new Lane(laneWidth!.Value)).ToArray();
+            Add(doc, road, new SideRoad(from, to, separator.Value, lanes, tIn!.Value, tOut.Value) { Side = side });
+            return;
+        }
+
+        // Типовой: точки — торцы островка; въезд и выезд полосой маневрирования или сразу (у перекрёстка).
+        var preset = Storage.PresetStore.Load(m => ed.WriteMessage(m)).SideRoad;
+        var startEnd = Keyword(ed, "Начало", "Lane", ("Lane", "Полоса"), ("Plain", "Перекрёсток"));
+        var endEnd = startEnd is null ? null : Keyword(ed, "Конец", "Lane", ("Lane", "Полоса"), ("Plain", "Перекрёсток"));
+        if (endEnd is null)
+        {
+            return;
+        }
+
+        var hasLane = startEnd == "Lane" || endEnd == "Lane";
+        var width = Number(ed, "Ширина проезда, м", "side.width", preset.Width, allowZero: false);
+        var gap = width is null ? null : Number(ed, "Отступ от велодорожки, м", "side.bikeGap", preset.BikeGap);
+        double? laneLength = 0, taper = 0, entry = 0, entryRadius = 0, islandRadius = 0;
+        if (gap is not null && hasLane)
+        {
+            laneLength = Number(ed, "Длина полосы маневрирования, м", "side.laneLength", preset.LaneLength);
+            taper = laneLength is null ? null : Number(ed, "Длина сужения полосы, м", "side.taper", preset.Taper);
+            entry = taper is null ? null : Number(ed, "Длина косого заезда, м", "side.entryLength", preset.EntryLength);
+            entryRadius = entry is null ? null : Number(ed, "Радиус заезда, м (0 — без скругления)", "side.entryRadius", preset.EntryRadius);
+            islandRadius = entryRadius is null ? null : Number(ed, "Радиус торца островка, м (0 — прямой торец)", "side.islandRadius", preset.IslandRadius);
+        }
+
+        if (gap is null || islandRadius is null)
+        {
+            return;
+        }
+
+        Add(doc, road, new SideRoad(from, to, separator.Value, new[] { new Lane(width!.Value) }, 0, 0)
+        {
+            Side = side,
+            StartEnd = startEnd == "Lane" ? SideRoadEnd.Lane : SideRoadEnd.Plain,
+            EndEnd = endEnd == "Lane" ? SideRoadEnd.Lane : SideRoadEnd.Plain,
+            LaneLength = laneLength!.Value,
+            LaneTaper = taper!.Value,
+            EntryLength = entry!.Value,
+            EntryRadius = entryRadius!.Value,
+            IslandRadius = islandRadius.Value,
+            BikeGap = gap.Value,
+        });
     }
 
     [CommandMethod("DWGSTREETS", "SF_DRIVEWAY", CommandFlags.Modal)]
