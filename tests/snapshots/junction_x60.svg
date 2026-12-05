@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="811.57" viewBox="0 0 980 811.57">
+<title>Косой крест 60°, R=10</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="8" y="16" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#7f8c8d">Косой крест 60°, R=10 · 1 м = 5 px</text>
+<path d="M 40 444.535 L 373.087 444.535" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 528.971 444.535 L 940 444.535" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 433.285 L 373.087 433.285" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 528.971 433.285 L 940 433.285" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 423.285 L 373.087 423.285" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 528.971 423.285 L 940 423.285" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 405.785 L 373.087 405.785" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 606.913 405.785 L 940 405.785" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 40 388.285 L 451.029 388.285" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 606.913 388.285 L 940 388.285" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 378.285 L 451.029 378.285" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 606.913 378.285 L 940 378.285" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 367.035 L 451.029 367.035" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 606.913 367.035 L 940 367.035" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 323.558 771.57 L 504.073 458.91" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 582.015 323.91 L 723.558 78.75" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 313.816 765.945 L 494.33 453.285" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 572.272 318.285 L 713.816 73.125" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 305.155 760.945 L 485.67 448.285" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 563.612 313.285 L 705.155 68.125" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 290 752.195 L 431.543 507.035" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 548.457 304.535 L 690 59.375" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 274.845 743.445 L 416.388 498.285" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 494.33 363.285 L 674.845 50.625" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 266.184 738.445 L 407.728 493.285" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 485.67 358.285 L 666.184 45.625" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 256.442 732.82 L 397.985 487.66" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 475.927 352.66 L 656.442 40" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 606.913 388.285 A 50 50 0 0 1 563.612 313.285" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 606.913 378.285 A 40 40 0 0 1 572.272 318.285" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 606.913 367.035 A 28.75 28.75 0 0 1 582.015 323.91" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 494.33 363.285 A 50 50 0 0 1 451.029 388.285" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 485.67 358.285 A 40 40 0 0 1 451.029 378.285" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 475.927 352.66 A 28.75 28.75 0 0 1 451.029 367.035" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 373.087 423.285 A 50 50 0 0 1 416.388 498.285" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 373.087 433.285 A 40 40 0 0 1 407.728 493.285" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 373.087 444.535 A 28.75 28.75 0 0 1 397.985 487.66" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 485.67 448.285 A 50 50 0 0 1 528.971 423.285" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 494.33 453.285 A 40 40 0 0 1 528.971 433.285" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 504.073 458.91 A 28.75 28.75 0 0 1 528.971 444.535" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 405.785 L 940 405.785" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
+<path d="M 290 752.195 L 690 59.375" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
+<circle cx="490" cy="405.785" r="3" fill="#2980b9" stroke="#2980b9" stroke-width="1"/>
+</svg>

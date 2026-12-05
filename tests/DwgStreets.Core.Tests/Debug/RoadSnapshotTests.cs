@@ -71,7 +71,7 @@ public class RoadSnapshotTests
         [ElementType.Gap] = "none",
     };
 
-    private static readonly Dictionary<OutputLayer, SvgStyle> Styles = new()
+    internal static readonly Dictionary<OutputLayer, SvgStyle> Styles = new()
     {
         [OutputLayer.Carriageway] = new SvgStyle("#2c3e50", 1.2),
         [OutputLayer.Lane] = new SvgStyle("#ffffff", 1, "8 6"),

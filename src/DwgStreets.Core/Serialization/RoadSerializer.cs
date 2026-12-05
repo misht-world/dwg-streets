@@ -90,7 +90,7 @@ public static class RoadSerializer
         {
             if (!migrations.TryGetValue(v, out var step))
             {
-                throw new JsonException($"Нет миграции модели дороги с версии {v}.");
+                throw new JsonException($"Нет миграции схемы с версии {v}.");
             }
 
             o = step(o);

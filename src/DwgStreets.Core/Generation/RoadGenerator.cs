@@ -23,6 +23,8 @@ public static class RoadGenerator
         public const string Platform = "platform";
         public const string Driveway = "driveway";
         public const string DrivewayCurb = "driveway-curb";
+        public const string Corner = "corner";
+        public const string Cap = "cap";
     }
 
     /// <summary>Один шаблон на всю ось (этап 1).</summary>

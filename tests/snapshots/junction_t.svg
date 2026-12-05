@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="567.5" viewBox="0 0 980 567.5">
+<title>Примыкание (T): второстепенная заканчивается на оси главной, R=12</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="8" y="16" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#7f8c8d">Примыкание (T): второстепенная заканчивается на оси главной, R=12 · 1 м = 5 px</text>
+<path d="M 40 527.5 L 940 527.5" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 512.5 L 940 512.5" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 500 L 940 500" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 485 L 940 485" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 467.5 L 940 467.5" fill="none" stroke="#e67e22" stroke-width="1.2" stroke-dasharray="8 6"/>
+<path d="M 40 450 L 412.5 450" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 567.5 450 L 940 450" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 430 L 412.5 430" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 567.5 430 L 940 430" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 412.5 L 412.5 412.5" fill="none" stroke="#e67e22" stroke-width="1.2" stroke-dasharray="8 6"/>
+<path d="M 567.5 412.5 L 940 412.5" fill="none" stroke="#e67e22" stroke-width="1.2" stroke-dasharray="8 6"/>
+<path d="M 40 395 L 412.5 395" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 567.5 395 L 940 395" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 380 L 415 380" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 565 380 L 940 380" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 367.5 L 412.5 367.5" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 567.5 367.5 L 940 367.5" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 352.5 L 423.125 352.5" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 556.875 352.5 L 940 352.5" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 373.75 L 415 373.75" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 565 373.75 L 940 373.75" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 506.25 L 940 506.25" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 451.25 40 L 451.25 324.375" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 462.5 40 L 462.5 332.5" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 472.5 40 L 472.5 335" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 490 40 L 490 335" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 507.5 40 L 507.5 335" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 517.5 40 L 517.5 332.5" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 528.75 40 L 528.75 324.375" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 567.5 395 A 60 60 0 0 1 507.5 335" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 565 380 A 47.5 47.5 0 0 1 517.5 332.5" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 556.875 352.5 A 28.125 28.125 0 0 1 528.75 324.375" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 567.5 380 L 567.5 367.5" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 472.5 335 A 60 60 0 0 1 412.5 395" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 462.5 332.5 A 47.5 47.5 0 0 1 415 380" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 451.25 324.375 A 28.125 28.125 0 0 1 423.125 352.5" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 412.5 380 L 412.5 367.5" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 567.5 450 L 567.5 430" fill="none" stroke="#27ae60" stroke-width="1"/>
+<path d="M 412.5 450 L 412.5 430" fill="none" stroke="#27ae60" stroke-width="1"/>
+<path d="M 40 440 L 940 440" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
+<path d="M 490 40 L 490 440" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
+<circle cx="490" cy="440" r="3" fill="#2980b9" stroke="#2980b9" stroke-width="1"/>
+</svg>

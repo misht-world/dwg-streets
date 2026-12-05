@@ -1,0 +1,96 @@
+using System.Collections.Generic;
+using System.Linq;
+using DwgStreets.Core.Debug;
+using DwgStreets.Core.Generation;
+using DwgStreets.Core.Geometry;
+using DwgStreets.Core.Model;
+using DwgStreets.Core.Tests.Generation;
+using Xunit;
+
+namespace DwgStreets.Core.Tests.Debug;
+
+/// <summary>SVG-снапшоты узлов (этап 4). Ширины и радиусы условные, это не нормы.</summary>
+public class JunctionSnapshotTests
+{
+    [Fact]
+    public void Cross90DifferentSections()
+    {
+        var roads = Roads(
+            ("a", Line(-90, 0, 90, 0), SampleTemplates.FourLane()),
+            ("b", Line(0, -80, 0, 80), SampleTemplates.TwoLane()));
+        Snapshot.Match("junction_x90", Render("Крест 90°: 4 полосы × 2 полосы, R=12", roads, new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
+    }
+
+    [Fact]
+    public void Cross60()
+    {
+        var b = Vec2.FromAngle(System.Math.PI / 3) * 80;
+        var roads = Roads(
+            ("a", Line(-90, 0, 90, 0), SampleTemplates.TwoLane()),
+            ("b", new Path2(new Segment[] { new LineSeg(-b, b) }), SampleTemplates.TwoLane()));
+        Snapshot.Match("junction_x60", Render("Косой крест 60°, R=10", roads, new Junction("j", Vec2.Zero, new[] { "a", "b" }, 10)));
+    }
+
+    [Fact]
+    public void Tee()
+    {
+        var roads = Roads(
+            ("a", Line(-90, 0, 90, 0), SampleTemplates.FourLane()),
+            ("b", Line(0, 80, 0, 0), SampleTemplates.TwoLane()));
+        Snapshot.Match("junction_t", Render("Примыкание (T): второстепенная заканчивается на оси главной, R=12", roads, new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
+    }
+
+    [Fact]
+    public void TeeOnArc()
+    {
+        var main = new PiPolyline(new[] { new Vec2(-100, 0), new Vec2(0, 0), new Vec2(90, 60) }, new double[] { 0, 120, 0 }).ToPath();
+        var s = main.Length / 2;
+        var p = main.PointAt(s);
+        var n = main.TangentAt(s).PerpLeft;
+        var roads = Roads(
+            ("a", main, SampleTemplates.TwoLane()),
+            ("b", new Path2(new Segment[] { new LineSeg(p - (n * 70), p) }), SampleTemplates.TwoLane()));
+        Snapshot.Match("junction_t_arc", Render("Примыкание к кривой R=120 с внешней стороны, R=10", roads, new Junction("j", p, new[] { "a", "b" }, 10)));
+    }
+
+    [Fact]
+    public void Corner()
+    {
+        var roads = Roads(
+            ("a", Line(-90, 0, 0, 0), SampleTemplates.TwoLane()),
+            ("b", Line(0, 0, 0, 80), SampleTemplates.TwoLane()));
+        Snapshot.Match("junction_l", Render("Поворот (L) двух улиц: внутренний угол R=10, внешний — продление", roads, new Junction("j", Vec2.Zero, new[] { "a", "b" }, 10)));
+    }
+
+    internal static Path2 Line(double x1, double y1, double x2, double y2) => new(new Segment[] { new LineSeg(new Vec2(x1, y1), new Vec2(x2, y2)) });
+
+    internal static Dictionary<string, JunctionRoad> Roads(params (string Id, Path2 Axis, RoadTemplate Template)[] roads) =>
+        roads.ToDictionary(r => r.Id, r => new JunctionRoad(r.Axis, new Road(r.Id, r.Id, r.Template)));
+
+    internal static string Render(string title, Dictionary<string, JunctionRoad> roads, Junction junction)
+    {
+        var j = JunctionGenerator.Generate(junction, roads);
+        var warnings = new List<string>(j.Warnings);
+        var drawn = new List<OutputCurve>();
+        foreach (var pair in roads)
+        {
+            var g = RoadGenerator.Generate(pair.Value.Axis, pair.Value.Road);
+            warnings.AddRange(g.Warnings);
+            drawn.AddRange(JunctionGeometry.TrimRoad(pair.Key, g.Curves, new[] { j }));
+        }
+
+        var scene = new SvgScene(title + (warnings.Count > 0 ? " — ПРЕДУПРЕЖДЕНИЯ: " + string.Join("; ", warnings) : string.Empty));
+        foreach (var c in drawn.Concat(j.Curves))
+        {
+            scene.Add(c.Path, RoadSnapshotTests.Styles[c.Layer]);
+        }
+
+        foreach (var road in roads.Values)
+        {
+            scene.Add(road.Axis, SvgStyle.Axis);
+        }
+
+        scene.AddPoint(j.Point, SvgStyle.Marker);
+        return scene.ToSvg(pixelsPerMeter: 5, marginPx: 40);
+    }
+}
