@@ -68,7 +68,7 @@ public class CrossSectionTests
     }
 
     [Fact]
-    public void PocketAbsorbsGreen()
+    public void PocketAndPlatformTakeGreenAndSidewalkBypassesPlatform()
     {
         var road = new Road("r", "", EventSnapshotTests.PocketTemplate())
         {
@@ -76,11 +76,15 @@ public class CrossSectionTests
         };
         var cs = CrossSection.Build(road, 200);
         Assert.Empty(cs.Warnings);
-        Near.Equal(14, TotalWidth(cs, Side.Right, 85)); // внешний край на месте
+        // Газон 4 м: карман 3 + зона площадки 2 — газон занят весь, тротуар обходит площадку на 1 м наружу.
+        Near.Equal(15, TotalWidth(cs, Side.Right, 85));
+        Near.Equal(14, TotalWidth(cs, Side.Right, 130)); // за остановкой внешний край на месте
         var green = cs.Right.Single(s => s.Type == ElementType.Green);
-        Near.Equal(1, green.Width.At(85));
-        Near.Equal(2.5, green.Width.At(60));
+        Near.Equal(0, green.Width.At(85));
+        Near.Equal(4 - 1.5 - 1, green.Width.At(60)); // середина отгона въезда
         Near.Equal(4, green.Width.At(130));
+        var zone = cs.Right.Single(s => s.Type == ElementType.Gap);
+        Near.Equal(2, zone.Width.At(85));
         var platform = Assert.Single(cs.Platforms);
         Near.Equal(-10, platform.Anchor.OuterOffset.At(85));
     }

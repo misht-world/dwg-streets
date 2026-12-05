@@ -209,19 +209,27 @@ public sealed class EventCommands
         }
 
         var onLane = lane.Usage is LaneUsage.BusDedicated or LaneUsage.TramShared;
-        var kind = Keyword(ed, "Тип остановки", onLane ? "OnLane" : "Pocket", ("Pocket", "Карман"), ("OnLane", "НаПолосе"));
+        var preset = Storage.PresetStore.Load(m => ed.WriteMessage(m)).BusStop;
+        var kind = Keyword(ed, "Тип остановки", onLane ? "OnLane" : "Standard", ("Standard", "Типовая"), ("Pocket", "Карман"), ("OnLane", "НаПолосе"));
         if (kind is null)
         {
             return;
         }
 
-        if (kind == "Pocket")
+        // Типовая — карман из presets.json без вопросов (что не задано в файле — спросит, как «Карман»).
+        if (kind == "Standard" && preset is { PocketWidth: { } pw, Approach: { } pa, Platform: { } pp, Exit: { } pe, PlatformWidth: { } ppw })
         {
-            var width = Number(ed, "Ширина кармана, м", "pocket.width", lane.Width, allowZero: false);
-            var approach = width is null ? null : Number(ed, "Длина отгона въезда, м", "pocket.approach");
-            var platform = approach is null ? null : Number(ed, "Длина посадочной площадки, м", "pocket.platform", allowZero: false);
-            var exit = platform is null ? null : Number(ed, "Длина отгона выезда, м", "pocket.exit");
-            var platformWidth = exit is null ? null : Number(ed, "Ширина посадочной площадки, м (0 — не рисовать)", "stop.platformWidth");
+            Add(doc, road, new BusPocket(p.Value.Station, pa, pp, pe, pw, ppw) { Side = side });
+            return;
+        }
+
+        if (kind is "Standard" or "Pocket")
+        {
+            var width = Number(ed, "Ширина кармана, м", "pocket.width", preset.PocketWidth ?? lane.Width, allowZero: false);
+            var approach = width is null ? null : Number(ed, "Длина отгона въезда, м", "pocket.approach", preset.Approach);
+            var platform = approach is null ? null : Number(ed, "Длина посадочной площадки, м", "pocket.platform", preset.Platform, allowZero: false);
+            var exit = platform is null ? null : Number(ed, "Длина отгона выезда, м", "pocket.exit", preset.Exit);
+            var platformWidth = exit is null ? null : Number(ed, "Ширина посадочной площадки, м (0 — не рисовать)", "stop.platformWidth", preset.PlatformWidth);
             if (platformWidth is null)
             {
                 return;
@@ -231,8 +239,8 @@ public sealed class EventCommands
         }
         else
         {
-            var length = Number(ed, "Длина посадочной площадки, м", "stop.length", allowZero: false);
-            var platformWidth = length is null ? null : Number(ed, "Ширина посадочной площадки, м", "stop.platformWidth", allowZero: false);
+            var length = Number(ed, "Длина посадочной площадки, м", "stop.length", preset.Platform, allowZero: false);
+            var platformWidth = length is null ? null : Number(ed, "Ширина посадочной площадки, м", "stop.platformWidth", preset.PlatformWidth, allowZero: false);
             if (platformWidth is null)
             {
                 return;

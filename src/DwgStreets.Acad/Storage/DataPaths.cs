@@ -21,18 +21,20 @@ internal static class DataPaths
     public static string UserTemplates => Path.Combine(User, "templates");
 
     /// <summary>layers.json: пользовательский, если есть, иначе поставляемый.</summary>
-    public static string? LayersFile
-    {
-        get
-        {
-            var user = Path.Combine(User, "layers.json");
-            if (File.Exists(user))
-            {
-                return user;
-            }
+    public static string? LayersFile => Find("layers.json");
 
-            var shipped = Path.Combine(Shipped, "layers.json");
-            return File.Exists(shipped) ? shipped : null;
+    /// <summary>presets.json (типовые элементы): пользовательский, если есть, иначе поставляемый.</summary>
+    public static string? PresetsFile => Find("presets.json");
+
+    private static string? Find(string name)
+    {
+        var user = Path.Combine(User, name);
+        if (File.Exists(user))
+        {
+            return user;
         }
+
+        var shipped = Path.Combine(Shipped, name);
+        return File.Exists(shipped) ? shipped : null;
     }
 }

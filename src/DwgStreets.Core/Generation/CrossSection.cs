@@ -567,7 +567,7 @@ public sealed class CrossSection
     /// Новая полоса шириной <paramref name="shape"/> занимает соседний газон / разделительную / отступ (сколько есть);
     /// остаток сдвигает внешние элементы — об этом предупреждение.
     /// </summary>
-    private void Absorb(PiecewiseLinear shape, Slot? neighbor, string label)
+    private void Absorb(PiecewiseLinear shape, Slot? neighbor, string label, bool warn = true)
     {
         var absorbed = PiecewiseLinear.Zero;
         if (neighbor is not null && neighbor.Type is ElementType.Green or ElementType.Gap or ElementType.Median)
@@ -577,7 +577,7 @@ public sealed class CrossSection
         }
 
         var shortfall = (shape - absorbed).Points.Select(pt => pt.Y).DefaultIfEmpty(0).Max();
-        if (shortfall > Tolerance.Eps)
+        if (warn && shortfall > Tolerance.Eps)
         {
             _warnings.Add(Invariant($"{label}: не хватает газона/разделительной на {shortfall:0.##} м — соседние элементы сдвинуты."));
         }
@@ -616,7 +616,27 @@ public sealed class CrossSection
         if (p.PlatformWidth > 0 && p.Platform > 0)
         {
             _platforms.Add(new PlatformOverlay(p.Side, platformFrom, platformTo, slot, p.PlatformWidth));
+
+            // Тротуар и велодорожка обходят площадку: за карманом — зона площадки с теми же отгонами.
+            AddPlatformZone(p.Side, at + 1, PiecewiseLinear.Trapezoid(start, platformFrom, platformTo, end, p.PlatformWidth), label);
         }
+    }
+
+    /// <summary>Длина отгонов обхода площадки остановки на полосе, м: как отгоны типового кармана (въезд 20, выезд 10).</summary>
+    public const double StopBypassApproach = 20;
+
+    public const double StopBypassExit = 10;
+
+    /// <summary>
+    /// Зона под посадочной площадкой (отступ без контура) в позиции <paramref name="at"/>: занимает газон,
+    /// остальное сдвигает тротуар и велодорожку наружу — они обходят площадку (это не ошибка, без предупреждения).
+    /// </summary>
+    private void AddPlatformZone(Side side, int at, PiecewiseLinear shape, string label)
+    {
+        var list = _slots[side];
+        var zone = NewEventSlot(side, ElementType.Gap, _nextGroup++, shape, TemplateElement.Of(ElementType.Gap, 0), null);
+        list.Insert(at, zone);
+        Absorb(shape, at + 1 < list.Count ? list[at + 1] : null, label, warn: false);
     }
 
     private void AddStopOnLane(BusStopOnLane s, double start, string label)
@@ -628,8 +648,14 @@ public sealed class CrossSection
             return;
         }
 
-        _platforms.Add(new PlatformOverlay(s.Side, start, start + s.Length, main[main.Count - 1], s.PlatformWidth));
-        _eventSlots[s] = main[main.Count - 1];
+        var anchor = main[main.Count - 1];
+        _platforms.Add(new PlatformOverlay(s.Side, start, start + s.Length, anchor, s.PlatformWidth));
+        _eventSlots[s] = anchor;
+
+        // Обход площадки по ходу движения: справа въезд со стороны меньшего пикета, слева — большего.
+        var (before, after) = s.Side == Side.Right ? (StopBypassApproach, StopBypassExit) : (StopBypassExit, StopBypassApproach);
+        AddPlatformZone(s.Side, _slots[s.Side].IndexOf(anchor) + 1,
+            PiecewiseLinear.Trapezoid(start - before, start, start + s.Length, start + s.Length + after, s.PlatformWidth), label);
     }
 
     // ---------------- итог ----------------
