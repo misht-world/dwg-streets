@@ -131,24 +131,70 @@ public sealed class Path2
 
     /// <summary>
     /// Эквидистанта постоянной ширины (влево — плюс). Дуги остаются дугами.
-    /// Пока поддерживаются только пути с гладкими стыками; изломы — этап 1.
+    /// На изломах соседние элементы продлеваются или обрезаются до пересечения (острый угол);
+    /// если пересечения нет — стык замыкается отрезком.
     /// </summary>
     public Path2 Offset(double distance)
     {
-        var result = new List<Segment>(_segments.Length);
+        if (Tolerance.IsZero(distance))
+        {
+            return this;
+        }
+
+        var offsets = new Segment[_segments.Length];
         for (var i = 0; i < _segments.Length; i++)
         {
-            if (i > 0 && !IsSmoothAt(i))
+            offsets[i] = _segments[i].Offset(distance)
+                ?? throw new GeometryException(
+                    $"Ширина {distance:0.###} м не помещается в кривую ({_segments[i]}): эквидистанта вырождается.");
+        }
+
+        var result = new List<Segment>(_segments.Length);
+        result.Add(offsets[0]);
+        for (var i = 1; i < offsets.Length; i++)
+        {
+            var prev = result[result.Count - 1];
+            var next = offsets[i];
+            if (prev.End.AlmostEquals(next.Start))
             {
-                throw new GeometryException($"Излом пути в точке {_segments[i].Start}: эквидистанта с изломами пока не поддерживается.");
+                result.Add(next);
+                continue;
             }
 
-            var offset = _segments[i].Offset(distance)
-                ?? throw new GeometryException($"Эквидистанта на {distance} м вырождает элемент {i} ({_segments[i]}).");
-            result.Add(offset);
+            var corner = _segments[i].Start;
+            var join = JoinPoint(prev, next, corner, Math.Abs(distance));
+            if (join is { } x)
+            {
+                result[result.Count - 1] = prev.WithEnd(x);
+                result.Add(next.WithStart(x));
+            }
+            else
+            {
+                result.Add(new LineSeg(prev.End, next.Start));
+                result.Add(next);
+            }
         }
 
         return new Path2(result);
+    }
+
+    /// <summary>
+    /// Ориентированная площадь замкнутого пути (против часовой — плюс). Для незамкнутого путь замыкается хордой.
+    /// </summary>
+    public double SignedArea
+    {
+        get
+        {
+            var area = 0.0;
+            foreach (var seg in _segments)
+            {
+                area += ((seg.Start.X * seg.End.Y) - (seg.End.X * seg.Start.Y)) / 2;
+                area += seg.BulgeArea;
+            }
+
+            var (a, b) = (End, Start);
+            return area + (((a.X * b.Y) - (b.X * a.Y)) / 2);
+        }
     }
 
     /// <summary>Вершины и bulge для полилинии AutoCAD (обратно к <see cref="FromBulgeVertices"/>, незамкнутая).</summary>
@@ -165,6 +211,38 @@ public sealed class Path2
         vertices.Add(End);
         bulges.Add(0);
         return (vertices, bulges);
+    }
+
+    /// <summary>Замкнутый путь из частей; соседние части стыкуются в пределах допуска.</summary>
+    public static Path2 Join(params Path2[] parts) => new(parts.SelectMany(p => p.Segments));
+
+    /// <summary>Точка стыка двух эквидистант на изломе: пересечение их продолжений, ближайшее к углу.</summary>
+    private static Vec2? JoinPoint(Segment a, Segment b, Vec2 corner, double distance)
+    {
+        IReadOnlyList<Vec2> candidates = (a, b) switch
+        {
+            (LineSeg la, LineSeg lb) => Intersections.LineLine(la.Start, la.Direction, lb.Start, lb.Direction) is { } p ? new[] { p } : Array.Empty<Vec2>(),
+            (LineSeg la, ArcSeg ab) => Intersections.LineCircle(la.Start, la.Direction, ab.Center, ab.Radius),
+            (ArcSeg aa, LineSeg lb) => Intersections.LineCircle(lb.Start, lb.Direction, aa.Center, aa.Radius),
+            (ArcSeg aa, ArcSeg ab) => Intersections.CircleCircle(aa.Center, aa.Radius, ab.Center, ab.Radius),
+            _ => Array.Empty<Vec2>(),
+        };
+
+        // Пересечение должно быть рядом с углом; слишком далёкое (почти разворот) — не берём, замыкаем отрезком.
+        var limit = distance * 20;
+        Vec2? best = null;
+        var bestDist = double.PositiveInfinity;
+        foreach (var c in candidates)
+        {
+            var d = c.DistanceTo(corner);
+            if (d < bestDist && d <= limit)
+            {
+                best = c;
+                bestDist = d;
+            }
+        }
+
+        return best;
     }
 
     public Path2 Reversed() => new(_segments.Reverse().Select(s => s.Reversed()));

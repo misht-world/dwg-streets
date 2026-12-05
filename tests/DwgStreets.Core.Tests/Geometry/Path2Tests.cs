@@ -89,15 +89,70 @@ public class Path2Tests
     public void OffsetBeyondArcRadiusThrows() =>
         Assert.Throws<GeometryException>(() => LineArcLine().Offset(40));
 
+    private static Path2 Kinked() => Path2.FromBulgeVertices(
+        new[] { new Vec2(0, 0), new Vec2(10, 0), new Vec2(10, 10) },
+        new double[] { 0, 0, 0 },
+        closed: false);
+
     [Fact]
-    public void OffsetWithKinkIsNotSupportedYet()
+    public void OffsetInsideKinkIsTrimmed()
     {
-        var kinked = Path2.FromBulgeVertices(
-            new[] { new Vec2(0, 0), new Vec2(10, 0), new Vec2(10, 10) },
-            new double[] { 0, 0, 0 },
+        var inside = Kinked().Offset(1);
+        Assert.Equal(2, inside.Segments.Count);
+        Near.Equal(new Vec2(0, 1), inside.Start);
+        Near.Equal(new Vec2(9, 1), inside.Segments[0].End);
+        Near.Equal(new Vec2(9, 10), inside.End);
+    }
+
+    [Fact]
+    public void OffsetOutsideKinkIsMitred()
+    {
+        var outside = Kinked().Offset(-1);
+        Assert.Equal(2, outside.Segments.Count);
+        Near.Equal(new Vec2(11, -1), outside.Segments[0].End);
+        Near.Equal(new Vec2(11, 10), outside.End);
+    }
+
+    [Fact]
+    public void OffsetKinkBetweenLineAndArc()
+    {
+        // Прямая на восток, затем под углом 90° дуга R=20 по часовой (из (10,0) на север, центр (30,0)).
+        // Проверяем непрерывность и то, что концы лежат на нужных эквидистантах.
+        var line = new LineSeg(new Vec2(0, 0), new Vec2(10, 0));
+        var arc = new ArcSeg(new Vec2(30, 0), 20, Math.PI, -Math.PI / 2); // из (10,0) на север по часовой
+        var path = new Path2(new Segment[] { line, arc });
+        Assert.False(path.IsSmoothAt(1));
+        foreach (var d in new[] { 2.0, -2.0 })
+        {
+            var off = path.Offset(d);
+            Near.Equal(new Vec2(0, d), off.Start);
+            Near.Equal(arc.Radius + d, ((ArcSeg)off.Segments[off.Segments.Count - 1]).Radius);
+        }
+    }
+
+    [Fact]
+    public void OffsetWiderThanShortLegThrows()
+    {
+        var path = Path2.FromBulgeVertices(
+            new[] { new Vec2(0, 0), new Vec2(10, 0), new Vec2(10, 1), new Vec2(20, 1) },
+            new double[] { 0, 0, 0, 0 },
             closed: false);
-        Assert.False(kinked.IsSmoothAt(1));
-        Assert.Throws<GeometryException>(() => kinked.Offset(1));
+        Assert.Throws<GeometryException>(() => path.Offset(3));
+    }
+
+    [Fact]
+    public void SignedAreaOfSquareAndHalfDisc()
+    {
+        var square = Path2.FromBulgeVertices(
+            new[] { new Vec2(0, 0), new Vec2(10, 0), new Vec2(10, 10), new Vec2(0, 10) },
+            new double[] { 0, 0, 0, 0 },
+            closed: true);
+        Near.Equal(100, square.SignedArea);
+        Near.Equal(-100, square.Reversed().SignedArea);
+
+        // Полукруг R=10 над диаметром: дуга (10,0)→(−10,0) против часовой, замыкается хордой.
+        var half = new Path2(new Segment[] { ArcSeg.FromBulge(new Vec2(10, 0), new Vec2(-10, 0), 1) });
+        Near.Equal(50 * Math.PI, half.SignedArea, 1e-9);
     }
 
     [Fact]

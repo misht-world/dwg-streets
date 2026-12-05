@@ -137,11 +137,36 @@ public sealed class ArcSeg : Segment
         return p.DistanceTo(Start) <= p.DistanceTo(End) ? 0 : Length;
     }
 
+    public override Segment WithStart(Vec2 start)
+    {
+        var delta = Angles.NormalizeSigned((start - Center).Angle - StartAngle);
+        return Resized(StartAngle + delta, Sweep - delta);
+    }
+
+    public override Segment WithEnd(Vec2 end)
+    {
+        var delta = Angles.NormalizeSigned((end - Center).Angle - EndAngle);
+        return Resized(StartAngle, Sweep + delta);
+    }
+
+    /// <summary>Площадь сегмента круга между хордой и дугой: R²(θ − sin θ)/2 со знаком θ.</summary>
+    internal override double BulgeArea => Radius * Radius * (Sweep - Math.Sin(Sweep)) / 2;
+
     /// <summary>Лежит ли направление <paramref name="angle"/> (от центра) в пределах дуги.</summary>
     public bool ContainsAngle(double angle) => AngleFromStart(angle) * Radius <= Length + Tolerance.Eps;
 
     public override string ToString() =>
         string.Format(CultureInfo.InvariantCulture, "Arc C={0} R={1:0.######} a0={2:0.######} sweep={3:0.######}", Center, Radius, StartAngle, Sweep);
+
+    private ArcSeg Resized(double startAngle, double sweep)
+    {
+        if (Math.Sign(sweep) != Sign || Radius * Math.Abs(sweep) <= Tolerance.Eps)
+        {
+            throw new GeometryException($"Дуга {this} исчезает при обрезке.");
+        }
+
+        return new ArcSeg(Center, Radius, startAngle, sweep);
+    }
 
     /// <summary>Угол от начала дуги по направлению её обхода, [0, 2π).</summary>
     private double AngleFromStart(double angle) =>

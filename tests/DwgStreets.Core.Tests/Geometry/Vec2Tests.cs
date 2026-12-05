@@ -46,4 +46,12 @@ public class Vec2Tests
     [InlineData(2 * Math.PI, 0)]
     public void AngleNormalization(double input, double expected) =>
         Near.Equal(expected, Angles.Normalize(input), 1e-12);
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(3 * Math.PI / 2, -Math.PI / 2)]
+    [InlineData(-Math.PI, Math.PI)]
+    [InlineData(Math.PI / 3, Math.PI / 3)]
+    public void SignedAngleNormalization(double input, double expected) =>
+        Near.Equal(expected, Angles.NormalizeSigned(input), 1e-12);
 }

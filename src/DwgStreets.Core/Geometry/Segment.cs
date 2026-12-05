@@ -40,4 +40,16 @@ public abstract class Segment
 
     /// <summary>Расстояние вдоль элемента до ближайшей к <paramref name="p"/> точки, [0, Length].</summary>
     public abstract double ClosestParameter(Vec2 p);
+
+    /// <summary>
+    /// Тот же элемент (та же прямая / окружность), продлённый или укороченный так, чтобы начинаться в <paramref name="start"/>.
+    /// Точка должна лежать на продолжении элемента. Если элемент исчезает — <see cref="GeometryException"/>.
+    /// </summary>
+    public abstract Segment WithStart(Vec2 start);
+
+    /// <summary>То же, что <see cref="WithStart"/>, для конца.</summary>
+    public abstract Segment WithEnd(Vec2 end);
+
+    /// <summary>Площадь между хордой и элементом (для дуги; знак — по направлению обхода). Для отрезка 0.</summary>
+    internal abstract double BulgeArea { get; }
 }

@@ -18,4 +18,11 @@ public static class Angles
 
         return a >= TwoPi ? 0 : a;
     }
+
+    /// <summary>Приводит угол к диапазону (−π, π].</summary>
+    public static double NormalizeSigned(double angle)
+    {
+        var a = Normalize(angle);
+        return a > Math.PI ? a - TwoPi : a;
+    }
 }

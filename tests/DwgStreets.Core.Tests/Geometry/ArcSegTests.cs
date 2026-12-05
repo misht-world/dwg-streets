@@ -111,4 +111,15 @@ public class ArcSegTests
         Near.Equal(0, box.MinY);
         Near.Equal(-10, box.MinX);
     }
+
+    [Fact]
+    public void WithStartAndEndMoveAlongCircle()
+    {
+        var longer = (ArcSeg)_ccw.WithEnd(new Vec2(-10, 0));
+        Near.Equal(Math.PI, longer.Sweep);
+        var shorter = (ArcSeg)_ccw.WithStart(Vec2.FromAngle(Math.PI / 4) * 10);
+        Near.Equal(Math.PI / 4, shorter.Sweep);
+        Near.Equal(Math.PI / 4, shorter.StartAngle);
+        Assert.Throws<GeometryException>(() => _ccw.WithStart(new Vec2(-10, 0)));
+    }
 }

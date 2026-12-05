@@ -50,5 +50,27 @@ public sealed class LineSeg : Segment
         return Math.Max(0, Math.Min(Length, s));
     }
 
+    public override Segment WithStart(Vec2 start)
+    {
+        if ((End - start).Dot(Direction) <= Tolerance.Eps)
+        {
+            throw new GeometryException($"Отрезок {this} исчезает при переносе начала в {start}.");
+        }
+
+        return new LineSeg(start, End);
+    }
+
+    public override Segment WithEnd(Vec2 end)
+    {
+        if ((end - Start).Dot(Direction) <= Tolerance.Eps)
+        {
+            throw new GeometryException($"Отрезок {this} исчезает при переносе конца в {end}.");
+        }
+
+        return new LineSeg(Start, end);
+    }
+
+    internal override double BulgeArea => 0;
+
     public override string ToString() => $"Line {Start} → {End}";
 }
