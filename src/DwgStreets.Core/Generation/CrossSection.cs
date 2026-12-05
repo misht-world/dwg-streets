@@ -110,6 +110,7 @@ public sealed class CrossSection
         foreach (var side in new[] { Side.Left, Side.Right })
         {
             cs.BuildSlots(side);
+            cs.EndBikePaths(side);
         }
 
         cs.ApplyEvents(road);
@@ -358,6 +359,67 @@ public sealed class CrossSection
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Велодорожка, которая появляется или исчезает на отгоне участка, не сужается в ноль: она идёт полной шириной,
+    /// пока рядом остаётся тротуар не уже, чем там, где велодорожки нет, и кончается тупиком (поперечной линией);
+    /// дальше её место занимает тротуар (уширение тротуара).
+    /// </summary>
+    private void EndBikePaths(Side side)
+    {
+        var list = _slots[side];
+        for (var i = 0; i < list.Count; i++)
+        {
+            var bike = list[i];
+            if (bike.Type != ElementType.Bike)
+            {
+                continue;
+            }
+
+            var sidewalk = i + 1 < list.Count && list[i + 1].Type == ElementType.Sidewalk ? list[i + 1]
+                : i > 0 && list[i - 1].Type == ElementType.Sidewalk ? list[i - 1]
+                : null;
+            if (sidewalk is null)
+            {
+                continue;
+            }
+
+            var points = bike.Width.Points;
+            var delta = PiecewiseLinear.Zero;
+            for (var k = 1; k < points.Count; k++)
+            {
+                var (x0, b0) = points[k - 1];
+                var (x1, b1) = points[k];
+                var fromZero = Tolerance.IsZero(b0) && b1 > Tolerance.Eps;
+                var toZero = b0 > Tolerance.Eps && Tolerance.IsZero(b1);
+                if (x1 - x0 <= Tolerance.Eps || !(fromZero || toZero))
+                {
+                    continue;
+                }
+
+                // e — конец без велодорожки, f — с велодорожкой полной ширины w.
+                var (xe, xf, w) = fromZero ? (x0, x1, b1) : (x1, x0, b0);
+                var se = fromZero ? sidewalk.Width.Right(xe) : sidewalk.Width.Left(xe);
+                var sf = fromZero ? sidewalk.Width.Left(xf) : sidewalk.Width.Right(xf);
+
+                // Зона «велодорожка + тротуар» меняется линейно от se до w + sf; велодорожка полной ширины помещается,
+                // когда зона ≥ w + se. Если тротуар с велодорожкой уже — тупик на конце отгона.
+                var t = sf >= se - Tolerance.Eps ? w / (w + sf - se) : 1;
+                var xs = xe + ((xf - xe) * Math.Min(1, Math.Max(0, t)));
+                var bs = bike.Width.At(xs);
+                var shape = fromZero
+                    ? new[] { (x0, 0.0), (xs, -bs), (xs, w - bs), (x1, 0.0) }
+                    : new[] { (x0, 0.0), (xs, w - bs), (xs, -bs), (x1, 0.0) };
+                delta += new PiecewiseLinear(shape);
+            }
+
+            if (!delta.IsZero)
+            {
+                bike.Width = (bike.Width + delta).ClampNonNegative();
+                sidewalk.Width = (sidewalk.Width - delta).ClampNonNegative();
+            }
+        }
     }
 
     // ---------------- события ----------------

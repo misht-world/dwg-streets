@@ -180,4 +180,31 @@ public class CrossSectionTests
         };
         Assert.Contains(CrossSection.Build(road, 100).Warnings, w => w.Contains("вне оси"));
     }
+
+    [Fact]
+    public void BikePathEndsWithDeadEndAndSidewalkTakesItsPlace()
+    {
+        // 2 полосы (газон 2, тротуар 2,25) → 4 полосы (газон 3, велодорожка 2,5, тротуар 3), отгон 60…100.
+        var road = new Road("r", "", SampleTemplates.TwoLane())
+        {
+            Regions = new[] { new Region(60, 230, SampleTemplates.FourLane(), 40, 30) },
+        };
+        var cs = CrossSection.Build(road, 300);
+        var bike = cs.Left.Single(s => s.Type == ElementType.Bike);
+        var sidewalk = cs.Left.Single(s => s.Type == ElementType.Sidewalk);
+
+        // Зона «велодорожка + тротуар» 2,25 → 5,5; велодорожка 2,5 помещается при зоне ≥ 4,75: на 60 + 40·2,5/3,25.
+        var deadEnd = 60 + (40 * 2.5 / 3.25);
+        Near.Equal(0, bike.Width.Left(deadEnd));
+        Near.Equal(2.5, bike.Width.Right(deadEnd));
+        Near.Equal(0, bike.Width.At(85));
+        Near.Equal(2.5, bike.Width.At(95));
+        Near.Equal(2.25 + (3.25 * 25 / 40), sidewalk.Width.At(85)); // тротуар занимает всю зону
+        Near.Equal(2.25 + (3.25 * 35 / 40) - 2.5, sidewalk.Width.At(95));
+        Near.Equal(3, sidewalk.Width.At(150));
+
+        // Отгон в конце участка (200…230): велодорожка кончается тупиком.
+        Near.Equal(2.5, bike.Width.At(205));
+        Near.Equal(0, bike.Width.At(229));
+    }
 }
