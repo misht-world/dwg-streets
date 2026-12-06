@@ -12,7 +12,9 @@ public sealed record ElementTile(ElementTemplate Template)
 {
     public string Name => Template.Name;
 
-    public string Tip => Template.Kind == AttachKind.BikeCrossing
+    public string Tip => Template.Kind == AttachKind.Stop && Template.Pocket is { } p && Template.Platform is { } q
+        ? string.Format(CultureInfo.InvariantCulture, "{0}: карман {1:0.##} м ({2:0.#} / {3:0.#} / {4:0.#} м) и площадка {5:0.##} × {6:0.#} м на его стоянке — связаны: площадка следует за карманом и удаляется с ним\nЩелчок — точка у кромки: начало заезда", Template.Name, p.Width, p.TaperIn, p.Length ?? 0, p.TaperOut, q.Width, q.Length ?? 0)
+        : Template.Kind == AttachKind.BikeCrossing
         ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, скругления R {2:0.#} м у велодорожки; через проезжую часть и тротуар — пунктир\nЩелчок — начало и конец оси поперёк улицы", Template.Name, Template.Width, Template.CornerRadius)
         : Template.Kind == AttachKind.CrossSidewalk
         ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, фаски {2:0.#} м у тротуара; через проезжую часть — переход пунктиром\nЩелчок — начало и конец оси поперёк улицы", Template.Name, Template.Width, Template.Cut)
@@ -65,7 +67,7 @@ public sealed class ElementPropertiesViewModel : Observable
         {
             AttachKind.ExtraLane => "Доп. полоса",
             AttachKind.Pocket => "Карман",
-            AttachKind.Platform => "Площадка",
+            AttachKind.Platform => _element.HostId is { } host ? $"Площадка (к карману {host})" : "Площадка",
             AttachKind.SideRoad => "Боковой проезд",
             AttachKind.Driveway => "Въезд",
             AttachKind.CrossSidewalk => "Поперечный тротуар",

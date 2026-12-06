@@ -68,6 +68,7 @@ public static class StreetSerializer
         ["attach"] = ModelJson.Str(e.Attach?.ToString()),
         ["bend"] = new JsonNumber(e.BendLength),
         ["cross"] = e.Cross is { } c ? WriteCross(c) : JsonNull.Instance,
+        ["host"] = ModelJson.Str(e.HostId),
         ["profile"] = new JsonObject
         {
             ["fromStart"] = new JsonBool(e.Profile.FromStart),
@@ -136,6 +137,7 @@ public static class StreetSerializer
             Attach = o.OptString("attach") is { } attach ? ModelJson.ParseEnum<AttachKind>(attach, "attach") : null,
             BendLength = Math.Max(0, o.OptNumber("bend", ElementTemplate.DefaultBendLength)),
             Cross = ReadCross(o["cross"] as JsonObject),
+            HostId = o.OptString("host"),
         };
     }
 

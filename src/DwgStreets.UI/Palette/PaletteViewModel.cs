@@ -204,6 +204,7 @@ public sealed class PaletteViewModel : Observable
                 AttachKind.ExtraLane => $"«{tile.Name}»: щёлкните у кромки проезжей части начало отгона, затем конец возврата.",
                 AttachKind.SideRoad => $"«{tile.Name}»: щёлкните у кромки проезжей части начало съезда, затем конец въезда.",
                 AttachKind.Platform => $"«{tile.Name}»: щёлкните у кромки начало площадки (в кармане — в нём).",
+                AttachKind.Stop => $"«{tile.Name}»: щёлкните у кромки проезжей части начало заезда — карман и площадка встанут вместе.",
                 AttachKind.Driveway => $"«{tile.Name}»: щёлкните у кромки место въезда, затем конец или «Граница».",
                 AttachKind.CrossSidewalk or AttachKind.BikeCrossing => $"«{tile.Name}»: щёлкните начало и конец оси поперёк улицы.",
                 _ => $"«{tile.Name}»: щёлкните у кромки проезжей части начало заезда.",

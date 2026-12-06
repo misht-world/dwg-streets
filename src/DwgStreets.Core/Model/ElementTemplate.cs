@@ -55,13 +55,36 @@ public sealed record ElementTemplate(
     /// <summary>Въезд: срез вдоль кромки и вдоль оси, м.</summary>
     public double Cut { get; init; }
 
+    /// <summary>Остановка: id шаблонов кармана и площадки (data/elements).</summary>
+    public string? PocketId { get; init; }
+
+    /// <summary>Остановка: id шаблона площадки.</summary>
+    public string? PlatformId { get; init; }
+
+    /// <summary>Остановка: шаблон кармана (подставляется при загрузке по <see cref="PocketId"/>).</summary>
+    public ElementTemplate? Pocket { get; init; }
+
+    /// <summary>Остановка: шаблон площадки (по <see cref="PlatformId"/>).</summary>
+    public ElementTemplate? Platform { get; init; }
+
     public static ElementTemplate Parse(string json)
     {
         var o = JsonNode.Parse(json) as JsonObject ?? throw new JsonException("Шаблон элемента: ожидается объект.");
+        var kind = ModelJson.ParseEnum<AttachKind>(o.String("kind"), "kind");
+        if (kind == AttachKind.Stop)
+        {
+            // Остановка — только ссылки на шаблоны кармана и площадки.
+            return new ElementTemplate(o.String("id"), o.OptString("name") ?? o.String("id"), kind, 0, 0, 0, null, NeighborMode.Displace, Justification.Center)
+            {
+                PocketId = o.OptString("pocket") ?? throw new JsonException($"Шаблон {o.String("id")}: нужен id шаблона кармана (pocket)."),
+                PlatformId = o.OptString("platform") ?? throw new JsonException($"Шаблон {o.String("id")}: нужен id шаблона площадки (platform)."),
+            };
+        }
+
         var t = new ElementTemplate(
             o.String("id"),
             o.OptString("name") ?? o.String("id"),
-            ModelJson.ParseEnum<AttachKind>(o.String("kind"), "kind"),
+            kind,
             o.Number("width"),
             o.OptNumber("taperIn", 0),
             o.OptNumber("taperOut", 0),
@@ -129,6 +152,21 @@ public sealed record ElementTemplate(
             }
         }
 
+        // Остановки: ссылки на карман и площадку.
+        foreach (var stop in result.Values.Where(t => t.Kind == AttachKind.Stop).ToList())
+        {
+            var pocket = result.TryGetValue(stop.PocketId!, out var p) && p.Kind == AttachKind.Pocket ? p : null;
+            var platform = result.TryGetValue(stop.PlatformId!, out var q) && q.Kind == AttachKind.Platform ? q : null;
+            if (pocket is null || platform is null)
+            {
+                errors.Add($"Шаблон {stop.Id}: нет шаблона кармана «{stop.PocketId}» или площадки «{stop.PlatformId}».");
+                result.Remove(stop.Id);
+                continue;
+            }
+
+            result[stop.Id] = stop with { Pocket = pocket, Platform = platform };
+        }
+
         return result.Values.OrderBy(t => t.Kind).ThenBy(t => t.Name, StringComparer.CurrentCulture).ToList();
     }
 
@@ -142,6 +180,11 @@ public sealed record ElementTemplate(
         if (Kind is AttachKind.Driveway or AttachKind.CrossSidewalk or AttachKind.BikeCrossing)
         {
             throw new GeometryException($"{Name}: поперечный элемент создаётся по точкам (CreateCross, CreateCrossSidewalk).");
+        }
+
+        if (Kind == AttachKind.Stop)
+        {
+            throw new GeometryException($"{Name}: остановка — карман и площадка (ElementEdits.Add).");
         }
 
         var w = Width;

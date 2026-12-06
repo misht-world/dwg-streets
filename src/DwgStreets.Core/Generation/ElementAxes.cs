@@ -311,12 +311,12 @@ public static class ElementAxes
             }
         }
 
-        return result;
+        return ElementEdits.SyncStops(result);
     }
 
     /// <summary>Улица без элементов <paramref name="ids"/>.</summary>
     public static Street Without(Street street, ICollection<string> ids) =>
-        street with { Elements = street.Elements.Where(e => !ids.Contains(e.Id)).ToList() };
+        ElementEdits.SyncStops(street with { Elements = street.Elements.Where(e => !ids.Contains(e.Id)).ToList() });
 
     /// <summary>Элементы без связи с осями на чертеже (копия улицы получает свои оси).</summary>
     public static Street Unlinked(Street street) =>

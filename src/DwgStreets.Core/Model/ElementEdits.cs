@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using DwgStreets.Core.Generation;
 using DwgStreets.Core.Geometry;
@@ -35,9 +36,68 @@ public static class ElementEdits
         }
 
         var side = offset > 0 ? Side.Left : Side.Right;
+        if (template.Kind == AttachKind.Stop)
+        {
+            // Остановка: карман от щелчка, площадка — на его стоянке, связанная с ним.
+            var pocketTemplate = template.Pocket ?? throw new GeometryException($"{template.Name}: нет шаблона кармана.");
+            var platformTemplate = template.Platform ?? throw new GeometryException($"{template.Name}: нет шаблона площадки.");
+            var pocket = pocketTemplate.Create(street, side, main.Length, s0);
+            var withPocket = street with { Elements = street.Elements.Append(pocket).ToList() };
+            var stop = StopOf(pocket) ?? throw new GeometryException($"{template.Name}: у кармана нет стоянки.");
+            var platform = platformTemplate.Create(withPocket, side, main.Length, (stop.From + stop.To) / 2) with { HostId = pocket.Id };
+            return (SyncStops(withPocket with { Elements = withPocket.Elements.Append(platform).ToList() }), pocket);
+        }
+
         double? s1 = p1 is { } p ? OffsetProfile.Project(main, p, s0).S : null;
         var element = template.Create(street, side, main.Length, s0, s1);
         return (street with { Elements = street.Elements.Append(element).ToList() }, element);
+    }
+
+    /// <summary>Стоянка кармана — участок полной ширины профиля; нет — <c>null</c>.</summary>
+    public static (double From, double To)? StopOf(StreetElement pocket)
+    {
+        var max = pocket.Profile.Points.Max(p => p.Offset);
+        var flat = pocket.Profile.Points.Where(p => p.Offset >= max - Tolerance.Eps).Select(p => p.S).ToList();
+        return flat.Count >= 2 && flat.Max() - flat.Min() > Tolerance.Eps ? (flat.Min(), flat.Max()) : null;
+    }
+
+    /// <summary>
+    /// Связанные пары «карман — площадка»: площадка встаёт на стоянку своего кармана (ширина — своя); карман удалён —
+    /// площадка тоже.
+    /// </summary>
+    public static Street SyncStops(Street street)
+    {
+        if (!street.Elements.Any(e => e.HostId is not null))
+        {
+            return street;
+        }
+
+        var byId = street.Elements.ToDictionary(e => e.Id, StringComparer.Ordinal);
+        var elements = new List<StreetElement>();
+        foreach (var e in street.Elements)
+        {
+            if (e.HostId is null)
+            {
+                elements.Add(e);
+                continue;
+            }
+
+            if (!byId.TryGetValue(e.HostId, out var host) || host.Attach != AttachKind.Pocket)
+            {
+                continue; // карман удалён — площадка вместе с ним
+            }
+
+            if (StopOf(host) is not { } stop)
+            {
+                elements.Add(e);
+                continue;
+            }
+
+            var w = e.Profile.Points.Max(p => p.Offset);
+            elements.Add(e with { Side = host.Side, Profile = new OffsetProfile(new[] { new ProfilePoint(stop.From, w), new ProfilePoint(stop.To, w) }, false, false) });
+        }
+
+        return street with { Elements = elements };
     }
 
     /// <summary>

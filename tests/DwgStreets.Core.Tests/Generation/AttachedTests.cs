@@ -37,7 +37,7 @@ public class AttachedTests
         var pocket = Pocket();
         Assert.Equal((2.75, 20.0, 20.0, 10.0, NeighborMode.FillGreen), (pocket.Width, pocket.TaperIn, pocket.Length!.Value, pocket.TaperOut, pocket.Neighbors));
         var errors = new System.Collections.Generic.List<string>();
-        Assert.Equal(7, ElementTemplate.Load(errors, Path.Combine(Snapshot.RepoRoot(), "data", "elements")).Count);
+        Assert.Equal(8, ElementTemplate.Load(errors, Path.Combine(Snapshot.RepoRoot(), "data", "elements")).Count);
         Assert.Empty(errors);
     }
 

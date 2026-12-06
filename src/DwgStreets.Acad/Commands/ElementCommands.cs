@@ -128,7 +128,10 @@ public sealed class ElementCommands
         }
 
         RoadService.Report(ed, result);
-        ed.WriteMessage($"\n{template.Name} {added} — на улице «{result.Street.Name}». Свойства — в палитре (выберите ось элемента).");
+        var pair = template.Kind == AttachKind.Stop
+            ? result.Street.Elements.FirstOrDefault(e => e.HostId == added)?.Id is { } platform ? $": карман {added} и площадка {platform} (связаны)" : $" {added}"
+            : $" {added}";
+        ed.WriteMessage($"\n{template.Name}{pair} — на улице «{result.Street.Name}». Свойства — в палитре (выберите ось элемента).");
         PaletteCommands.ShowElement(target.Id, added);
     }
 
