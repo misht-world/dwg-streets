@@ -63,7 +63,7 @@ public static class Crossings
     /// <summary>Ось въезда на плане: от кромки на длину; <c>null</c> — вне основной оси или нет проезжей части.</summary>
     public static Path2? Axis(Path2 main, Street street, StreetElement e)
     {
-        if (e.Attach == AttachKind.CrossSidewalk)
+        if (e.IsCrossStrip)
         {
             return CrossSidewalks.Axis(main, e);
         }
@@ -83,7 +83,7 @@ public static class Crossings
     public static StreetElement FromAxis(Path2 main, Street street, StreetElement e, Path2 drawn)
     {
         var c = e.Cross ?? throw new GeometryException($"Элемент {e.Id} — не поперечный.");
-        if (e.Attach == AttachKind.CrossSidewalk)
+        if (e.IsCrossStrip)
         {
             return CrossSidewalks.FromAxis(main, e, drawn);
         }

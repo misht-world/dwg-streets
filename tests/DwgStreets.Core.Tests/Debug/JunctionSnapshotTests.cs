@@ -89,6 +89,41 @@ public class JunctionSnapshotTests
         Snapshot.Match("junction_side_road", Render("Крест 90° по умолчанию, справа боковой проезд через узел: R 12 от проезда, торцы островков, переходы и велопереезды", roads, new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
     }
 
+    /// <summary>
+    /// Переходы нарисованы осями (SPEC v2 §5): на ветвях улицы «a» — велопереезд сразу за концом радиуса и переход 4 м
+    /// вплотную к нему, на ветви «b» сверху — только переход, снизу — ничего.
+    /// </summary>
+    [Fact]
+    public void CrossWithDrawnCrossings()
+    {
+        var template = StreetSnapshotTests.DefaultTemplate();
+        var roads = Roads(("a", Line(-90, 0, 90, 0), template), ("b", Line(0, -90, 0, 90), template));
+        var edge = StreetTemplates.EdgeOf(template, Side.Left);
+        var reach = (template.TotalWidth / 2) + 3;
+        var walk = CrossSidewalkTests.CrossSidewalk() with { Width = 4 };
+        var bike = CrossSidewalkTests.BikeCrossing();
+        var radiusEnd = edge + 12;
+        var a = roads["a"];
+        var street = a.Street;
+        foreach (var x in new[] { radiusEnd + 4.5, -(radiusEnd + 4.5) })
+        {
+            street = ElementEdits.Add(a.Axis, street, walk, new Vec2(x, -reach), new Vec2(x, reach)).Street;
+        }
+
+        foreach (var x in new[] { radiusEnd + 1.25, -(radiusEnd + 1.25) })
+        {
+            street = ElementEdits.Add(a.Axis, street, bike, new Vec2(x, -reach), new Vec2(x, reach)).Street;
+        }
+
+        roads["a"] = a with { Street = street };
+        var b = roads["b"];
+        roads["b"] = b with { Street = ElementEdits.Add(b.Axis, b.Street, walk, new Vec2(-reach, radiusEnd + 2), new Vec2(reach, radiusEnd + 2)).Street };
+        Snapshot.Match("junction_drawn_crossings", Render(
+            "Переходы осями: слева и справа — велопереезд за концом радиуса и переход 4 м за ним, сверху — только переход, снизу — нет",
+            roads,
+            new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
+    }
+
     internal static Path2 Line(double x1, double y1, double x2, double y2) => new(new Segment[] { new LineSeg(new Vec2(x1, y1), new Vec2(x2, y2)) });
 
     internal static Dictionary<string, JunctionRoad> Roads(params (string Id, Path2 Axis, RoadTemplate Template)[] roads) =>

@@ -5,14 +5,14 @@
 <path d="M 40 478.75 L 490 478.75" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 40 467.5 L 490 467.5" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 40 457.5 L 490 457.5" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
-<path d="M 40 440 L 402.5 440" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 40 440 L 422.5 440" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
 <path d="M 40 422.5 L 422.5 422.5" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
 <path d="M 40 412.5 L 422.5 412.5" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 40 401.25 L 422.5 401.25" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 528.75 440 L 528.75 40" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 517.5 440 L 517.5 40" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 507.5 440 L 507.5 40" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
-<path d="M 490 352.5 L 490 40" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 490 372.5 L 490 40" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
 <path d="M 472.5 372.5 L 472.5 40" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
 <path d="M 462.5 372.5 L 462.5 40" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 451.25 372.5 L 451.25 40" fill="none" stroke="#a04000" stroke-width="1"/>
@@ -25,10 +25,6 @@
 <path d="M 517.5 440 L 517.5 467.5" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 490 478.75 L 528.75 478.75" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 528.75 440 L 528.75 478.75" fill="none" stroke="#a04000" stroke-width="1"/>
-<path d="M 507.5 372.5 L 472.5 372.5" fill="none" stroke="#a04000" stroke-width="1" stroke-dasharray="3 3"/>
-<path d="M 507.5 352.5 L 472.5 352.5" fill="none" stroke="#a04000" stroke-width="1" stroke-dasharray="3 3"/>
-<path d="M 422.5 457.5 L 422.5 422.5" fill="none" stroke="#a04000" stroke-width="1" stroke-dasharray="3 3"/>
-<path d="M 402.5 457.5 L 402.5 422.5" fill="none" stroke="#a04000" stroke-width="1" stroke-dasharray="3 3"/>
 <path d="M 40 440 L 490 440" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
 <path d="M 490 440 L 490 40" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
 <circle cx="490" cy="440" r="3" fill="#2980b9" stroke="#2980b9" stroke-width="1"/>

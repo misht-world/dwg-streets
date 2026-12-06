@@ -166,7 +166,7 @@ public static class JunctionGenerator
 
         foreach (var arm in arms)
         {
-            Crossings(arm, arms, curves);
+            CrossingsInside(arm, warnings);
         }
 
         return new JunctionGeometry(point, curves, trims, corners, warnings);
@@ -509,8 +509,8 @@ public static class JunctionGenerator
             return info.CurbT is not null ? group[group.Count - 1].OuterOffset.At(d) : group[0].InnerOffset.At(d);
         }
 
-        // Разметка — до дальней линии пешеходного перехода (он сразу за концом радиуса).
-        arm.Trim.InteriorT = t > Tolerance.Eps ? t + DesignRadii.CrossingWidth : t;
+        // Разметка — до конца радиуса; переходы рисуются осями поперечных тротуаров и велопереездов.
+        arm.Trim.InteriorT = t;
         arm.Trim.Lo = Limit(Side.Right, right);
         arm.Trim.Hi = Limit(Side.Left, left);
         if (!(t > Tolerance.Eps) || !arm.Within(t))
@@ -637,79 +637,26 @@ public static class JunctionGenerator
     // ---------------- переходы ----------------
 
     /// <summary>
-    /// Пешеходный переход 4 м сразу за концом радиуса поворота (дальнего из двух углов ветви), контур пунктиром
-    /// поперёк проезжих частей ветви; велопереезд — вплотную к нему со стороны узла, если у пересекаемой дороги есть
-    /// велодорожка (SPEC v2 §4, §5). Поперечные линии доходят до кромок, в том числе до дуг закруглений узла.
+    /// Переход, велопереезд или въезд улицы, заходящий в зону закругления ветви (до конца радиуса): узел его не
+    /// перестраивает по дугам — предупреждение сдвинуть ось за конец радиуса.
     /// </summary>
-    private static void Crossings(Arm arm, List<Arm> arms, List<OutputCurve> curves)
+    private static void CrossingsInside(Arm arm, List<string> warnings)
     {
-        var radiusEnd = new[] { arm.Trim.On(Side.Left).CurbT, arm.Trim.On(Side.Right).CurbT }.OfType<double>().DefaultIfEmpty(-1).Max();
-        if (radiusEnd <= Tolerance.Eps)
+        foreach (var e in arm.Street.Street.Elements.Where(x => x.IsCross && x.Cross is not null))
         {
-            return;
-        }
-
-        var corners = curves.Where(c => c.Layer == OutputLayer.Carriageway && c.Role == RoadGenerator.Roles.Corner).ToList();
-        var marks = new List<double> { radiusEnd, radiusEnd + DesignRadii.CrossingWidth };
-        var bike = arms.Where(b => b.RoadIndex != arm.RoadIndex)
-            .SelectMany(b => b.Street.Street.Elements)
-            .Where(e => e.Type == ElementType.Bike && !e.IsAttached && !e.IsCross && e.Width > Tolerance.Eps)
-            .Select(e => e.Width)
-            .DefaultIfEmpty(0)
-            .Max();
-        if (bike > Tolerance.Eps && radiusEnd - bike > Tolerance.Eps)
-        {
-            marks.Add(radiusEnd - bike);
-        }
-
-        foreach (var u in marks.Where(arm.Within))
-        {
-            var d = arm.D0 + (arm.Dir * u);
-            var spans = new List<(double Lo, double Hi)>();
-            foreach (var s in arm.Cs.Right.Reverse().Concat(arm.Cs.Left).Where(s => s.Type == ElementType.Carriageway && s.Width.At(d) > Tolerance.Eps))
+            var c = e.Cross!;
+            var sin = Math.Max(Math.Abs(Math.Sin(c.Angle * Math.PI / 180)), 0.2);
+            var half = e.Element.TotalWidth / 2 / sin;
+            var u = (c.S - arm.D0) * arm.Dir;
+            if (u + half > Tolerance.Eps && u - half < arm.Trim.InteriorT - 1e-3)
             {
-                var (lo, hi) = (Math.Min(s.InnerOffset.At(d), s.OuterOffset.At(d)), Math.Max(s.InnerOffset.At(d), s.OuterOffset.At(d)));
-                if (spans.Count > 0 && Math.Abs(spans[spans.Count - 1].Hi - lo) <= Tolerance.Eps)
+                var name = e.Attach switch
                 {
-                    spans[spans.Count - 1] = (spans[spans.Count - 1].Lo, hi);
-                }
-                else
-                {
-                    spans.Add((lo, hi));
-                }
-            }
-
-            if (spans.Count == 0)
-            {
-                continue;
-            }
-
-            // Крайние — до дуг закруглений узла, если поперечная линия их пересекает (внутри зоны радиуса).
-            var axisPoint = arm.Alignment.PointAt(d);
-            var normal = arm.Alignment.PointAt(d, 1) - axisPoint;
-            var probe = new LineSeg(axisPoint - (normal * 200), axisPoint + (normal * 200));
-            foreach (var c in corners)
-            {
-                foreach (var h in c.Path.Segments.SelectMany(seg => Intersections.Of(seg, probe)))
-                {
-                    var o = (h - axisPoint).Dot(normal);
-                    if (o > spans[spans.Count - 1].Hi)
-                    {
-                        spans[spans.Count - 1] = (spans[spans.Count - 1].Lo, o);
-                    }
-                    else if (o < spans[0].Lo)
-                    {
-                        spans[0] = (o, spans[0].Hi);
-                    }
-                }
-            }
-
-            foreach (var (lo, hi) in spans)
-            {
-                curves.Add(new OutputCurve(
-                    new Path2(new Segment[] { new LineSeg(arm.Alignment.PointAt(d, lo), arm.Alignment.PointAt(d, hi)) }),
-                    OutputLayer.Crossing,
-                    RoadGenerator.Roles.Crossing));
+                    AttachKind.Driveway => "Въезд",
+                    AttachKind.BikeCrossing => "Велопереезд",
+                    _ => "Поперечный тротуар",
+                };
+                warnings.Add($"{name} {e.Id} улицы «{arm.Street.Street.Name}» заходит в зону закругления узла — сдвиньте ось за конец радиуса.");
             }
         }
     }
@@ -903,6 +850,13 @@ public sealed class RoadTrim
         var result = new List<OutputCurve>(curves.Count);
         foreach (var curve in curves)
         {
+            // Пунктир переходов и въездов — от осей элементов улицы; узел его не срезает.
+            if (curve.Layer == OutputLayer.Crossing)
+            {
+                result.Add(curve);
+                continue;
+            }
+
             var b = curve.Path.Bounds;
             var far = Point.X < b.MinX - reach || Point.X > b.MaxX + reach || Point.Y < b.MinY - reach || Point.Y > b.MaxY + reach;
             var removed = far ? new List<(double, double)>() : Removed(curve.Path);

@@ -19,9 +19,10 @@ using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 namespace DwgStreets.Acad.Commands;
 
 /// <summary>
-/// DS_ADD — доп. полоса, карман, площадка остановки или боковой проезд щелчками у кромки проезжей части (SPEC v2 §3.4).
-/// Улица — ближайшая к первой точке, сторона — по первой точке. Доп. полоса: начало отгона и конец возврата; боковой
-/// проезд: начало съезда и конец въезда; карман: начало заезда; площадка: её начало.
+/// DS_ADD — доп. полоса, карман, площадка остановки, боковой проезд, въезд, поперечный тротуар или велопереезд
+/// щелчками (SPEC v2 §3.4). Улица — ближайшая к первой точке, сторона — по первой точке; для поперечного тротуара и
+/// велопереезда — улица, основную ось которой пересекает их ось. Доп. полоса: начало отгона и конец возврата; боковой
+/// проезд: начало съезда и конец въезда; карман: начало заезда; площадка: её начало; поперечные — начало и конец оси.
 /// </summary>
 public sealed class ElementCommands
 {
@@ -54,7 +55,7 @@ public sealed class ElementCommands
             AttachKind.Platform => $"\n{template.Name}: начало площадки у кромки (в кармане — щёлкните в нём): ",
             AttachKind.SideRoad => $"\n{template.Name}: начало съезда у кромки проезжей части: ",
             AttachKind.Driveway => $"\n{template.Name}: место у кромки проезжей части (ось въезда): ",
-            AttachKind.CrossSidewalk => $"\n{template.Name}: начало оси (по одну сторону улицы): ",
+            AttachKind.CrossSidewalk or AttachKind.BikeCrossing => $"\n{template.Name}: начало оси (по одну сторону улицы): ",
             _ => $"\n{template.Name}: начало заезда у кромки проезжей части: ",
         };
         if (Point(ed, first, null) is not { } p0)
@@ -62,10 +63,17 @@ public sealed class ElementCommands
             return;
         }
 
-        if (Nearest(doc.Database, p0) is not { } target)
+        var strip = template.Kind is AttachKind.CrossSidewalk or AttachKind.BikeCrossing;
+        (ObjectId Id, Path2 Path) target = (ObjectId.Null, null!); // поперечные полосы — улица по оси, ниже
+        if (!strip)
         {
-            ed.WriteMessage($"\nРядом с точкой нет улицы (дальше {PickDistance:0} м от кромки) — щёлкните у кромки проезжей части.");
-            return;
+            if (Nearest(doc.Database, p0) is not { } near)
+            {
+                ed.WriteMessage($"\nРядом с точкой нет улицы (дальше {PickDistance:0} м от кромки) — щёлкните у кромки проезжей части.");
+                return;
+            }
+
+            target = near;
         }
 
         if (template.Kind == AttachKind.Driveway)
@@ -75,12 +83,12 @@ public sealed class ElementCommands
         }
 
         Vec2? p1 = null;
-        if (template.Kind is AttachKind.ExtraLane or AttachKind.SideRoad or AttachKind.CrossSidewalk)
+        if (template.Kind is AttachKind.ExtraLane or AttachKind.SideRoad || strip)
         {
             var second = template.Kind switch
             {
                 AttachKind.SideRoad => $"\n{template.Name}: конец въезда (у конца улицы — до конца): ",
-                AttachKind.CrossSidewalk => $"\n{template.Name}: конец оси (по другую сторону): ",
+                AttachKind.CrossSidewalk or AttachKind.BikeCrossing => $"\n{template.Name}: конец оси (по другую сторону): ",
                 _ => $"\n{template.Name}: конец возврата (у конца улицы — до конца без отгона): ",
             };
             if (Point(ed, second, p0) is not { } end)
@@ -89,6 +97,17 @@ public sealed class ElementCommands
             }
 
             p1 = end;
+        }
+
+        if (strip)
+        {
+            if (Crossed(doc.Database, p0, p1!.Value) is not { } crossed)
+            {
+                ed.WriteMessage("\nОсь не пересекает основную ось улицы — проведите её поперёк улицы, с одной стороны на другую.");
+                return;
+            }
+
+            target = crossed;
         }
 
         string? added = null;
@@ -181,7 +200,10 @@ public sealed class ElementCommands
         PaletteCommands.ShowElement(target.Id, added);
     }
 
-    /// <summary>DS_CROSS — поперечный элемент (SPEC v2 §9): въезд или поперечный тротуар (вопрос, по умолчанию — первый).</summary>
+    /// <summary>
+    /// DS_CROSS — поперечный элемент (SPEC v2 §9): въезд, поперечный тротуар (переход) или велопереезд (вопрос, по
+    /// умолчанию — первый).
+    /// </summary>
     [CommandMethod("DWGSTREETS", "DS_CROSS", CommandFlags.Modal)]
     public void Cross()
     {
@@ -193,10 +215,10 @@ public sealed class ElementCommands
 
         var ed = doc.Editor;
         var errors = new List<string>();
-        var templates = ElementTemplates.Load(errors).Where(t => t.Kind is AttachKind.Driveway or AttachKind.CrossSidewalk).ToList();
+        var templates = ElementTemplates.Load(errors).Where(t => t.Kind is AttachKind.Driveway or AttachKind.CrossSidewalk or AttachKind.BikeCrossing).ToList();
         if (templates.Count == 0)
         {
-            ed.WriteMessage("\nНет шаблонов въезда и поперечного тротуара (data\\elements).");
+            ed.WriteMessage("\nНет шаблонов въезда, поперечного тротуара и велопереезда (data\\elements).");
             return;
         }
 
@@ -278,6 +300,53 @@ public sealed class ElementCommands
 
         var result = ed.GetPoint(options);
         return result.Status == PromptStatus.OK ? result.Value.TransformBy(ed.CurrentUserCoordinateSystem).ToVec2() : null;
+    }
+
+    /// <summary>
+    /// Улица, основную ось которой пересекает отрезок <paramref name="p0"/>–<paramref name="p1"/> (несколько — ближайшее
+    /// пересечение к его середине); нет — <c>null</c>.
+    /// </summary>
+    private static (ObjectId Id, Path2 Path)? Crossed(Database db, Vec2 p0, Vec2 p1)
+    {
+        if (p0.DistanceTo(p1) <= DwgStreets.Core.Geometry.Tolerance.Eps)
+        {
+            return null;
+        }
+
+        var mid = (p0 + p1) / 2;
+        var segment = new LineSeg(p0, p1);
+        (ObjectId Id, Path2 Path, double Distance)? best = null;
+        using var tr = db.TransactionManager.StartOpenCloseTransaction();
+        foreach (var id in RoadService.AllAxes(db))
+        {
+            var axis = (Polyline)tr.GetObject(id, OpenMode.ForRead);
+            Path2 path;
+            try
+            {
+                if (StreetStorage.Read(tr, axis) is null)
+                {
+                    continue;
+                }
+
+                path = GeometryConvert.ToPath2(axis);
+            }
+            catch (System.Exception ex) when (ex is JsonException or GeometryException)
+            {
+                continue;
+            }
+
+            foreach (var h in path.IntersectionParameters(segment))
+            {
+                var distance = path.PointAt(h).DistanceTo(mid);
+                if (best is null || distance < best.Value.Distance)
+                {
+                    best = (id, path, distance);
+                }
+            }
+        }
+
+        tr.Commit();
+        return best is { } b ? (b.Id, b.Path) : null;
     }
 
     /// <summary>Улица, у кромки проезжей части которой щёлкнули: ближайшая по расстоянию до кромки своей стороны.</summary>

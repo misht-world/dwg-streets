@@ -12,7 +12,9 @@ public sealed record ElementTile(ElementTemplate Template)
 {
     public string Name => Template.Name;
 
-    public string Tip => Template.Kind == AttachKind.CrossSidewalk
+    public string Tip => Template.Kind == AttachKind.BikeCrossing
+        ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, скругления R {2:0.#} м у велодорожки; через проезжую часть и тротуар — пунктир\nЩелчок — начало и конец оси поперёк улицы", Template.Name, Template.Width, Template.CornerRadius)
+        : Template.Kind == AttachKind.CrossSidewalk
         ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, фаски {2:0.#} м у тротуара; через проезжую часть — переход пунктиром\nЩелчок — начало и конец оси поперёк улицы", Template.Name, Template.Width, Template.Cut)
         : Template.Kind == AttachKind.Driveway
         ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, {2}\nЩелчок — точка у кромки (место), затем конец или «Граница» — контур участка", Template.Name, Template.Width, Template.Corners == CornerKind.Cut ? string.Format(CultureInfo.InvariantCulture, "срезы {0:0.#} × {0:0.#} м", Template.Cut) : string.Format(CultureInfo.InvariantCulture, "R {0:0.#} м", Template.CornerRadius))
@@ -67,6 +69,7 @@ public sealed class ElementPropertiesViewModel : Observable
             AttachKind.SideRoad => "Боковой проезд",
             AttachKind.Driveway => "Въезд",
             AttachKind.CrossSidewalk => "Поперечный тротуар",
+            AttachKind.BikeCrossing => "Велопереезд",
             _ => Labels.Of(_element.Type),
         },
         _element.Id,

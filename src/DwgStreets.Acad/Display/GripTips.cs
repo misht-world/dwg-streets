@@ -131,7 +131,7 @@ internal static class GripTips
         {
             var mainId = Handles.Find(db, link.MainHandle);
             cross = !mainId.IsNull && Storage.StreetStorage.Read(tr, (Polyline)tr.GetObject(mainId, OpenMode.ForRead))?
-                .Elements.Any(x => x.Id == link.ElementId && x.IsCross) == true;
+                .Elements.Any(x => x.Id == link.ElementId && x.Attach == DwgStreets.Core.Model.AttachKind.Driveway) == true;
             CrossCache[axisId] = cross;
         }
 

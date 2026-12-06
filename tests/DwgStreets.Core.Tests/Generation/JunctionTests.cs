@@ -72,11 +72,11 @@ public class JunctionTests
             Near.Equal(13.5, edge[1].Path.Start.X, 1e-6);
         }
 
-        // Осевая разметка обрывается за пешеходным переходом: конец закругления + 4 м.
+        // Осевая разметка обрывается у конца закругления (переходы — осями поперечных тротуаров).
         var center = AtY(a, 0, RoadGenerator.Roles.CenterLine);
         Assert.Equal(2, center.Length);
-        Near.Equal(-17.5, center[0].Path.End.X, 1e-6);
-        Near.Equal(17.5, center[1].Path.Start.X, 1e-6);
+        Near.Equal(-13.5, center[0].Path.End.X, 1e-6);
+        Near.Equal(13.5, center[1].Path.Start.X, 1e-6);
     }
 
     [Fact]
@@ -180,20 +180,29 @@ public class JunctionTests
     }
 
     [Fact]
-    public void CrossingsBeyondTheRadiusAndBikeCrossingBesideThem()
+    public void JunctionDrawsNoCrossingsAndADrawnCrossingSurvivesTheTrim()
     {
         var roads = JunctionSnapshotTests.Roads(
             ("a", JunctionSnapshotTests.Line(-100, 0, 100, 0), SampleTemplates.TwoLane()),
             ("b", JunctionSnapshotTests.Line(0, -100, 0, 100), SampleTemplates.TwoLane()));
         var j = JunctionGenerator.Generate(new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12), roads);
-        var dashes = j.Curves.Where(c => c.Layer == OutputLayer.Crossing).ToList();
+        Assert.DoesNotContain(j.Curves, c => c.Layer == OutputLayer.Crossing);
 
-        // 4 ветви × 2 линии перехода (15,5 и 19,5 м от узла), поперёк проезжей части 7 м; велодорожек нет.
-        Assert.Equal(8, dashes.Count);
+        // Переход осью поперечного тротуара 3 м за концом радиуса (15,5 м): пунктир поперёк проезжей части 7 м,
+        // осевая прервана, узел его не срезает.
+        var a = roads["a"];
+        var street = ElementEdits.Add(a.Axis, a.Street, CrossSidewalkTests.CrossSidewalk(), new Vec2(20, -15), new Vec2(20, 15)).Street;
+        var curves = JunctionGeometry.TrimRoad("a", RoadGenerator.Generate(a.Axis, street).Curves, new[] { j });
+        var dashes = curves.Where(c => c.Layer == OutputLayer.Crossing).ToList();
+        Assert.Equal(2, dashes.Count);
         Assert.All(dashes, d => Near.Equal(7, d.Path.Length));
-        Assert.Contains(dashes, d => System.Math.Abs(15.5 - System.Math.Abs(d.Path.Start.X)) < 1e-6);
-        Assert.Contains(dashes, d => System.Math.Abs(19.5 - System.Math.Abs(d.Path.Start.X)) < 1e-6);
+        Assert.Equal(new[] { 18.5, 21.5 }, dashes.Select(d => System.Math.Round(d.Path.Start.X, 6)).OrderBy(x => x));
+        Assert.DoesNotContain(curves, c => c.Role == RoadGenerator.Roles.CenterLine
+                                           && System.Math.Min(c.Path.Start.X, c.Path.End.X) < 20 && System.Math.Max(c.Path.Start.X, c.Path.End.X) > 20);
+        Assert.Contains(curves, c => c.Role == RoadGenerator.Roles.CenterLine && (Close(c.Path.End, new Vec2(18.5, 0)) || Close(c.Path.Start, new Vec2(18.5, 0))));
     }
+
+    private static bool Close(Vec2 a, Vec2 b) => a.DistanceTo(b) < 1e-6;
 
     [Fact]
     public void LevelsAreMatchedByElementType()

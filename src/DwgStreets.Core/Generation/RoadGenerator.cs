@@ -25,6 +25,7 @@ public static class RoadGenerator
         public const string Driveway = "driveway";
         public const string Crossing = "crossing";
         public const string CrossSidewalk = "cross-sidewalk";
+        public const string BikeCrossing = "bike-crossing";
         public const string Chamfer = "chamfer";
     }
 
@@ -74,7 +75,7 @@ public static class RoadGenerator
         Roundings.WedgeNoses(lines, extra);
         var surfaces = new List<Strip>();
         Crossings.Apply(axis, road, cs, lines, extra, warnings, parcels, surfaces);
-        CrossSidewalks.Apply(axis, road, cs, lines, extra, warnings);
+        CrossSidewalks.Apply(axis, road, cs, lines, extra, warnings, surfaces);
 
         var curves = lines.SelectMany(l => l.Parts().Select(p => new OutputCurve(p, l.Layer, l.Role))).ToList();
         curves.AddRange(extra);

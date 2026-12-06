@@ -29,9 +29,6 @@ public static class DesignRadii
     /// <summary>Наибольший радиус полукруглого торца разделительной (шире 8 м — прямой торец со скруглениями R 4), м.</summary>
     public const double MedianNoseMax = 4;
 
-    /// <summary>Ширина пешеходного перехода, м (SPEC v2 §4).</summary>
-    public const double CrossingWidth = 4;
-
     /// <summary>Излом меньше этого угла (рад) не скругляется: стыки дуг аппроксимации на кривой.</summary>
     internal const double MinTurn = 0.5 * Math.PI / 180;
 }

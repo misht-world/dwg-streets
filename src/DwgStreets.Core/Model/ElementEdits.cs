@@ -22,7 +22,7 @@ public static class ElementEdits
             return AddCross(main, street, template, p0, p1, null);
         }
 
-        if (template.Kind == AttachKind.CrossSidewalk)
+        if (template.Kind is AttachKind.CrossSidewalk or AttachKind.BikeCrossing)
         {
             var crossing = template.CreateCrossSidewalk(street, main, p0, p1 ?? throw new GeometryException($"{template.Name}: укажите начало и конец."));
             return (street with { Elements = street.Elements.Append(crossing).ToList() }, crossing);

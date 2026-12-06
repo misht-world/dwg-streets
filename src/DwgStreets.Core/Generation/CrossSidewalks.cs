@@ -7,9 +7,10 @@ using DwgStreets.Core.Model;
 namespace DwgStreets.Core.Generation;
 
 /// <summary>
-/// Поперечный тротуар (SPEC v2 §5): ось — прямая поперёк улицы; режет газон и разделительную (кромки тротуара там
-/// рисуются), через проезжую часть и велодорожку — переход, контур пунктиром; с продольным тротуаром сливается,
-/// внутренние углы — фаски (§4: 1 м). Кромки проезжей части и велодорожки не прерываются.
+/// Поперечный тротуар и велопереезд (SPEC v2 §5): ось — прямая поперёк улицы; режут газон и разделительную (там
+/// рисуются их кромки), через проезжую часть — переход (переезд), контур пунктиром; разметка на нём прерывается.
+/// Тротуар сливается с продольным тротуаром (внутренние углы — фаски 1 м), через велодорожку — пунктир; велопереезд
+/// сливается с велодорожкой (скругления R 4 м, §5), через тротуар — пунктир. Кромки проезжей части не прерываются.
 /// </summary>
 public static class CrossSidewalks
 {
@@ -89,42 +90,57 @@ public static class CrossSidewalks
 
     private enum Look
     {
-        /// <summary>Кромка тротуара (в газоне, разделительной, за улицей).</summary>
+        /// <summary>Кромка полосы (в газоне, разделительной, за улицей).</summary>
         Edge,
 
-        /// <summary>Контур перехода пунктиром (через проезжую часть и велодорожку).</summary>
+        /// <summary>Контур пунктиром: переход (переезд) через проезжую часть и другие пути.</summary>
         Dash,
 
-        /// <summary>Не рисуется (внутри продольного тротуара — сливаются).</summary>
+        /// <summary>Не рисуется: внутри продольного элемента того же типа — сливаются.</summary>
         None,
     }
 
-    private static Look LookIn(Slot? slot) => slot?.Type switch
+    /// <summary>
+    /// Как рисуется поперечная полоса в слоте улицы. Тротуар: через проезжую часть, велодорожку, трамвай — пунктир,
+    /// в тротуаре — сливается. Велопереезд: через проезжую часть, тротуар, трамвай — пунктир, в велодорожке — сливается.
+    /// </summary>
+    private static Look LookIn(Slot? slot, bool bike) => slot?.Type switch
     {
-        ElementType.Carriageway or ElementType.Bike or ElementType.TramBed => Look.Dash,
-        ElementType.Sidewalk => Look.None,
+        ElementType.Carriageway or ElementType.TramBed => Look.Dash,
+        ElementType.Bike => bike ? Look.None : Look.Dash,
+        ElementType.Sidewalk => bike ? Look.Dash : Look.None,
         _ => Look.Edge,
     };
 
-    /// <summary>Линия улицы, которую тротуар режет: не кромка проезжей части, велодорожки, трамвая.</summary>
-    private static bool IsCut(RoadGenerator.Piece p) => LookIn(p.Lower) != Look.Dash && LookIn(p.Upper) != Look.Dash;
+    /// <summary>Линия улицы, которую полоса режет: не граница пути, через который идёт пунктир.</summary>
+    private static bool IsCut(RoadGenerator.Piece p, bool bike) => LookIn(p.Lower, bike) != Look.Dash && LookIn(p.Upper, bike) != Look.Dash;
 
-    /// <summary>Внутренний угол с фаской: граница продольного тротуара с газоном (разделительной).</summary>
-    private static bool IsChamfered(RoadGenerator.Piece p) =>
-        (LookIn(p.Lower), LookIn(p.Upper)) is (Look.None, Look.Edge) or (Look.Edge, Look.None) && p.Lower is not null && p.Upper is not null;
+    /// <summary>Внутренний угол сопряжения: граница продольного элемента того же типа с газоном (разделительной).</summary>
+    private static bool IsJoined(RoadGenerator.Piece p, bool bike) =>
+        (LookIn(p.Lower, bike), LookIn(p.Upper, bike)) is (Look.None, Look.Edge) or (Look.Edge, Look.None) && p.Lower is not null && p.Upper is not null;
 
-    /// <summary>Поперечные тротуары улицы на плане.</summary>
-    internal static void Apply(Path2 main, Street street, CrossSection cs, List<RoadGenerator.Line> lines, List<OutputCurve> output, List<string> warnings)
+    /// <summary>Разметка, прерываемая переходом (переездом): осевая, линии полос, осевая велодорожки.</summary>
+    private static bool IsMarking(RoadGenerator.Line l) =>
+        l.Role is RoadGenerator.Roles.CenterLine or RoadGenerator.Roles.LaneDivider or RoadGenerator.Roles.BikeCenter;
+
+    /// <summary>
+    /// Поперечные тротуары и велопереезды улицы на плане. Покрытие полосы (вне пунктира) — в <paramref name="strips"/>.
+    /// </summary>
+    internal static void Apply(Path2 main, Street street, CrossSection cs, List<RoadGenerator.Line> lines, List<OutputCurve> output, List<string> warnings, List<Strip>? strips = null)
     {
-        foreach (var e in street.Elements.Where(x => x.Attach == AttachKind.CrossSidewalk))
+        foreach (var e in street.Elements.Where(x => x.IsCrossStrip))
         {
             var c = e.Cross!;
+            var bike = e.Attach == AttachKind.BikeCrossing;
+            var name = bike ? "Велопереезд" : "Поперечный тротуар";
             if (Frame(main, c) is not { } f || c.Length - c.Start <= Tolerance.Eps)
             {
-                warnings.Add($"Поперечный тротуар {e.Id}: вне основной оси — не построен.");
+                warnings.Add($"{name} {e.Id}: вне основной оси — не построен.");
                 continue;
             }
 
+            var layer = bike ? OutputLayer.Bike : OutputLayer.Sidewalk;
+            var role = bike ? RoadGenerator.Roles.BikeCrossing : RoadGenerator.Roles.CrossSidewalk;
             var width = e.Element.TotalWidth;
             var across = f.Dir.PerpLeft;
             var a = f.Origin + (f.Dir * c.Start);
@@ -135,8 +151,9 @@ public static class CrossSidewalks
                 .ToArray();
             var removed = new[] { new List<(double From, double To)>(), new List<(double From, double To)>() };
             var edges = lines.Where(l => l.Role == RoadGenerator.Roles.Edge).ToList();
+            var pieces = sides.Select(sd => Pieces(main, cs, c.S, sd, edges, bike).ToList()).ToArray();
 
-            // Линии улицы, пересечённые тротуаром: вырез (с фасками у продольного тротуара).
+            // Линии улицы, пересечённые полосой: вырез (с фасками или скруглениями у продольного элемента того же типа).
             foreach (var line in edges)
             {
                 var onAxis = line.Path.IntersectionParameters(axis);
@@ -148,73 +165,162 @@ public static class CrossSidewalks
                 var reference = onAxis[0];
                 var hits = sides.Select(sd => Hits(line.Path, sd).OrderBy(h => Math.Abs(h - reference)).Cast<double?>().FirstOrDefault()).ToArray();
                 var at = OffsetProfile.Project(main, line.Path.PointAt(reference), c.S).S;
-                if (hits[0] is not { } h0 || hits[1] is not { } h1 || line.Run.PieceAt(at) is not { } piece || !IsCut(piece))
+                if (hits[0] is not { } h0 || hits[1] is not { } h1 || line.Run.PieceAt(at) is not { } piece || !IsCut(piece, bike))
                 {
                     continue;
                 }
 
                 var (lo, hi) = (Math.Min(h0, h1), Math.Max(h0, h1));
-                if (IsChamfered(piece) && c.Cut > Tolerance.Eps)
+                var size = bike ? c.Radius : c.Cut;
+                if (IsJoined(piece, bike) && size > Tolerance.Eps)
                 {
                     for (var k = 0; k < 2; k++)
                     {
                         var h = hits[k]!.Value;
-                        var corner = line.Path.PointAt(h);
-                        var t = sides[k].ClosestParameter(corner);
-                        var toward = LookIn(SlotAt(main, cs, c.S, sides[k].PointAt(Math.Min(t + 0.25, sides[k].Length)))) == Look.Edge ? 1.0 : -1.0;
-                        var tA = t + (toward * c.Cut);
-                        if (tA < 0 || tA > sides[k].Length)
+                        var t = sides[k].ClosestParameter(line.Path.PointAt(h));
+                        var toward = LookIn(SlotAt(main, cs, c.S, sides[k].PointAt(Math.Min(t + 0.25, sides[k].Length))), bike) == Look.Edge ? 1.0 : -1.0;
+                        var away = Math.Abs(h - lo) <= Math.Abs(h - hi) ? -1.0 : 1.0;
+                        var room = Room(pieces[k], t, toward);
+                        if (Corner(sides[k], t, toward, line.Path, h, away, size, room, bike) is not { } corner)
                         {
                             continue;
                         }
 
-                        var hB = Math.Abs(h - lo) <= Math.Abs(h - hi) ? h - c.Cut : h + c.Cut;
-                        if (hB < 0 || hB > line.Path.Length)
-                        {
-                            continue;
-                        }
-
-                        removed[k].Add((Math.Min(t, tA), Math.Max(t, tA)));
-                        output.Add(new OutputCurve(new Path2(new Segment[] { new LineSeg(sides[k].PointAt(tA), line.Path.PointAt(hB)) }), OutputLayer.Sidewalk, RoadGenerator.Roles.Chamfer));
-                        (lo, hi) = (Math.Min(lo, hB), Math.Max(hi, hB));
+                        removed[k].Add((Math.Min(t, corner.T), Math.Max(t, corner.T)));
+                        output.Add(new OutputCurve(corner.Path, layer, bike ? RoadGenerator.Roles.Corner : RoadGenerator.Roles.Chamfer));
+                        (lo, hi) = (Math.Min(lo, corner.H), Math.Max(hi, corner.H));
                     }
                 }
 
                 line.Cuts.Add((lo, hi));
             }
 
-            // Кромки тротуара: в газоне — линия тротуара, через проезжую часть и велодорожку — пунктир, в тротуаре — нет.
+            // Разметка через переход прерывается.
+            foreach (var line in lines.Where(IsMarking))
+            {
+                var onAxis = line.Path.IntersectionParameters(axis);
+                if (onAxis.Count == 0)
+                {
+                    continue;
+                }
+
+                var hits = sides.Select(sd => Hits(line.Path, sd).OrderBy(h => Math.Abs(h - onAxis[0])).Cast<double?>().FirstOrDefault()).ToArray();
+                if (hits[0] is { } m0 && hits[1] is { } m1)
+                {
+                    line.Cuts.Add((Math.Min(m0, m1), Math.Max(m0, m1)));
+                }
+            }
+
+            // Кромки полосы: в газоне — линии, через проезжую часть и другие пути — пунктир, в своём элементе — нет.
             for (var k = 0; k < 2; k++)
             {
                 var path = sides[k];
-                var xs = new List<double> { 0, path.Length };
-                foreach (var line in edges)
+                foreach (var (from, to, look) in pieces[k])
                 {
-                    xs.AddRange(Hits(path, line.Path));
-                }
-
-                xs = xs.Distinct().OrderBy(x => x).ToList();
-                for (var i = 1; i < xs.Count; i++)
-                {
-                    if (xs[i] - xs[i - 1] <= Tolerance.Eps)
-                    {
-                        continue;
-                    }
-
-                    var look = LookIn(SlotAt(main, cs, c.S, path.PointAt((xs[i] + xs[i - 1]) / 2)));
                     if (look == Look.None)
                     {
                         continue;
                     }
 
-                    foreach (var part in Subtract(xs[i - 1], xs[i], removed[k]).Select(r => path.Sub(r.From, r.To)))
+                    foreach (var part in Subtract(from, to, removed[k]).Select(r => path.Sub(r.From, r.To)))
                     {
                         output.Add(look == Look.Dash
                             ? new OutputCurve(part, OutputLayer.Crossing, RoadGenerator.Roles.Crossing)
-                            : new OutputCurve(part, OutputLayer.Sidewalk, RoadGenerator.Roles.CrossSidewalk));
+                            : new OutputCurve(part, layer, role));
                     }
                 }
             }
+
+            // Покрытие (для схем): участки оси вне пунктира.
+            var axisPath = new Path2(new Segment[] { axis });
+            foreach (var (from, to, look) in Pieces(main, cs, c.S, axisPath, edges, bike).Where(x => x.Look != Look.Dash))
+            {
+                var (p, q) = (axisPath.PointAt(from), axisPath.PointAt(to));
+                var w = across * (width / 2);
+                var contour = new Path2(new Segment[]
+                {
+                    new LineSeg(p + w, q + w), new LineSeg(q + w, q - w), new LineSeg(q - w, p - w), new LineSeg(p - w, p + w),
+                });
+                strips?.Add(new Strip(bike ? ElementType.Bike : ElementType.Sidewalk, e.Side, -1, 0, 0, contour, contour, contour));
+            }
+        }
+    }
+
+    /// <summary>Участки пути между пересечениями с линиями улицы и как полоса в них рисуется.</summary>
+    private static IEnumerable<(double From, double To, Look Look)> Pieces(Path2 main, CrossSection cs, double hint, Path2 path, List<RoadGenerator.Line> edges, bool bike)
+    {
+        var xs = new List<double> { 0, path.Length };
+        foreach (var line in edges)
+        {
+            xs.AddRange(Hits(path, line.Path));
+        }
+
+        xs = xs.Distinct().OrderBy(x => x).ToList();
+        for (var i = 1; i < xs.Count; i++)
+        {
+            if (xs[i] - xs[i - 1] > Tolerance.Eps)
+            {
+                yield return (xs[i - 1], xs[i], LookIn(SlotAt(main, cs, hint, path.PointAt((xs[i] + xs[i - 1]) / 2)), bike));
+            }
+        }
+    }
+
+    /// <summary>Длина участка кромки с линиями (газон) от <paramref name="t"/> в сторону <paramref name="toward"/>.</summary>
+    private static double Room(List<(double From, double To, Look Look)> pieces, double t, double toward)
+    {
+        var probe = t + (toward * 1e-3);
+        return pieces.Where(p => p.Look == Look.Edge && probe > p.From && probe < p.To)
+            .Select(p => toward > 0 ? p.To - t : t - p.From)
+            .DefaultIfEmpty(0)
+            .Max();
+    }
+
+    /// <summary>
+    /// Сопряжение кромки полосы (параметр <paramref name="t"/>, в сторону газона — <paramref name="toward"/>) с линией
+    /// улицы (параметр <paramref name="h"/>, от полосы — <paramref name="away"/>): фаска <paramref name="size"/> × size
+    /// или дуга радиуса size, не дальше <paramref name="room"/> по кромке (узкий газон — меньше). Меньше 0,1 м или не
+    /// помещается — <c>null</c>. T, H — концы сопряжения на кромке и на линии.
+    /// </summary>
+    private static (Path2 Path, double T, double H)? Corner(Path2 side, double t, double toward, Path2 line, double h, double away, double size, double room, bool round)
+    {
+        const double MinSize = 0.1;
+        var d1 = side.TangentAt(t) * toward;
+        var d2 = line.TangentAt(h) * away;
+        var cos = Math.Max(-1, Math.Min(1, d1.Dot(d2)));
+        var halfTan = Math.Sqrt((1 - cos) / (1 + cos + 1e-12));
+        size = Math.Min(size, round ? room * halfTan : room);
+        if (size < MinSize)
+        {
+            return null;
+        }
+
+        if (!round)
+        {
+            var (tA, hB) = (t + (toward * size), h + (away * size));
+            return tA < 0 || tA > side.Length || hB < 0 || hB > line.Length
+                ? null
+                : (new Path2(new Segment[] { new LineSeg(side.PointAt(tA), line.PointAt(hB)) }), tA, hB);
+        }
+
+        var corner = line.PointAt(h);
+        var reach = (size * 20) + 10;
+        try
+        {
+            var bent = new Path2(new Segment[] { new LineSeg(corner + (d1 * reach), corner), new LineSeg(corner, corner + (d2 * reach)) });
+            if (Fillets.Round(bent, 1, size)?.Segments.OfType<ArcSeg>().FirstOrDefault() is not { } arc)
+            {
+                return null;
+            }
+
+            var tA = side.ClosestParameter(arc.Start);
+            var hB = line.ClosestParameter(arc.End);
+            var onSide = side.PointAt(tA).DistanceTo(arc.Start) <= 1e-6;
+            var onLine = line.PointAt(hB).DistanceTo(arc.End) <= 1e-3;
+            return onSide && onLine ? (new Path2(new Segment[] { arc }), tA, hB) : null;
+        }
+        catch (GeometryException)
+        {
+            return null;
         }
     }
 

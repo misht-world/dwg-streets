@@ -19,6 +19,9 @@ public class CrossSidewalkTests
     internal static ElementTemplate CrossSidewalk() =>
         ElementTemplate.Parse(File.ReadAllText(Path.Combine(Snapshot.RepoRoot(), "data", "elements", "cross_sidewalk.json")));
 
+    internal static ElementTemplate BikeCrossing() =>
+        ElementTemplate.Parse(File.ReadAllText(Path.Combine(Snapshot.RepoRoot(), "data", "elements", "bike_crossing.json")));
+
     /// <summary>Проезжая часть 3,5, газон 6, тротуар 3 — с каждой стороны.</summary>
     internal static RoadTemplate WideGreen() => new("t", "t", new[]
     {
@@ -28,6 +31,63 @@ public class CrossSidewalkTests
     });
 
     private static bool Near(Vec2 a, Vec2 b, double tol = 1e-6) => a.DistanceTo(b) <= tol;
+
+    [Fact]
+    public void BikeCrossingDefaultsAreFromSpec()
+    {
+        var t = BikeCrossing();
+        Assert.Equal((AttachKind.BikeCrossing, 2.5, 4.0), (t.Kind, t.Width, t.CornerRadius));
+    }
+
+    [Fact]
+    public void BikeCrossingJoinsTheBikeLaneDashesOverRoadAndSidewalkAndBreaksMarkings()
+    {
+        var street = StreetTemplates.NewStreet("s", "", StreetSnapshotTests.DefaultTemplate());
+        var edge = StreetTemplates.EdgeOf(street.Template, Side.Right);
+        var (with, e) = ElementEdits.Add(Straight, street, BikeCrossing(), new Vec2(100, -20), new Vec2(100, 20));
+        Assert.Equal((AttachKind.BikeCrossing, ElementType.Bike), (e.Attach, e.Type));
+        var json = StreetSerializer.Deserialize(StreetSerializer.Serialize(with)).Elements.Single(x => x.Id == e.Id);
+        Assert.Equal(e.Cross, json.Cross);
+        Assert.Equal(AttachKind.BikeCrossing, json.Attach);
+
+        var g = RoadGenerator.Generate(Straight, with);
+        Assert.Empty(g.Warnings);
+
+        // Сопряжение с велодорожкой в газоне 0,75 м: дуги, радиус ограничен шириной газона (R 4 не помещается).
+        var arcs = g.Curves.Where(c => c.Layer == OutputLayer.Bike && c.Role == RoadGenerator.Roles.Corner).SelectMany(c => c.Path.Segments.OfType<ArcSeg>()).ToList();
+        Assert.Equal(4, arcs.Count);
+        Assert.All(arcs, a => Assert.Equal(0.75, a.Radius, 6));
+
+        // Пунктир на каждой кромке: тротуар, проезжая часть, тротуар.
+        var dashes = g.Curves.Where(c => c.Layer == OutputLayer.Crossing).ToList();
+        Assert.Equal(6, dashes.Count);
+        Assert.Equal(2, dashes.Count(d => Math.Abs(d.Path.Length - (2 * edge)) < 1e-6));
+
+        // Кромки велопереезда в газоне — на слое велодорожки; разметка и осевые велодорожек прерваны.
+        Assert.Contains(g.Curves, c => c.Role == RoadGenerator.Roles.BikeCrossing && c.Layer == OutputLayer.Bike);
+        foreach (var c in g.Curves.Where(c => c.Role is RoadGenerator.Roles.CenterLine or RoadGenerator.Roles.LaneDivider or RoadGenerator.Roles.BikeCenter))
+        {
+            var (a, b) = (Math.Min(c.Path.Start.X, c.Path.End.X), Math.Max(c.Path.Start.X, c.Path.End.X));
+            Assert.False(a < 100 && b > 100, $"{c.Role} на {c.Path.Start.Y:0.##} проходит через велопереезд");
+        }
+
+        Assert.Contains(g.Strips, x => x.Index == -1 && x.Type == ElementType.Bike);
+    }
+
+    [Fact]
+    public void CrossingInsideTheJunctionRadiusIsReported()
+    {
+        var roads = JunctionSnapshotTests.Roads(
+            ("a", JunctionSnapshotTests.Line(-100, 0, 100, 0), SampleTemplates.TwoLane()),
+            ("b", JunctionSnapshotTests.Line(0, -100, 0, 100), SampleTemplates.TwoLane()));
+        var a = roads["a"];
+        roads["a"] = a with { Street = ElementEdits.Add(a.Axis, a.Street, CrossSidewalk(), new Vec2(12, -15), new Vec2(12, 15)).Street };
+        var j = JunctionGenerator.Generate(new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12), roads);
+        Assert.Contains(j.Warnings, w => w.Contains("зону закругления"));
+
+        roads["a"] = a with { Street = ElementEdits.Add(a.Axis, a.Street, CrossSidewalk(), new Vec2(20, -15), new Vec2(20, 15)).Street };
+        Assert.DoesNotContain(JunctionGenerator.Generate(new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12), roads).Warnings, w => w.Contains("зону закругления"));
+    }
 
     [Fact]
     public void DefaultsFromSpec()

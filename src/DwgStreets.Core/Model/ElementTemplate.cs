@@ -82,6 +82,11 @@ public sealed record ElementTemplate(
             throw new JsonException($"Шаблон элемента {t.Id}: угол въезда — от 15 до 165°, радиус и срез ≥ 0.");
         }
 
+        if (t.Kind is AttachKind.CrossSidewalk or AttachKind.BikeCrossing && (t.CornerRadius < 0 || t.Cut < 0))
+        {
+            throw new JsonException($"Шаблон элемента {t.Id}: радиус и фаска ≥ 0.");
+        }
+
         if (t.Kind == AttachKind.SideRoad && (t.Island < 0 || t.TurnoutAngle <= 90 || t.TurnoutAngle >= 180))
         {
             throw new JsonException($"Шаблон элемента {t.Id}: островок ≥ 0, угол отворота (turnoutAngle) — от 90 до 180°.");
@@ -134,7 +139,7 @@ public sealed record ElementTemplate(
     /// </summary>
     public StreetElement Create(Street street, Side side, double length, double s0, double? s1 = null)
     {
-        if (Kind is AttachKind.Driveway or AttachKind.CrossSidewalk)
+        if (Kind is AttachKind.Driveway or AttachKind.CrossSidewalk or AttachKind.BikeCrossing)
         {
             throw new GeometryException($"{Name}: поперечный элемент создаётся по точкам (CreateCross, CreateCrossSidewalk).");
         }
@@ -225,16 +230,26 @@ public sealed record ElementTemplate(
             Cross = new CrossPlacement(s, Angle, length) { Corners = Corners, Radius = CornerRadius, Cut = Cut, Boundary = boundary },
         };
 
-    /// <summary>Поперечный тротуар по двум точкам оси (см. <see cref="Generation.CrossSidewalks.Place"/>).</summary>
+    /// <summary>
+    /// Поперечный тротуар (фаски) или велопереезд (скругления) по двум точкам оси (см.
+    /// <see cref="Generation.CrossSidewalks.Place"/>).
+    /// </summary>
     public StreetElement CreateCrossSidewalk(Street street, Path2 main, Vec2 p0, Vec2 p1)
     {
         var (s, angle, start, end) = Generation.CrossSidewalks.Place(main, p0, p1);
         var side = end + start >= 0 ? Side.Left : Side.Right;
-        return new(StreetTemplates.NextId(street.Elements, side), side, TemplateElement.Of(ElementType.Sidewalk, Width), OffsetProfile.Constant(0))
+        var bike = Kind == AttachKind.BikeCrossing;
+        return new(StreetTemplates.NextId(street.Elements, side), side, TemplateElement.Of(bike ? ElementType.Bike : ElementType.Sidewalk, Width), OffsetProfile.Constant(0))
         {
             Attach = Kind,
             Neighbors = Neighbors,
-            Cross = new CrossPlacement(s, angle, end) { Start = start, Cut = Cut, Corners = CornerKind.Cut },
+            Cross = new CrossPlacement(s, angle, end)
+            {
+                Start = start,
+                Cut = Cut,
+                Radius = CornerRadius,
+                Corners = bike ? CornerKind.Radius : CornerKind.Cut,
+            },
         };
     }
 
