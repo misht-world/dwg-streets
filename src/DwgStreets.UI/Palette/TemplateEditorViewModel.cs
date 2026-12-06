@@ -9,10 +9,52 @@ using DwgStreets.UI.Mvvm;
 namespace DwgStreets.UI.Palette;
 
 /// <summary>Прямоугольник схемы поперечника.</summary>
-public sealed record PreviewItem(double Width, string Color, string Label, bool IsAxis);
+public sealed record PreviewItem(double Width, string Color, string Label, bool IsAxis)
+{
+    /// <summary>
+    /// Схема шаблона шириной <paramref name="width"/> px: левая сторона слева (снаружи → ось), ось 2 px,
+    /// правая сторона (ось → наружу). Ширины — из элементов шаблона в масштабе.
+    /// </summary>
+    public static IReadOnlyList<PreviewItem> Of(RoadTemplate t, double width)
+    {
+        var result = new List<PreviewItem>();
+        var total = t.TotalWidth;
+        if (!(total > 0))
+        {
+            return result;
+        }
+
+        var scale = (width - 2) / total;
+        foreach (var e in t.On(Side.Left).Reverse())
+        {
+            result.Add(new PreviewItem(e.TotalWidth * scale, Labels.ColorOf(e.Type), Labels.Of(e.Type), false));
+        }
+
+        result.Add(new PreviewItem(2, "#C0392B", "Ось", true));
+        foreach (var e in t.On(Side.Right))
+        {
+            result.Add(new PreviewItem(e.TotalWidth * scale, Labels.ColorOf(e.Type), Labels.Of(e.Type), false));
+        }
+
+        return result;
+    }
+}
+
+/// <summary>Плитка шаблона улицы: схема поперечника, имя, отметка «по умолчанию».</summary>
+public sealed record TemplateTile(RoadTemplate Template, IReadOnlyList<PreviewItem> Preview, bool IsDefault)
+{
+    /// <summary>Ширина схемы на плитке, px.</summary>
+    public const double PreviewWidth = 136;
+
+    public string Name => Template.Name;
+
+    public string Tip => string.Format(CultureInfo.InvariantCulture, "{0} — {1:0.##} м", Template.Name, Template.TotalWidth)
+        + (IsDefault ? "\nПо умолчанию для DS_STREET" : string.Empty);
+}
 
 /// <summary>
-/// Редактор шаблона поперечника текущей дороги. Изменения копятся локально и уходят в чертёж по «Применить».
+/// Палитра улицы: плитки шаблонов (щелчок — шаблон к выбранной улице), кнопка «По умолчанию» (шаблон для
+/// DS_STREET) и редактор поперечника. Правки поперечника копятся локально и уходят в чертёж по «Применить».
 /// </summary>
 public sealed class TemplateEditorViewModel : Observable
 {
@@ -32,6 +74,7 @@ public sealed class TemplateEditorViewModel : Observable
     private bool _isDirty;
     private string _status = string.Empty;
     private RoadTemplate? _selectedLibraryTemplate;
+    private string? _defaultId;
 
     public TemplateEditorViewModel(IPaletteHost host)
     {
@@ -50,12 +93,40 @@ public sealed class TemplateEditorViewModel : Observable
         LoadTemplateCommand = new RelayCommand(_ => LoadTemplate(SelectedLibraryTemplate!), _ => SelectedLibraryTemplate is not null);
         SaveTemplateCommand = new RelayCommand(_ => SaveTemplate(), _ => Errors.Count == 0);
         RefreshLibraryCommand = new RelayCommand(_ => RefreshLibrary());
+        SetDefaultCommand = new RelayCommand(_ => SetDefault(), _ => SelectedLibraryTemplate is { } t && t.Id != _defaultId);
 
+        _defaultId = _host.LoadDefaultTemplateId();
         RefreshLibrary();
-        if (Library.FirstOrDefault() is { } first)
+        if ((Library.FirstOrDefault(t => t.Id == _defaultId) ?? Library.FirstOrDefault()) is { } first)
         {
             LoadTemplate(first);
             IsDirty = false;
+        }
+    }
+
+    /// <summary>Плитки шаблонов библиотеки.</summary>
+    public ObservableCollection<TemplateTile> Tiles { get; } = new();
+
+    public RelayCommand SetDefaultCommand { get; }
+
+    /// <summary>
+    /// Плитка текущего шаблона. Выбор плитки пользователем загружает шаблон и, если выбрана ось, сразу применяет его.
+    /// </summary>
+    public TemplateTile? SelectedTile
+    {
+        get => Tiles.FirstOrDefault(t => ReferenceEquals(t.Template, SelectedLibraryTemplate));
+        set
+        {
+            if (value is null || ReferenceEquals(value.Template, SelectedLibraryTemplate) && !IsDirty)
+            {
+                return;
+            }
+
+            LoadTemplate(value.Template);
+            if (HasAxis && Errors.Count == 0)
+            {
+                Apply();
+            }
         }
     }
 
@@ -207,7 +278,13 @@ public sealed class TemplateEditorViewModel : Observable
     public RoadTemplate? SelectedLibraryTemplate
     {
         get => _selectedLibraryTemplate;
-        set => Set(ref _selectedLibraryTemplate, value);
+        set
+        {
+            if (Set(ref _selectedLibraryTemplate, value))
+            {
+                Raise(nameof(SelectedTile));
+            }
+        }
     }
 
     public bool IsDirty
@@ -257,7 +334,7 @@ public sealed class TemplateEditorViewModel : Observable
             _roadName = road.Name;
             Raise(nameof(RoadName));
             LoadTemplate(road.Template);
-            Status = "Загружен шаблон дороги.";
+            Status = "Загружен поперечник улицы.";
         }
         else
         {
@@ -267,7 +344,7 @@ public sealed class TemplateEditorViewModel : Observable
                 Raise(nameof(RoadName));
             }
 
-            Status = "На оси ещё нет дороги — «Применить» создаст её с текущим шаблоном.";
+            Status = "На оси ещё нет улицы — щелчок по плитке или «Применить» создаст её.";
         }
 
         IsDirty = false;
@@ -306,7 +383,7 @@ public sealed class TemplateEditorViewModel : Observable
         Raise(nameof(SideIndex));
         Raise(nameof(Current));
         Selected = Left.FirstOrDefault();
-        SelectedLibraryTemplate = Library.FirstOrDefault(t => t.Id == template.Id) ?? SelectedLibraryTemplate;
+        SelectedLibraryTemplate = Library.FirstOrDefault(t => t.Id == template.Id);
         OnTemplateChanged();
     }
 
@@ -368,10 +445,42 @@ public sealed class TemplateEditorViewModel : Observable
         }
 
         SelectedLibraryTemplate = Library.FirstOrDefault(t => t.Id == TemplateId) ?? Library.FirstOrDefault();
+        RebuildTiles();
         if (errors.Count > 0)
         {
             Status = "Не прочитаны: " + string.Join("; ", errors);
         }
+    }
+
+    private void SetDefault()
+    {
+        if (SelectedLibraryTemplate is not { } template)
+        {
+            return;
+        }
+
+        try
+        {
+            _host.SaveDefaultTemplate(template.Id);
+            _defaultId = template.Id;
+            RebuildTiles();
+            Status = $"«{template.Name}» — шаблон по умолчанию для новых улиц (DS_STREET).";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            Status = "Не удалось сохранить: " + ex.Message;
+        }
+    }
+
+    private void RebuildTiles()
+    {
+        Tiles.Clear();
+        foreach (var t in Library)
+        {
+            Tiles.Add(new TemplateTile(t, PreviewItem.Of(t, TemplateTile.PreviewWidth), t.Id == (_defaultId ?? Library.FirstOrDefault()?.Id)));
+        }
+
+        Raise(nameof(SelectedTile));
     }
 
     private void RemoveLane(LaneViewModel? lane)
@@ -421,27 +530,12 @@ public sealed class TemplateEditorViewModel : Observable
         Raise(nameof(WidthInfo));
     }
 
-    /// <summary>Схема: левая сторона слева (снаружи → ось), затем ось, затем правая (ось → наружу).</summary>
     private void RebuildPreview()
     {
         Preview.Clear();
-        var t = ToTemplate();
-        var total = t.TotalWidth;
-        if (!(total > 0))
+        foreach (var item in PreviewItem.Of(ToTemplate(), PreviewWidth))
         {
-            return;
-        }
-
-        var scale = (PreviewWidth - 2) / total;
-        foreach (var e in t.On(Side.Left).Reverse())
-        {
-            Preview.Add(new PreviewItem(e.TotalWidth * scale, Labels.ColorOf(e.Type), Labels.Of(e.Type), false));
-        }
-
-        Preview.Add(new PreviewItem(2, "#C0392B", "Ось", true));
-        foreach (var e in t.On(Side.Right))
-        {
-            Preview.Add(new PreviewItem(e.TotalWidth * scale, Labels.ColorOf(e.Type), Labels.Of(e.Type), false));
+            Preview.Add(item);
         }
     }
 }

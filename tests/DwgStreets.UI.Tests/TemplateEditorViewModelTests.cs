@@ -180,4 +180,41 @@ public class TemplateEditorViewModelTests
         vm.PickRoadCommand.Execute(null);
         Assert.Equal(1, host.PickRequests);
     }
+
+    [Fact]
+    public void StartsWithDefaultTemplateAndMarksItsTile()
+    {
+        var host = new FakeHost { DefaultId = "four" };
+        var vm = new TemplateEditorViewModel(host);
+        Assert.Equal("four", vm.TemplateId);
+        Assert.Equal(new[] { false, true }, vm.Tiles.Select(t => t.IsDefault));
+        Assert.Same(vm.Tiles[1], vm.SelectedTile);
+        Assert.False(vm.SetDefaultCommand.CanExecute(null));
+        Assert.Equal(TemplateTile.PreviewWidth, vm.Tiles[1].Preview.Sum(p => p.Width), 6);
+    }
+
+    [Fact]
+    public void SetDefaultSavesSelectedTemplate()
+    {
+        var (vm, host) = Create();
+        Assert.True(vm.Tiles[0].IsDefault); // не задан — первый
+        vm.SelectedTile = vm.Tiles[1];
+        Assert.Null(host.Applied); // ось не выбрана — только загрузка в редактор
+        Assert.Equal("four", vm.TemplateId);
+        vm.SetDefaultCommand.Execute(null);
+        Assert.Equal("four", host.DefaultId);
+        Assert.True(vm.Tiles[1].IsDefault);
+        Assert.False(vm.Tiles[0].IsDefault);
+        Assert.Contains("по умолчанию", vm.Status);
+    }
+
+    [Fact]
+    public void TileAppliesToSelectedStreet()
+    {
+        var (vm, host) = Create();
+        vm.LoadRoad("Ось 1", StreetTemplates.NewStreet("s", "ул. Новая", host.Templates[0]));
+        vm.SelectedTile = vm.Tiles[1];
+        Assert.Equal("ул. Новая", host.Applied!.Value.Name);
+        Assert.Equal("four", host.Applied!.Value.Template.Id);
+    }
 }

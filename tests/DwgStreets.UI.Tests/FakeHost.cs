@@ -35,6 +35,12 @@ internal sealed class FakeHost : IPaletteHost
 
     public (IReadOnlyList<RoadTemplate> Templates, IReadOnlyList<string> Errors) LoadLibrary() => (Templates, new List<string>());
 
+    public string? DefaultId { get; set; }
+
+    public string? LoadDefaultTemplateId() => DefaultId;
+
+    public void SaveDefaultTemplate(string templateId) => DefaultId = templateId;
+
     public string SaveToLibrary(RoadTemplate template)
     {
         Saved.Add(template);

@@ -17,7 +17,7 @@ using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 namespace DwgStreets.Acad.Commands;
 
 /// <summary>
-/// DS_PALETTE / DS_TEMPLATE — палитра: вкладка «Шаблон». Кнопки палитры запускают служебные команды
+/// DS_PALETTE / DS_TEMPLATE — палитра: плитки шаблонов улиц, шаблон по умолчанию, поперечник выбранной улицы. Кнопки палитры запускают служебные команды
 /// DS_PALETTE_PICK / DS_PALETTE_APPLY: так выбор объектов и запись идут
 /// в контексте документа и попадают в Undo.
 /// </summary>
@@ -93,6 +93,10 @@ public sealed class PaletteCommands : IPaletteHost
     }
 
     public string SaveToLibrary(RoadTemplate template) => Templates.SaveToUser(template);
+
+    public string? LoadDefaultTemplateId() => PresetStore.Load().Street.DefaultTemplate;
+
+    public void SaveDefaultTemplate(string templateId) => PresetStore.SetDefaultTemplate(templateId);
 
     private static void Show()
     {

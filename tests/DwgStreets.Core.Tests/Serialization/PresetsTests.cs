@@ -13,6 +13,10 @@ public class PresetsTests
         var presets = Presets.Parse(File.ReadAllText(file));
         Assert.Equal(new AxisPreset(40), presets.Axis);
         Assert.Equal("street_2x2_bike", presets.Street.DefaultTemplate);
+
+        // Шаблон по умолчанию есть в поставке.
+        var library = TemplateLibrary.Load(Path.Combine(Snapshot.RepoRoot(), "data", "templates"));
+        Assert.Equal("street_2x2_bike", presets.DefaultTemplate(library.Templates)!.Id);
     }
 
     [Fact]

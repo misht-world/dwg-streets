@@ -24,8 +24,8 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="10">
 
-            <!-- Дорога -->
-            <TextBlock Text="Дорога" Style="{StaticResource Header}" Margin="0,0,0,4" />
+            <!-- Улица -->
+            <TextBlock Text="Улица" Style="{StaticResource Header}" Margin="0,0,0,4" />
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="Выбрать ось…" Command="{Binding PickRoadCommand}" Margin="4,0,0,0" />
                 <TextBlock Text="{Binding AxisInfo}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="#555" />
@@ -35,13 +35,49 @@
                 <TextBox Text="{Binding RoadName, UpdateSourceTrigger=PropertyChanged}" />
             </DockPanel>
 
-            <!-- Шаблон -->
-            <TextBlock Text="Шаблон поперечника" Style="{StaticResource Header}" />
-            <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Загрузить" Command="{Binding LoadTemplateCommand}" Margin="4,0,0,0" />
-                <ComboBox ItemsSource="{Binding Library}" SelectedItem="{Binding SelectedLibraryTemplate}" DisplayMemberPath="Name" />
+            <!-- Шаблоны улиц: щелчок — шаблон к выбранной улице -->
+            <DockPanel Margin="0,10,0,4">
+                <Button DockPanel.Dock="Right" Content="По умолчанию" Command="{Binding SetDefaultCommand}" Margin="4,0,0,0"
+                        ToolTip="С этим шаблоном DS_STREET строит новую улицу" />
+                <TextBlock Text="Шаблоны улиц" FontWeight="SemiBold" Foreground="#34495E" VerticalAlignment="Center" />
             </DockPanel>
-            <DockPanel Margin="0,4,0,0">
+            <ListBox ItemsSource="{Binding Tiles}" SelectedItem="{Binding SelectedTile}" BorderThickness="0" Background="Transparent"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Width="140" Margin="1,2" ToolTip="{Binding Tip}">
+                            <Border BorderBrush="#BBB" BorderThickness="0.5" Background="White" HorizontalAlignment="Left">
+                                <ItemsControl ItemsSource="{Binding Preview}" Height="16">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Width="{Binding Width}" Background="{Binding Color}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                            <DockPanel Margin="0,2,0,0">
+                                <TextBlock DockPanel.Dock="Right" Text="★" Foreground="#D4AC0D" Margin="2,0,0,0"
+                                           Visibility="{Binding IsDefault, Converter={StaticResource Visible}}" />
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontSize="11" />
+                            </DockPanel>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <!-- Поперечник -->
+            <TextBlock Text="Поперечник улицы" Style="{StaticResource Header}" />
+            <DockPanel Margin="0,0,0,0">
                 <TextBlock Text="Имя" Width="70" VerticalAlignment="Center" />
                 <TextBox Text="{Binding TemplateName, UpdateSourceTrigger=PropertyChanged}" />
             </DockPanel>
