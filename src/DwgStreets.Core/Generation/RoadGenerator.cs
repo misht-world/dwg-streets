@@ -101,6 +101,7 @@ public static class RoadGenerator
     /// </summary>
     private static IEnumerable<OutputCurve> Caps(Path2 axis, CrossSection cs)
     {
+        var caps = new List<(Slot Slot, double X, bool Left, double Inner, double Outer)>();
         foreach (var slot in cs.Left.Concat(cs.Right).Where(s => !StreetTemplates.IsFill(s.Type) && s.Type != ElementType.Gap))
         {
             foreach (var x in slot.Width.BreaksWithin(0, axis.Length).Distinct())
@@ -117,15 +118,25 @@ public static class RoadGenerator
                 }
 
                 var left = wl > Tolerance.Eps;
-                var inner = left ? slot.InnerOffset.Left(x) : slot.InnerOffset.Right(x);
-                var outer = left ? slot.OuterOffset.Left(x) : slot.OuterOffset.Right(x);
-                var p = axis.PointAt(x);
-                var n = axis.TangentAt(x).PerpLeft;
-                yield return new OutputCurve(
-                    new Path2(new Segment[] { new LineSeg(p + (n * inner), p + (n * outer)) }),
-                    OutputLayers.EdgeOf(slot.Type),
-                    Roles.Cap);
+                caps.Add((slot, x, left, left ? slot.InnerOffset.Left(x) : slot.InnerOffset.Right(x), left ? slot.OuterOffset.Left(x) : slot.OuterOffset.Right(x)));
             }
+        }
+
+        // Элемент обрывается там, где на тех же местах начинается другой того же слоя (полоса переходит в съезд
+        // бокового проезда) — торца нет.
+        bool Continued((Slot Slot, double X, bool Left, double Inner, double Outer) c) => caps.Any(o =>
+            o.Slot != c.Slot && o.Slot.Side == c.Slot.Side && o.Left != c.Left && Tolerance.AreEqual(o.X, c.X)
+            && OutputLayers.EdgeOf(o.Slot.Type) == OutputLayers.EdgeOf(c.Slot.Type)
+            && Tolerance.AreEqual(o.Inner, c.Inner) && Tolerance.AreEqual(o.Outer, c.Outer));
+
+        foreach (var c in caps.Where(c => !Continued(c)))
+        {
+            var p = axis.PointAt(c.X);
+            var n = axis.TangentAt(c.X).PerpLeft;
+            yield return new OutputCurve(
+                new Path2(new Segment[] { new LineSeg(p + (n * c.Inner), p + (n * c.Outer)) }),
+                OutputLayers.EdgeOf(c.Slot.Type),
+                Roles.Cap);
         }
     }
 

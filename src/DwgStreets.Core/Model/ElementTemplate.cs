@@ -174,8 +174,9 @@ public sealed record ElementTemplate(
     /// Новый элемент улицы. Доп. полоса — между <paramref name="s0"/> и <paramref name="s1"/> с отгонами внутри
     /// (щелчок у конца основной оси — до конца без отгона). Карман — от <paramref name="s0"/> по движению на своей
     /// стороне (правостороннее: справа — по ходу оси, слева — против). Не помещается — <see cref="GeometryException"/>.
+    /// Доп. полоса: <paramref name="taperFirst"/> / <paramref name="taperSecond"/> = false — без отгона у первой / второй точки.
     /// </summary>
-    public StreetElement Create(Street street, Side side, double length, double s0, double? s1 = null)
+    public StreetElement Create(Street street, Side side, double length, double s0, double? s1 = null, bool taperFirst = true, bool taperSecond = true)
     {
         if (Kind is AttachKind.Driveway or AttachKind.CrossSidewalk or AttachKind.BikeCrossing)
         {
@@ -218,8 +219,9 @@ public sealed record ElementTemplate(
             toEnd = b >= length - EndClickSnap;
             a = fromStart ? 0 : a;
             b = toEnd ? length : b;
-            var tin = fromStart ? 0 : TaperIn;
-            var tout = toEnd ? 0 : TaperOut;
+            var (taperA, taperB) = s0 <= (s1 ?? s0) ? (taperFirst, taperSecond) : (taperSecond, taperFirst);
+            var tin = fromStart || !taperA ? 0 : TaperIn;
+            var tout = toEnd || !taperB ? 0 : TaperOut;
             if (b - a <= tin + tout + Tolerance.Eps)
             {
                 throw new GeometryException($"{Name}: между точками {b - a:0.#} м, а отгоны — {tin + tout:0.#} м. Укажите точки дальше друг от друга.");

@@ -88,43 +88,46 @@ public static class Attached
     /// </summary>
     private static PiecewiseLinear Follow(Street street, Side side, double length, ProfileSpan span, PiecewiseLinear outer, PiecewiseLinear push)
     {
-        // Внешние элементы откладываются по нормали к сдвигу (CrossSection): сдвиг — параллель внешней кромки проезда
-        // на (отступ − внутренняя кромка элемента), так отступ на съезде тот же поперёк.
-        var shifts = new Dictionary<double, PiecewiseLinear>();
-        PiecewiseLinear Shift(double by)
-        {
-            var key = Math.Round(by, 9);
-            if (!shifts.TryGetValue(key, out var f))
-            {
-                shifts[key] = f = PiecewiseLinear.Max(PiecewiseLinear.Parallel(outer, PiecewiseLinear.Constant(by)) - push, PiecewiseLinear.Zero);
-            }
-
-            return f;
-        }
-
-        var at = Samples(span.From, span.To, outer).Distinct().OrderBy(x => x)
-            .Select(s => (S: s, Need: InnermostOuter(street, side, length, s)))
-            .Where(x => !double.IsPositiveInfinity(x.Need.Inner))
-            .Select(x => (x.S, By: (x.Need.Type == ElementType.Bike ? GapFill.MinBikeOffset : 0) - x.Need.Inner))
-            .ToList();
-        var samples = at.Select(x => x.S)
-            .Concat(at.Select(x => x.By).Distinct().SelectMany(by => Shift(by).BreaksWithin(span.From, span.To)))
-            .Distinct().OrderBy(x => x).ToList();
-        var points = new List<(double X, double Y)>();
-        foreach (var s in samples)
+        // Внешние элементы откладываются по нормали к сдвигу (CrossSection): сдвиг — параллель внешней границы
+        // присоединённых (проезд, вне его — полосы: стык съезда с полосой без разрыва) на (отступ − внутренняя кромка
+        // элемента), так отступ на съезде тот же поперёк. Участки — по ближайшему внешнему элементу.
+        var combined = PiecewiseLinear.Max(outer, push);
+        var runs = new List<(double From, double To, double By)>();
+        double? previous = null;
+        foreach (var s in Samples(span.From, span.To, outer).Distinct().OrderBy(x => x))
         {
             var (inner, type) = InnermostOuter(street, side, length, s);
             if (double.IsPositiveInfinity(inner))
             {
+                previous = null;
                 continue;
             }
 
-            points.Add((s, Shift((type == ElementType.Bike ? GapFill.MinBikeOffset : 0) - inner).At(s)));
+            var by = (type == ElementType.Bike ? GapFill.MinBikeOffset : 0) - inner;
+            if (previous is not null && runs.Count > 0 && Math.Abs(runs[runs.Count - 1].By - by) < 1e-9)
+            {
+                runs[runs.Count - 1] = (runs[runs.Count - 1].From, s, by);
+            }
+            else
+            {
+                runs.Add((previous ?? s, s, by));
+            }
+
+            previous = s;
         }
 
-        return points.Count < 2 || points.All(p => p.Y <= Tolerance.Eps)
-            ? PiecewiseLinear.Zero
-            : new PiecewiseLinear(new[] { (points[0].X, 0.0) }.Concat(points).Append((points[points.Count - 1].X, 0.0)));
+        var result = PiecewiseLinear.Zero;
+        foreach (var (from, to, by) in runs.Where(r => r.To - r.From > Tolerance.Eps))
+        {
+            var f = PiecewiseLinear.Max(PiecewiseLinear.Parallel(combined, PiecewiseLinear.Constant(by)) - push, PiecewiseLinear.Zero);
+            var window = new List<(double X, double Y)> { (from, 0), (from, f.Right(from)) };
+            window.AddRange(f.Points.Where(p => p.X > from + Tolerance.Eps && p.X < to - Tolerance.Eps));
+            window.Add((to, f.Left(to)));
+            window.Add((to, 0));
+            result = PiecewiseLinear.Max(result, new PiecewiseLinear(window));
+        }
+
+        return result;
     }
 
     /// <summary>Точки проверки на участке: концы, изломы и шаг аппроксимации.</summary>

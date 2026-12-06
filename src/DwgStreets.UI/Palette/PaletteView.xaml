@@ -104,6 +104,12 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <WrapPanel Margin="2,4,0,0">
+                <CheckBox Content="Отгон в начале" IsChecked="{Binding TaperFirst}" Margin="0,0,12,0"
+                          ToolTip="Доп. полоса: отгон у первой точки. Снять — полоса начинается сразу полной ширины" />
+                <CheckBox Content="Отгон в конце" IsChecked="{Binding TaperSecond}"
+                          ToolTip="Доп. полоса: отгон (возврат) у второй точки. Снять — полоса обрывается полной шириной. На оси другой улицы или бокового проезда отгона нет без галочки" />
+            </WrapPanel>
 
             <!-- Библиотека -->
             <DockPanel Margin="0,14,0,0">

@@ -32,6 +32,12 @@ public sealed class ElementCommands
     /// <summary>Шаблон, выбранный плиткой палитры (иначе DS_ADD спрашивает).</summary>
     internal static ElementTemplate? Pending { get; set; }
 
+    /// <summary>Доп. полоса: отгоны у первой и второй точки (галочки палитры).</summary>
+    internal static (bool First, bool Second) PendingTapers { get; set; } = (true, true);
+
+    /// <summary>Точка доп. полосы ближе этого к оси другой улицы — у неё нет отгона (полоса до узла), м.</summary>
+    private const double AxisSnap = 2;
+
     [CommandMethod("DWGSTREETS", "DS_ADD", CommandFlags.Modal)]
     public void Add()
     {
@@ -43,7 +49,9 @@ public sealed class ElementCommands
 
         var ed = doc.Editor;
         var template = Pending ?? Ask(ed);
+        var tapers = Pending is null ? (true, true) : PendingTapers;
         Pending = null;
+        PendingTapers = (true, true);
         if (template is null)
         {
             return;
@@ -51,7 +59,7 @@ public sealed class ElementCommands
 
         var first = template.Kind switch
         {
-            AttachKind.ExtraLane => $"\n{template.Name}: начало отгона у кромки проезжей части: ",
+            AttachKind.ExtraLane => $"\n{template.Name}: начало полосы у кромки проезжей части (на оси другой улицы или проезда — без отгона): ",
             AttachKind.Platform => $"\n{template.Name}: начало площадки у кромки (в кармане — щёлкните в нём): ",
             AttachKind.SideRoad => $"\n{template.Name}: начало съезда у кромки проезжей части: ",
             AttachKind.Driveway => $"\n{template.Name}: первая точка оси въезда: ",
@@ -89,7 +97,7 @@ public sealed class ElementCommands
             {
                 AttachKind.SideRoad => $"\n{template.Name}: конец въезда (у конца улицы — до конца): ",
                 AttachKind.CrossSidewalk or AttachKind.BikeCrossing => $"\n{template.Name}: конец оси (по другую сторону): ",
-                _ => $"\n{template.Name}: конец возврата (у конца улицы — до конца без отгона): ",
+                _ => $"\n{template.Name}: конец полосы (у конца улицы, на оси другой улицы или проезда — без отгона): ",
             };
             if (Point(ed, second, p0) is not { } end)
             {
@@ -110,6 +118,14 @@ public sealed class ElementCommands
             target = crossed;
         }
 
+        // Доп. полоса: у точки на оси другой улицы (узел) отгона нет; у бокового проезда — решает Core.
+        var (taperFirst, taperSecond) = tapers;
+        if (template.Kind == AttachKind.ExtraLane && p1 is { } last)
+        {
+            taperFirst &= !OnOtherAxis(doc.Database, p0, target.Id);
+            taperSecond &= !OnOtherAxis(doc.Database, last, target.Id);
+        }
+
         string? added = null;
         var result = RoadService.Assign(doc, target.Id, existing =>
         {
@@ -118,7 +134,7 @@ public sealed class ElementCommands
                 throw new GeometryException("Модель улицы не читается.");
             }
 
-            var (street, element) = ElementEdits.Add(target.Path, existing, template, p0, p1);
+            var (street, element) = ElementEdits.Add(target.Path, existing, template, p0, p1, taperFirst, taperSecond);
             added = element.Id;
             return street;
         });
@@ -365,6 +381,33 @@ public sealed class ElementCommands
 
         tr.Commit();
         return best is { } b ? (b.Id, b.Path) : null;
+    }
+
+    /// <summary>Точка у основной оси другой улицы (ближе <see cref="AxisSnap"/>).</summary>
+    private static bool OnOtherAxis(Database db, Vec2 p, ObjectId except)
+    {
+        using var tr = db.TransactionManager.StartOpenCloseTransaction();
+        foreach (var id in RoadService.AllAxes(db).Where(id => id != except))
+        {
+            Path2 path;
+            try
+            {
+                path = GeometryConvert.ToPath2((Polyline)tr.GetObject(id, OpenMode.ForRead));
+            }
+            catch (GeometryException)
+            {
+                continue;
+            }
+
+            if (path.PointAt(path.ClosestParameter(p)).DistanceTo(p) <= AxisSnap)
+            {
+                tr.Commit();
+                return true;
+            }
+        }
+
+        tr.Commit();
+        return false;
     }
 
     /// <summary>Расстояние от точки до кромки проезжей части улицы (своей стороны), м.</summary>

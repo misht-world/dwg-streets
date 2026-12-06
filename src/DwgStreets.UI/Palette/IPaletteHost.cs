@@ -44,8 +44,11 @@ public interface IPaletteHost
     /// <summary>Шаблоны элементов (доп. полоса, карман) и ошибки чтения файлов.</summary>
     (IReadOnlyList<ElementTemplate> Templates, IReadOnlyList<string> Errors) LoadElements();
 
-    /// <summary>Добавить элемент: пользователь щёлкает точки у кромки проезжей части (команда DS_ADD).</summary>
-    void RequestAddElement(ElementTemplate template);
+    /// <summary>
+    /// Добавить элемент: пользователь щёлкает точки у кромки проезжей части (команда DS_ADD). Доп. полоса:
+    /// <paramref name="taperFirst"/> / <paramref name="taperSecond"/> = false — без отгона у первой / второй точки.
+    /// </summary>
+    void RequestAddElement(ElementTemplate template, bool taperFirst = true, bool taperSecond = true);
 
     /// <summary>Изменить элемент <paramref name="elementId"/> выбранной улицы и перестроить.</summary>
     void RequestEditElement(string elementId, Func<Street, Street> change);

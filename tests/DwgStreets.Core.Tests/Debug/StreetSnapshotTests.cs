@@ -160,4 +160,21 @@ public class StreetSnapshotTests
         street = AttachedTests.With(street, SideRoadTests.SideRoad().Create(street, Side.Left, 200, 30, 140));
         Snapshot.Match("street_side_road", RoadSnapshotTests.Render("Боковые проезды 7 м, островок 3 м, 145°, R 12 / нос R 1; слева — от полосы торможения", Straight, street, elementAxes: true));
     }
+
+    [Fact]
+    public void ExtraLanesIntoSideRoad()
+    {
+        // Справа: полоса торможения 10 → щелчок на оси проезда — без отгона, съезд от её кромки; после въезда —
+        // полоса разгона от кромки въезда. Слева — полоса без отгона в конце (галочка снята).
+        var street = StreetTemplates.NewStreet("s", "", DefaultTemplate());
+        var edge = StreetTemplates.EdgeOf(street.Template, Side.Right);
+        street = AttachedTests.With(street, SideRoadTests.SideRoad().Create(street, Side.Right, 200, 60, 140));
+        var lane = AttachedTests.ExtraLane();
+        street = ElementEdits.Add(Straight, street, lane, new Vec2(10, -edge - 1), new Vec2(70, -edge - 5)).Street;
+        street = ElementEdits.Add(Straight, street, lane, new Vec2(135, -edge - 5), new Vec2(195, -edge - 1)).Street;
+        street = ElementEdits.Add(Straight, street, lane, new Vec2(40, edge + 1), new Vec2(150, edge + 1), taperFirst: true, taperSecond: false).Street;
+        Snapshot.Match("street_lane_into_side_road", RoadSnapshotTests.Render(
+            "Доп. полосы: справа — торможения в съезд и разгона от въезда (без отгонов у проезда); слева — без отгона в конце",
+            Straight, street, elementAxes: true));
+    }
 }

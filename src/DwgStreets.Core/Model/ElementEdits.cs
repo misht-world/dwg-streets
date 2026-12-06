@@ -16,7 +16,7 @@ public static class ElementEdits
     /// Новый присоединённый элемент по щелчкам у кромки: сторона — по первой точке, положение вдоль улицы — проекции
     /// точек на основную ось. Точка не у улицы или элемент не помещается — <see cref="GeometryException"/>.
     /// </summary>
-    public static (Street Street, StreetElement Element) Add(Path2 main, Street street, ElementTemplate template, Vec2 p0, Vec2? p1 = null)
+    public static (Street Street, StreetElement Element) Add(Path2 main, Street street, ElementTemplate template, Vec2 p0, Vec2? p1 = null, bool taperFirst = true, bool taperSecond = true)
     {
         if (template.Kind == AttachKind.Driveway)
         {
@@ -49,8 +49,68 @@ public static class ElementEdits
         }
 
         double? s1 = p1 is { } p ? OffsetProfile.Project(main, p, s0).S : null;
+        if (template.Kind == AttachKind.ExtraLane && s1 is { } end)
+        {
+            var (merged, a, b, taperA, taperB) = MergeWithSideRoads(street, side, template.Width, Math.Min(s0, end), Math.Max(s0, end), main.Length);
+            var (first, second) = s0 <= end ? (taperFirst && taperA, taperSecond && taperB) : (taperFirst && taperB, taperSecond && taperA);
+            var lane = template.Create(merged, side, main.Length, s0 <= end ? a : b, s0 <= end ? b : a, first, second);
+            return (merged with { Elements = merged.Elements.Append(lane).ToList() }, lane);
+        }
+
         var element = template.Create(street, side, main.Length, s0, s1);
         return (street with { Elements = street.Elements.Append(element).ToList() }, element);
+    }
+
+    /// <summary>Конец доп. полосы ближе этого к началу съезда (или за ним) — полоса упирается в боковой проезд, м.</summary>
+    public const double SideRoadSnap = 5;
+
+    /// <summary>
+    /// Доп. полоса, упирающаяся в боковой проезд своей стороны (конец — на его съезде или оси, начало — на въезде):
+    /// у этого конца отгона нет, полоса доходит до места, где наружная кромка съезда отходит на её ширину, и съезд
+    /// начинается от кромки полосы (профиль проезда — с этой точки). Возвращает улицу с изменённым проездом, концы
+    /// полосы и нужны ли отгоны у них.
+    /// </summary>
+    private static (Street Street, double A, double B, bool TaperA, bool TaperB) MergeWithSideRoads(Street street, Side side, double width, double a, double b, double length)
+    {
+        var (taperA, taperB) = (true, true);
+        foreach (var road in street.Elements.Where(e => e.Side == side && e.Attach == AttachKind.SideRoad).ToList())
+        {
+            if (road.Profile.On(length) is not { } span)
+            {
+                continue;
+            }
+
+            var pts = road.Profile.Points.ToList();
+            var full = pts.Max(p => p.Offset);
+            if (width >= full - Tolerance.Eps)
+            {
+                continue;
+            }
+
+            // Конец полосы — у съезда (от начала проезда): съезд от кромки полосы.
+            if (taperB && b >= span.From - SideRoadSnap && b <= span.To && a < span.From - Tolerance.Eps
+                && pts.Count >= 2 && Tolerance.IsZero(pts[0].Offset) && pts[1].Offset > Tolerance.Eps)
+            {
+                var at = pts[0].S + ((pts[1].S - pts[0].S) * width / pts[1].Offset);
+                pts[0] = new ProfilePoint(at, width);
+                street = Update(street, road.Id, e => e with { Profile = new OffsetProfile(pts, e.Profile.FromStart, e.Profile.ToEnd) });
+                (b, taperB) = (at, false);
+                continue;
+            }
+
+            // Начало полосы — у въезда (конец проезда): полоса от кромки въезда.
+            var n = pts.Count;
+            if (taperA && a <= span.To + SideRoadSnap && a >= span.From && b > span.To + Tolerance.Eps
+                && n >= 2 && Tolerance.IsZero(pts[n - 1].Offset) && pts[n - 2].Offset > Tolerance.Eps)
+            {
+                var at = pts[n - 1].S - ((pts[n - 1].S - pts[n - 2].S) * width / pts[n - 2].Offset);
+                pts[n - 1] = new ProfilePoint(at, width);
+                street = Update(street, road.Id, e => e with { Profile = new OffsetProfile(pts, e.Profile.FromStart, e.Profile.ToEnd) });
+                (a, taperA) = (at, false);
+            }
+        }
+
+        return (street, a, b, taperA, taperB);
     }
 
     /// <summary>Стоянка кармана — участок полной ширины профиля; нет — <c>null</c>.</summary>

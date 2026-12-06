@@ -136,6 +136,24 @@ public sealed class PaletteViewModel : Observable
         set => Set(ref _status, value);
     }
 
+    private bool _taperFirst = true;
+
+    private bool _taperSecond = true;
+
+    /// <summary>Доп. полоса: отгон у первой точки (начало). У оси другой улицы или проезда отгона нет и так.</summary>
+    public bool TaperFirst
+    {
+        get => _taperFirst;
+        set => Set(ref _taperFirst, value);
+    }
+
+    /// <summary>Доп. полоса: отгон (возврат) у второй точки (конец).</summary>
+    public bool TaperSecond
+    {
+        get => _taperSecond;
+        set => Set(ref _taperSecond, value);
+    }
+
     /// <summary>
     /// Улица выбрана в чертеже (или <c>null</c>, если на линии нет улицы). <paramref name="elementId"/> — выбрана ось
     /// этого элемента: в палитре показываются его свойства.
@@ -201,7 +219,7 @@ public sealed class PaletteViewModel : Observable
         {
             Status = tile.Template.Kind switch
             {
-                AttachKind.ExtraLane => $"«{tile.Name}»: щёлкните у кромки проезжей части начало отгона, затем конец возврата.",
+                AttachKind.ExtraLane => $"«{tile.Name}»: щёлкните у кромки проезжей части начало, затем конец (на оси другой улицы или проезда — без отгона).",
                 AttachKind.SideRoad => $"«{tile.Name}»: щёлкните у кромки проезжей части начало съезда, затем конец въезда.",
                 AttachKind.Platform => $"«{tile.Name}»: щёлкните у кромки начало площадки (в кармане — в нём).",
                 AttachKind.Stop => $"«{tile.Name}»: щёлкните у кромки проезжей части начало заезда — карман и площадка встанут вместе.",
@@ -209,7 +227,14 @@ public sealed class PaletteViewModel : Observable
                 AttachKind.CrossSidewalk or AttachKind.BikeCrossing => $"«{tile.Name}»: щёлкните начало и конец оси поперёк улицы.",
                 _ => $"«{tile.Name}»: щёлкните у кромки проезжей части начало заезда.",
             };
-            _host.RequestAddElement(tile.Template);
+            if (tile.Template.Kind == AttachKind.ExtraLane)
+            {
+                _host.RequestAddElement(tile.Template, TaperFirst, TaperSecond);
+            }
+            else
+            {
+                _host.RequestAddElement(tile.Template);
+            }
         }
     }
 

@@ -174,9 +174,10 @@ public sealed class PaletteCommands : IPaletteHost
         return (ElementTemplates.Load(errors), errors);
     }
 
-    public void RequestAddElement(ElementTemplate template)
+    public void RequestAddElement(ElementTemplate template, bool taperFirst = true, bool taperSecond = true)
     {
         ElementCommands.Pending = template;
+        ElementCommands.PendingTapers = (taperFirst, taperSecond);
         Send("_DS_ADD ");
     }
 

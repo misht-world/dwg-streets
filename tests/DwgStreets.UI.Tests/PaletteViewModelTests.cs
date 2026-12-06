@@ -140,6 +140,12 @@ public class PaletteViewModelTests
         Assert.Equal("pocket", host.Adding!.Id);
         Assert.Contains("начало заезда", vm.Status);
 
+        // Доп. полоса: галочки отгонов уходят с запросом.
+        vm.TaperSecond = false;
+        vm.AddElementCommand.Execute(vm.ElementTiles[0]);
+        Assert.Equal((true, false), host.AddingTapers);
+        Assert.Contains("без отгона", vm.Status);
+
         var street = StreetTemplates.NewStreet("s", "", new RoadTemplate("t", "t", new[] { TemplateElement.Carriageway(new Lane(3.5)) }));
         var road = host.Elements[3].Create(street, Side.Left, 200, 20, 180);
         vm.LoadRoad("Ось", street with { Elements = street.Elements.Append(road).ToList() }, road.Id);
