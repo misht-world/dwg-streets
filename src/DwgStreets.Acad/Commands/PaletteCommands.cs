@@ -25,9 +25,10 @@ public sealed class PaletteCommands : IPaletteHost
 {
     private static readonly Guid PaletteId = new("6C1F7E0A-3B9D-4E52-9A41-2D7C5B8E0F13");
     private static PaletteSet? _palette;
-    private static TemplateEditorViewModel? _vm;
+    private static PaletteViewModel? _vm;
     private static ObjectId _axis = ObjectId.Null;
     private static (string Name, RoadTemplate Template)? _pending;
+    private static (RoadTemplate Template, string? Section)? _pendingLines;
 
     [CommandMethod("DWGSTREETS", "DS_PALETTE", CommandFlags.Modal | CommandFlags.UsePickSet)]
     public void Palette() => Show();
@@ -44,7 +45,7 @@ public sealed class PaletteCommands : IPaletteHost
             return;
         }
 
-        var picked = AxisPicker.Pick(doc, "\nВыберите ось для палитры: ");
+        var picked = AxisPicker.Pick(doc, "\nВыберите улицу (ось, ось элемента): ");
         if (picked is not null)
         {
             LoadAxis(picked.Id);
@@ -63,7 +64,7 @@ public sealed class PaletteCommands : IPaletteHost
         _pending = null;
         if (_axis.IsNull || _axis.IsErased || _axis.Database != doc.Database)
         {
-            doc.Editor.WriteMessage("\nОсь не выбрана или в другом чертеже — нажмите «Выбрать ось…».");
+            doc.Editor.WriteMessage("\nУлица не выбрана или в другом чертеже — нажмите «Выбрать…» в палитре.");
             return;
         }
 
@@ -72,13 +73,77 @@ public sealed class PaletteCommands : IPaletteHost
             : StreetTemplates.Reapply(existing with { Name = pending.Name }, pending.Template));
         if (result is not null)
         {
-            _vm.MarkApplied(result.Warnings.Count == 0
+            LoadAxis(_axis);
+            _vm.Status = result.Warnings.Count == 0
                 ? $"Применено к «{result.Street.Name}»."
-                : "Применено с предупреждениями: " + string.Join("; ", result.Warnings));
+                : "Применено с предупреждениями: " + string.Join("; ", result.Warnings);
+        }
+    }
+
+    [CommandMethod("DWGSTREETS", "DS_PALETTE_LINES", CommandFlags.Modal | CommandFlags.NoHistory)]
+    public void PaletteLines()
+    {
+        var doc = AcApp.DocumentManager.MdiActiveDocument;
+        if (doc is null || _vm is null || _pendingLines is not { } pending)
+        {
+            return;
+        }
+
+        _pendingLines = null;
+        var ed = doc.Editor;
+        var filter = new SelectionFilter(new[] { new TypedValue((int)DxfCode.Start, "LWPOLYLINE") });
+        var selection = ed.GetSelection(new PromptSelectionOptions { MessageForAdding = $"\nЛинии для шаблона «{pending.Template.Name}»: " }, filter);
+        if (selection.Status != PromptStatus.OK)
+        {
+            _vm.Status = string.Empty;
+            return;
+        }
+
+        // Оси элементов — к своей основной оси; одна улица — один раз.
+        var axes = new List<ObjectId>();
+        using (var tr = doc.Database.TransactionManager.StartOpenCloseTransaction())
+        {
+            foreach (var id in selection.Value.GetObjectIds())
+            {
+                var main = RoadService.MainAxisOf(tr, id);
+                if (!axes.Contains(main))
+                {
+                    axes.Add(main);
+                }
+            }
+        }
+
+        var done = 0;
+        var warnings = 0;
+        foreach (var id in axes)
+        {
+            var result = RoadService.Assign(doc, id, existing => existing is null
+                ? StreetTemplates.NewStreet(Guid.NewGuid().ToString("D"), "Улица", pending.Template) with { CategoryId = pending.Section }
+                : StreetTemplates.Reapply(existing, pending.Template) with { CategoryId = pending.Section });
+            if (result is not null)
+            {
+                done++;
+                warnings += result.Warnings.Count;
+            }
+        }
+
+        _vm.Status = $"«{pending.Template.Name}»: улиц — {done}" + (warnings > 0 ? $", предупреждений — {warnings} (см. командную строку)." : ".");
+        if (axes.Count > 0)
+        {
+            LoadAxis(axes[axes.Count - 1]);
         }
     }
 
     public void RequestPickRoad() => Send("_DS_PALETTE_PICK ");
+
+    public void RequestApplyToLines(RoadTemplate template, string? section)
+    {
+        _pendingLines = (template, section);
+        Send("_DS_PALETTE_LINES ");
+    }
+
+    public void ShowEditor(TemplateEditorViewModel editor) =>
+        Autodesk.AutoCAD.ApplicationServices.Application.ShowModelessWindow(new TemplateEditorWindow(editor));
 
     public void RequestApply(string roadName, RoadTemplate template)
     {
@@ -86,13 +151,13 @@ public sealed class PaletteCommands : IPaletteHost
         Send("_DS_PALETTE_APPLY ");
     }
 
-    public (IReadOnlyList<RoadTemplate> Templates, IReadOnlyList<string> Errors) LoadLibrary()
+    public (IReadOnlyList<TemplateSection> Sections, IReadOnlyList<string> Errors) LoadLibrary()
     {
         var library = Templates.Load();
-        return (library.Templates, library.Errors);
+        return (library.Sections, library.Errors);
     }
 
-    public string SaveToLibrary(RoadTemplate template) => Templates.SaveToUser(template);
+    public string SaveToLibrary(RoadTemplate template, string sectionFolder) => Templates.SaveToUser(template, sectionFolder);
 
     public string? LoadDefaultTemplateId() => PresetStore.Load().Street.DefaultTemplate;
 
@@ -103,13 +168,13 @@ public sealed class PaletteCommands : IPaletteHost
         if (_palette is null)
         {
             var host = new PaletteCommands();
-            _vm = new TemplateEditorViewModel(host);
+            _vm = new PaletteViewModel(host);
             _palette = new PaletteSet("DwgStreets", PaletteId)
             {
                 Style = PaletteSetStyles.ShowCloseButton | PaletteSetStyles.ShowAutoHideButton | PaletteSetStyles.ShowPropertiesMenu,
                 MinimumSize = new System.Drawing.Size(340, 500),
             };
-            _palette.AddVisual("Шаблон", new TemplateEditorView { DataContext = _vm });
+            _palette.AddVisual("Улицы", new PaletteView { DataContext = _vm });
         }
 
         _palette.Visible = true;
@@ -157,11 +222,11 @@ public sealed class PaletteCommands : IPaletteHost
         }
         catch (JsonException ex)
         {
-            doc.Editor.WriteMessage("\nМодель дороги не читается: " + ex.Message);
+            doc.Editor.WriteMessage("\nМодель улицы не читается: " + ex.Message);
         }
 
         _axis = id;
-        var info = string.Format(CultureInfo.InvariantCulture, "Ось {0} · {1:0.##} м", axis.Handle, axis.Length);
+        var info = string.Format(CultureInfo.InvariantCulture, "Ось {0} · {1:0.#} м", axis.Handle, axis.Length);
         _vm.LoadRoad(info, road);
         tr.Commit();
     }

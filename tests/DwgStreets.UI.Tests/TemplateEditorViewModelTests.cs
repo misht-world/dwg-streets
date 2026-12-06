@@ -7,21 +7,24 @@ namespace DwgStreets.UI.Tests;
 
 public class TemplateEditorViewModelTests
 {
-    private static (TemplateEditorViewModel Vm, FakeHost Host) Create()
+    /// <summary>Редактор шаблона библиотеки «Две полосы» (раздел «Местные»).</summary>
+    private static (TemplateEditorViewModel Vm, FakeHost Host) Create(string? street = null)
     {
         var host = new FakeHost();
-        return (new TemplateEditorViewModel(host), host);
+        return (new TemplateEditorViewModel(host, host.Templates[0], host.LoadLibrary().Sections, "Местные", street), host);
     }
 
     [Fact]
-    public void StartsWithFirstLibraryTemplate()
+    public void LibraryTemplateCanBeSavedButNotApplied()
     {
         var (vm, _) = Create();
         Assert.Equal("two", vm.TemplateId);
         Assert.Equal(2, vm.Left.Count);
         Assert.False(vm.IsDirty);
-        Assert.False(vm.HasAxis);
+        Assert.False(vm.IsStreet);
         Assert.False(vm.ApplyCommand.CanExecute(null));
+        Assert.Equal("Местные", vm.Section!.Name);
+        Assert.Equal("Шаблон — Две полосы", vm.Title);
     }
 
     [Fact]
@@ -43,33 +46,17 @@ public class TemplateEditorViewModelTests
     }
 
     [Fact]
-    public void LoadRoadAndApply()
+    public void StreetCrossSectionIsApplied()
     {
-        var (vm, host) = Create();
-        var road = new Street("id", "ул. Новая", host.Templates[1]);
-        vm.LoadRoad("Ось 2A3F, 120 м", road);
-        Assert.True(vm.HasAxis);
-        Assert.Equal("ул. Новая", vm.RoadName);
-        Assert.Equal(5, vm.Left.Count);
-        Assert.False(vm.IsDirty);
-        Assert.Equal("four", vm.SelectedLibraryTemplate!.Id);
-
-        vm.Left[1].Lanes[0].Width = 3.75;
+        var (vm, host) = Create("ул. Новая");
+        Assert.True(vm.IsStreet);
+        Assert.Equal("Поперечник — ул. Новая", vm.Title);
+        vm.Left[0].Lanes[0].Width = 3.75;
         Assert.True(vm.IsDirty);
         vm.ApplyCommand.Execute(null);
-        Assert.NotNull(host.Applied);
         Assert.Equal("ул. Новая", host.Applied!.Value.Name);
-        Assert.Equal(3.75, host.Applied.Value.Template.Left[1].Lanes[0].Width);
-    }
-
-    [Fact]
-    public void AxisWithoutRoadKeepsCurrentTemplate()
-    {
-        var (vm, _) = Create();
-        vm.LoadRoad("Ось 1F", null);
-        Assert.Equal("two", vm.TemplateId);
-        Assert.Equal("Улица", vm.RoadName);
-        Assert.Contains("Применить", vm.Status);
+        Assert.Equal(3.75, host.Applied.Value.Template.Left[0].Lanes[0].Width);
+        Assert.False(vm.IsDirty);
     }
 
     [Fact]
@@ -138,8 +125,7 @@ public class TemplateEditorViewModelTests
     [Fact]
     public void ErrorsBlockApplyAndSave()
     {
-        var (vm, _) = Create();
-        vm.LoadRoad("Ось", null);
+        var (vm, _) = Create("ул. Новая");
         vm.Left[1].Width = 0;
         Assert.NotEmpty(vm.Errors);
         Assert.Contains("ширина", vm.ErrorText);
@@ -150,8 +136,8 @@ public class TemplateEditorViewModelTests
     [Fact]
     public void PreviewOrderLeftOuterToRightOuter()
     {
-        var (vm, host) = Create();
-        vm.LoadTemplate(host.Templates[1]);
+        var host = new FakeHost();
+        var vm = new TemplateEditorViewModel(host, host.Templates[1], host.LoadLibrary().Sections);
         var labels = vm.Preview.Select(p => p.Label).ToList();
         Assert.Equal("Тротуар", labels.First());
         Assert.Equal("Ось", labels[5]);
@@ -160,61 +146,22 @@ public class TemplateEditorViewModelTests
     }
 
     [Fact]
-    public void SaveAndLoadLibrary()
+    public void SaveKeepsIdUntilRenamedAndGoesToChosenSection()
     {
-        var (vm, host) = Create();
-        vm.TemplateId = "mine";
+        var saved = 0;
+        var host = new FakeHost();
+        var vm = new TemplateEditorViewModel(host, host.Templates[0], host.LoadLibrary().Sections, "Местные", onSaved: () => saved++);
+        vm.Left[1].Width = 2.5;
         vm.SaveTemplateCommand.Execute(null);
-        Assert.Equal("mine", Assert.Single(host.Saved).Id);
-        Assert.Contains("mine.json", vm.Status);
+        Assert.Equal(("two", "2 Местные"), (host.Saved[0].Template.Id, host.Saved[0].Folder));
+        Assert.Equal(1, saved);
 
-        vm.SelectedLibraryTemplate = host.Templates[1];
-        vm.LoadTemplateCommand.Execute(null);
-        Assert.Equal("four", vm.TemplateId);
-    }
-
-    [Fact]
-    public void PickDelegatesToHost()
-    {
-        var (vm, host) = Create();
-        vm.PickRoadCommand.Execute(null);
-        Assert.Equal(1, host.PickRequests);
-    }
-
-    [Fact]
-    public void StartsWithDefaultTemplateAndMarksItsTile()
-    {
-        var host = new FakeHost { DefaultId = "four" };
-        var vm = new TemplateEditorViewModel(host);
-        Assert.Equal("four", vm.TemplateId);
-        Assert.Equal(new[] { false, true }, vm.Tiles.Select(t => t.IsDefault));
-        Assert.Same(vm.Tiles[1], vm.SelectedTile);
-        Assert.False(vm.SetDefaultCommand.CanExecute(null));
-        Assert.Equal(TemplateTile.PreviewWidth, vm.Tiles[1].Preview.Sum(p => p.Width), 6);
-    }
-
-    [Fact]
-    public void SetDefaultSavesSelectedTemplate()
-    {
-        var (vm, host) = Create();
-        Assert.True(vm.Tiles[0].IsDefault); // не задан — первый
-        vm.SelectedTile = vm.Tiles[1];
-        Assert.Null(host.Applied); // ось не выбрана — только загрузка в редактор
-        Assert.Equal("four", vm.TemplateId);
-        vm.SetDefaultCommand.Execute(null);
-        Assert.Equal("four", host.DefaultId);
-        Assert.True(vm.Tiles[1].IsDefault);
-        Assert.False(vm.Tiles[0].IsDefault);
-        Assert.Contains("по умолчанию", vm.Status);
-    }
-
-    [Fact]
-    public void TileAppliesToSelectedStreet()
-    {
-        var (vm, host) = Create();
-        vm.LoadRoad("Ось 1", StreetTemplates.NewStreet("s", "ул. Новая", host.Templates[0]));
-        vm.SelectedTile = vm.Tiles[1];
-        Assert.Equal("ул. Новая", host.Applied!.Value.Name);
-        Assert.Equal("four", host.Applied!.Value.Template.Id);
+        vm.TemplateName = "Проезд 6 м";
+        vm.Section = vm.Sections.Single(s => s.Name == "Проезды");
+        Assert.Equal("проезд_6_м", vm.TemplateId);
+        vm.SaveTemplateCommand.Execute(null);
+        Assert.Equal(("проезд_6_м", "3 Проезды"), (host.Saved[1].Template.Id, host.Saved[1].Folder));
+        Assert.Contains("Проезды", vm.Status);
+        Assert.Equal("Шаблон — Проезд 6 м", vm.Title);
     }
 }

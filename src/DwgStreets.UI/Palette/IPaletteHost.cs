@@ -1,32 +1,42 @@
 using System.Collections.Generic;
 using DwgStreets.Core.Model;
+using DwgStreets.Core.Serialization;
 
 namespace DwgStreets.UI.Palette;
 
 /// <summary>
 /// То, что палитре нужно от AutoCAD. Реализация — в DwgStreets.Acad; в тестах — заглушка.
-/// Выбор оси и применение идут через команды AutoCAD (контекст документа, Undo).
+/// Выбор объектов и запись в чертёж идут через команды AutoCAD (контекст документа, Undo).
 /// </summary>
 public interface IPaletteHost
 {
-    /// <summary>Попросить пользователя указать ось; результат придёт в <see cref="TemplateEditorViewModel.LoadRoad"/>.</summary>
+    /// <summary>Попросить пользователя указать улицу; результат придёт в <see cref="PaletteViewModel.LoadRoad"/>.</summary>
     void RequestPickRoad();
 
     /// <summary>
-    /// Применить шаблон к текущей оси (создать улицу, если её нет) и перестроить. Элементы, сдвинутые
+    /// Шаблон к линиям: пользователь выбирает полилинии, каждая становится улицей по шаблону (уже улица — меняет
+    /// шаблон; элементы, сдвинутые осями, сохраняют положение). <paramref name="section"/> — категория улицы.
+    /// </summary>
+    void RequestApplyToLines(RoadTemplate template, string? section);
+
+    /// <summary>
+    /// Применить поперечник и название к выбранной в палитре улице и перестроить. Элементы, сдвинутые
     /// пользователем осями, сохраняют свои профили.
     /// </summary>
     void RequestApply(string roadName, RoadTemplate template);
 
-    /// <summary>Шаблоны библиотеки и ошибки чтения файлов.</summary>
-    (IReadOnlyList<RoadTemplate> Templates, IReadOnlyList<string> Errors) LoadLibrary();
+    /// <summary>Разделы библиотеки и ошибки чтения файлов.</summary>
+    (IReadOnlyList<TemplateSection> Sections, IReadOnlyList<string> Errors) LoadLibrary();
 
-    /// <summary>Сохранить шаблон в пользовательскую библиотеку; возвращает путь к файлу.</summary>
-    string SaveToLibrary(RoadTemplate template);
+    /// <summary>Сохранить шаблон в пользовательскую папку раздела <paramref name="sectionFolder"/>; возвращает путь к файлу.</summary>
+    string SaveToLibrary(RoadTemplate template, string sectionFolder);
 
     /// <summary>Id шаблона, с которым DS_STREET строит новую улицу; <c>null</c> — не задан (берётся первый).</summary>
     string? LoadDefaultTemplateId();
 
     /// <summary>Запомнить шаблон улицы по умолчанию.</summary>
     void SaveDefaultTemplate(string templateId);
+
+    /// <summary>Показать окно редактора поперечника.</summary>
+    void ShowEditor(TemplateEditorViewModel editor);
 }

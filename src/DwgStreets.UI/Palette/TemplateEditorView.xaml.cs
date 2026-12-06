@@ -6,7 +6,7 @@ using System.Windows.Data;
 
 namespace DwgStreets.UI.Palette;
 
-/// <summary>Палитра: редактор шаблона поперечника. Вся логика — в <see cref="TemplateEditorViewModel"/>.</summary>
+/// <summary>Редактор поперечника (содержимое окна). Вся логика — в <see cref="TemplateEditorViewModel"/>.</summary>
 public partial class TemplateEditorView : UserControl
 {
     public TemplateEditorView()

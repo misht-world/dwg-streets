@@ -24,68 +24,12 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="10">
 
-            <!-- Улица -->
-            <TextBlock Text="Улица" Style="{StaticResource Header}" Margin="0,0,0,4" />
+            <!-- Шаблон -->
             <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Выбрать ось…" Command="{Binding PickRoadCommand}" Margin="4,0,0,0" />
-                <TextBlock Text="{Binding AxisInfo}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="#555" />
-            </DockPanel>
-            <DockPanel Margin="0,4,0,0">
-                <TextBlock Text="Название" Width="70" VerticalAlignment="Center" />
-                <TextBox Text="{Binding RoadName, UpdateSourceTrigger=PropertyChanged}" />
-            </DockPanel>
-
-            <!-- Шаблоны улиц: щелчок — шаблон к выбранной улице -->
-            <DockPanel Margin="0,10,0,4">
-                <Button DockPanel.Dock="Right" Content="По умолчанию" Command="{Binding SetDefaultCommand}" Margin="4,0,0,0"
-                        ToolTip="С этим шаблоном DS_STREET строит новую улицу" />
-                <TextBlock Text="Шаблоны улиц" FontWeight="SemiBold" Foreground="#34495E" VerticalAlignment="Center" />
-            </DockPanel>
-            <ListBox ItemsSource="{Binding Tiles}" SelectedItem="{Binding SelectedTile}" BorderThickness="0" Background="Transparent"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                <ListBox.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel />
-                    </ItemsPanelTemplate>
-                </ListBox.ItemsPanel>
-                <ListBox.ItemTemplate>
-                    <DataTemplate>
-                        <StackPanel Width="140" Margin="1,2" ToolTip="{Binding Tip}">
-                            <Border BorderBrush="#BBB" BorderThickness="0.5" Background="White" HorizontalAlignment="Left">
-                                <ItemsControl ItemsSource="{Binding Preview}" Height="16">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Width="{Binding Width}" Background="{Binding Color}" />
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </Border>
-                            <DockPanel Margin="0,2,0,0">
-                                <TextBlock DockPanel.Dock="Right" Text="★" Foreground="#D4AC0D" Margin="2,0,0,0"
-                                           Visibility="{Binding IsDefault, Converter={StaticResource Visible}}" />
-                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontSize="11" />
-                            </DockPanel>
-                        </StackPanel>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
-
-            <!-- Поперечник -->
-            <TextBlock Text="Поперечник улицы" Style="{StaticResource Header}" />
-            <DockPanel Margin="0,0,0,0">
                 <TextBlock Text="Имя" Width="70" VerticalAlignment="Center" />
                 <TextBox Text="{Binding TemplateName, UpdateSourceTrigger=PropertyChanged}" />
             </DockPanel>
-            <DockPanel Margin="0,4,0,0">
-                <TextBlock Text="Id" Width="70" VerticalAlignment="Center" />
-                <CheckBox DockPanel.Dock="Right" Content="Симметричный" IsChecked="{Binding Symmetric}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                <TextBox Text="{Binding TemplateId, UpdateSourceTrigger=PropertyChanged}" />
-            </DockPanel>
+            <CheckBox Margin="70,6,0,0" Content="Симметричный" IsChecked="{Binding Symmetric}" />
             <DockPanel Margin="0,4,0,0" ToolTip="Минимальный радиус кривых оси для этой улицы. DS_RADII предлагает его по умолчанию и предупреждает о меньших. Пусто — не задан.">
                 <TextBlock Text="Мин. R оси" Width="70" VerticalAlignment="Center" />
                 <StackPanel Orientation="Horizontal">
@@ -183,10 +127,15 @@
 
             <!-- Ошибки и действия -->
             <TextBlock Text="{Binding ErrorText}" Foreground="#C0392B" TextWrapping="Wrap" Margin="0,6,0,0" />
-            <WrapPanel Margin="0,8,0,0">
-                <Button Content="Применить к оси" Command="{Binding ApplyCommand}" FontWeight="SemiBold" Padding="12,3" />
-                <Button Content="Сохранить в библиотеку" Command="{Binding SaveTemplateCommand}" />
-            </WrapPanel>
+            <Button Content="Применить к улице" Command="{Binding ApplyCommand}" FontWeight="SemiBold" Padding="12,3"
+                    HorizontalAlignment="Left" Margin="0,8,0,0"
+                    Visibility="{Binding IsStreet, Converter={StaticResource Visible}}" />
+            <DockPanel Margin="0,8,0,0">
+                <Button DockPanel.Dock="Right" Content="Сохранить" Command="{Binding SaveTemplateCommand}" Margin="4,0,0,0"
+                        ToolTip="В библиотеку, в выбранный раздел (своя копия в %APPDATA%\DwgStreets\templates)" />
+                <TextBlock Text="В раздел" Width="70" VerticalAlignment="Center" />
+                <ComboBox ItemsSource="{Binding Sections}" SelectedItem="{Binding Section}" DisplayMemberPath="Name" />
+            </DockPanel>
             <TextBlock Text="Есть неприменённые изменения" Foreground="#D35400" Margin="0,4,0,0"
                        Visibility="{Binding IsDirty, Converter={StaticResource Visible}}" />
             <TextBlock Text="{Binding Status}" Foreground="#555" TextWrapping="Wrap" Margin="0,4,0,0" />

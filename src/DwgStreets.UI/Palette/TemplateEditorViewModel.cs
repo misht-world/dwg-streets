@@ -4,57 +4,14 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
 using DwgStreets.Core.Model;
+using DwgStreets.Core.Serialization;
 using DwgStreets.UI.Mvvm;
 
 namespace DwgStreets.UI.Palette;
 
-/// <summary>Прямоугольник схемы поперечника.</summary>
-public sealed record PreviewItem(double Width, string Color, string Label, bool IsAxis)
-{
-    /// <summary>
-    /// Схема шаблона шириной <paramref name="width"/> px: левая сторона слева (снаружи → ось), ось 2 px,
-    /// правая сторона (ось → наружу). Ширины — из элементов шаблона в масштабе.
-    /// </summary>
-    public static IReadOnlyList<PreviewItem> Of(RoadTemplate t, double width)
-    {
-        var result = new List<PreviewItem>();
-        var total = t.TotalWidth;
-        if (!(total > 0))
-        {
-            return result;
-        }
-
-        var scale = (width - 2) / total;
-        foreach (var e in t.On(Side.Left).Reverse())
-        {
-            result.Add(new PreviewItem(e.TotalWidth * scale, Labels.ColorOf(e.Type), Labels.Of(e.Type), false));
-        }
-
-        result.Add(new PreviewItem(2, "#C0392B", "Ось", true));
-        foreach (var e in t.On(Side.Right))
-        {
-            result.Add(new PreviewItem(e.TotalWidth * scale, Labels.ColorOf(e.Type), Labels.Of(e.Type), false));
-        }
-
-        return result;
-    }
-}
-
-/// <summary>Плитка шаблона улицы: схема поперечника, имя, отметка «по умолчанию».</summary>
-public sealed record TemplateTile(RoadTemplate Template, IReadOnlyList<PreviewItem> Preview, bool IsDefault)
-{
-    /// <summary>Ширина схемы на плитке, px.</summary>
-    public const double PreviewWidth = 136;
-
-    public string Name => Template.Name;
-
-    public string Tip => string.Format(CultureInfo.InvariantCulture, "{0} — {1:0.##} м", Template.Name, Template.TotalWidth)
-        + (IsDefault ? "\nПо умолчанию для DS_STREET" : string.Empty);
-}
-
 /// <summary>
-/// Палитра улицы: плитки шаблонов (щелчок — шаблон к выбранной улице), кнопка «По умолчанию» (шаблон для
-/// DS_STREET) и редактор поперечника. Правки поперечника копятся локально и уходят в чертёж по «Применить».
+/// Окно «Поперечник»: редактор шаблона. Для улицы (<see cref="StreetName"/> задан) — «Применить к улице»;
+/// всегда — «Сохранить в библиотеку» в выбранный раздел. Правки копятся локально до нажатия кнопки.
 /// </summary>
 public sealed class TemplateEditorViewModel : Observable
 {
@@ -62,72 +19,67 @@ public sealed class TemplateEditorViewModel : Observable
     public const double PreviewWidth = 300;
 
     private readonly IPaletteHost _host;
-    private string _roadName = string.Empty;
-    private string _axisInfo = "Ось не выбрана";
-    private bool _hasAxis;
-    private string _templateId = "custom";
-    private string _templateName = "Новый шаблон";
+    private readonly Action? _onSaved;
+    private string _originalId = "custom";
+    private string _originalName = string.Empty;
+    private string _templateName = string.Empty;
     private bool _symmetric = true;
     private string _minAxisRadius = string.Empty;
     private int _sideIndex;
     private ElementViewModel? _selected;
     private bool _isDirty;
     private string _status = string.Empty;
-    private RoadTemplate? _selectedLibraryTemplate;
-    private string? _defaultId;
+    private TemplateSection? _section;
 
-    public TemplateEditorViewModel(IPaletteHost host)
+    /// <param name="host">Связь с AutoCAD.</param>
+    /// <param name="template">Шаблон, который правится.</param>
+    /// <param name="sections">Разделы библиотеки для сохранения.</param>
+    /// <param name="section">Раздел, предлагаемый для сохранения (имя).</param>
+    /// <param name="streetName">Улица, поперечник которой правится; <c>null</c> — шаблон библиотеки.</param>
+    /// <param name="onSaved">Вызывается после сохранения в библиотеку (палитра перечитывает её).</param>
+    public TemplateEditorViewModel(
+        IPaletteHost host,
+        RoadTemplate template,
+        IReadOnlyList<TemplateSection> sections,
+        string? section = null,
+        string? streetName = null,
+        Action? onSaved = null)
     {
         _host = host;
+        _onSaved = onSaved;
+        StreetName = streetName;
+        Sections = sections.Where(s => s.Folder.Length > 0).ToList();
+        _section = Sections.FirstOrDefault(s => s.Name == section) ?? Sections.FirstOrDefault();
         Left.CollectionChanged += (_, e) => OnCollectionChanged(e);
         Right.CollectionChanged += (_, e) => OnCollectionChanged(e);
 
-        PickRoadCommand = new RelayCommand(_ => _host.RequestPickRoad());
-        ApplyCommand = new RelayCommand(_ => Apply(), _ => HasAxis && Errors.Count == 0);
+        ApplyCommand = new RelayCommand(_ => Apply(), _ => IsStreet && Errors.Count == 0);
         AddElementCommand = new RelayCommand(p => AddElement(p is ElementType t ? t : ElementType.Carriageway));
         RemoveElementCommand = new RelayCommand(_ => RemoveSelected(), _ => Selected is not null);
         MoveUpCommand = new RelayCommand(_ => Move(-1), _ => CanMove(-1));
         MoveDownCommand = new RelayCommand(_ => Move(1), _ => CanMove(1));
         AddLaneCommand = new RelayCommand(_ => Selected?.AddLane(), _ => Selected?.IsCarriageway == true);
         RemoveLaneCommand = new RelayCommand(p => RemoveLane(p as LaneViewModel), _ => Selected?.Lanes.Count > 1);
-        LoadTemplateCommand = new RelayCommand(_ => LoadTemplate(SelectedLibraryTemplate!), _ => SelectedLibraryTemplate is not null);
-        SaveTemplateCommand = new RelayCommand(_ => SaveTemplate(), _ => Errors.Count == 0);
-        RefreshLibraryCommand = new RelayCommand(_ => RefreshLibrary());
-        SetDefaultCommand = new RelayCommand(_ => SetDefault(), _ => SelectedLibraryTemplate is { } t && t.Id != _defaultId);
+        SaveTemplateCommand = new RelayCommand(_ => SaveTemplate(), _ => Errors.Count == 0 && Section is not null);
 
-        _defaultId = _host.LoadDefaultTemplateId();
-        RefreshLibrary();
-        if ((Library.FirstOrDefault(t => t.Id == _defaultId) ?? Library.FirstOrDefault()) is { } first)
-        {
-            LoadTemplate(first);
-            IsDirty = false;
-        }
+        LoadTemplate(template);
+        IsDirty = false;
     }
 
-    /// <summary>Плитки шаблонов библиотеки.</summary>
-    public ObservableCollection<TemplateTile> Tiles { get; } = new();
+    /// <summary>Улица, поперечник которой правится; <c>null</c> — шаблон библиотеки.</summary>
+    public string? StreetName { get; }
 
-    public RelayCommand SetDefaultCommand { get; }
+    public bool IsStreet => StreetName is not null;
 
-    /// <summary>
-    /// Плитка текущего шаблона. Выбор плитки пользователем загружает шаблон и, если выбрана ось, сразу применяет его.
-    /// </summary>
-    public TemplateTile? SelectedTile
+    public string Title => IsStreet ? $"Поперечник — {StreetName}" : $"Шаблон — {_originalName}";
+
+    /// <summary>Разделы библиотеки, куда можно сохранить шаблон.</summary>
+    public IReadOnlyList<TemplateSection> Sections { get; }
+
+    public TemplateSection? Section
     {
-        get => Tiles.FirstOrDefault(t => ReferenceEquals(t.Template, SelectedLibraryTemplate));
-        set
-        {
-            if (value is null || ReferenceEquals(value.Template, SelectedLibraryTemplate) && !IsDirty)
-            {
-                return;
-            }
-
-            LoadTemplate(value.Template);
-            if (HasAxis && Errors.Count == 0)
-            {
-                Apply();
-            }
-        }
+        get => _section;
+        set => Set(ref _section, value);
     }
 
     public IReadOnlyList<Choice<ElementType>> ElementTypes => Labels.ElementTypes;
@@ -138,11 +90,7 @@ public sealed class TemplateEditorViewModel : Observable
 
     public ObservableCollection<ElementViewModel> Right { get; } = new();
 
-    public ObservableCollection<RoadTemplate> Library { get; } = new();
-
     public ObservableCollection<PreviewItem> Preview { get; } = new();
-
-    public RelayCommand PickRoadCommand { get; }
 
     public RelayCommand ApplyCommand { get; }
 
@@ -158,47 +106,10 @@ public sealed class TemplateEditorViewModel : Observable
 
     public RelayCommand RemoveLaneCommand { get; }
 
-    public RelayCommand LoadTemplateCommand { get; }
-
     public RelayCommand SaveTemplateCommand { get; }
 
-    public RelayCommand RefreshLibraryCommand { get; }
-
-    public string RoadName
-    {
-        get => _roadName;
-        set
-        {
-            if (Set(ref _roadName, value))
-            {
-                IsDirty = true;
-            }
-        }
-    }
-
-    public string AxisInfo
-    {
-        get => _axisInfo;
-        private set => Set(ref _axisInfo, value);
-    }
-
-    public bool HasAxis
-    {
-        get => _hasAxis;
-        private set => Set(ref _hasAxis, value);
-    }
-
-    public string TemplateId
-    {
-        get => _templateId;
-        set
-        {
-            if (Set(ref _templateId, value))
-            {
-                OnTemplateChanged();
-            }
-        }
-    }
+    /// <summary>Id: прежний, пока имя не изменено; новое имя — новый шаблон с id из имени.</summary>
+    public string TemplateId => TemplateName.Trim() == _originalName ? _originalId : TemplateLibrary.IdFromName(TemplateName);
 
     public string TemplateName
     {
@@ -275,18 +186,6 @@ public sealed class TemplateEditorViewModel : Observable
         set => Set(ref _selected, value);
     }
 
-    public RoadTemplate? SelectedLibraryTemplate
-    {
-        get => _selectedLibraryTemplate;
-        set
-        {
-            if (Set(ref _selectedLibraryTemplate, value))
-            {
-                Raise(nameof(SelectedTile));
-            }
-        }
-    }
-
     public bool IsDirty
     {
         get => _isDirty;
@@ -313,53 +212,21 @@ public sealed class TemplateEditorViewModel : Observable
     }
 
     public RoadTemplate ToTemplate() => new(
-        TemplateId.Trim(),
+        TemplateId,
         TemplateName.Trim(),
         Left.Select(e => e.ToModel()).ToArray(),
         Symmetric ? null : Right.Select(e => e.ToModel()).ToArray(),
         Symmetric)
     {
-        // Нечисло — 0: шаблон не пройдёт проверку («радиус должен быть больше 0»), применение заблокируется.
+        // Нечисло — 0: шаблон не пройдёт проверку («радиус должен быть больше 0»), кнопки заблокируются.
         MinAxisRadius = string.IsNullOrWhiteSpace(MinAxisRadius) ? null
             : double.TryParse(MinAxisRadius.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var r) ? r : 0,
     };
 
-    /// <summary>Ось выбрана в чертеже: дорога (или <c>null</c>, если на оси ещё нет модели).</summary>
-    public void LoadRoad(string axisInfo, Street? road)
-    {
-        HasAxis = true;
-        AxisInfo = axisInfo;
-        if (road is not null)
-        {
-            _roadName = road.Name;
-            Raise(nameof(RoadName));
-            LoadTemplate(road.Template);
-            Status = "Загружен поперечник улицы.";
-        }
-        else
-        {
-            if (string.IsNullOrWhiteSpace(_roadName))
-            {
-                _roadName = "Улица";
-                Raise(nameof(RoadName));
-            }
-
-            Status = "На оси ещё нет улицы — щелчок по плитке или «Применить» создаст её.";
-        }
-
-        IsDirty = false;
-    }
-
-    /// <summary>Шаблон применён в чертеже.</summary>
-    public void MarkApplied(string message)
-    {
-        IsDirty = false;
-        Status = message;
-    }
-
     public void LoadTemplate(RoadTemplate template)
     {
-        _templateId = template.Id;
+        _originalId = template.Id;
+        _originalName = template.Name;
         _templateName = template.Name;
         _symmetric = template.Symmetric;
         _minAxisRadius = template.MinAxisRadius is { } r ? r.ToString("0.###", CultureInfo.InvariantCulture) : string.Empty;
@@ -376,14 +243,13 @@ public sealed class TemplateEditorViewModel : Observable
         }
 
         _sideIndex = 0;
-        Raise(nameof(TemplateId));
         Raise(nameof(TemplateName));
+        Raise(nameof(Title));
         Raise(nameof(Symmetric));
         Raise(nameof(MinAxisRadius));
         Raise(nameof(SideIndex));
         Raise(nameof(Current));
         Selected = Left.FirstOrDefault();
-        SelectedLibraryTemplate = Library.FirstOrDefault(t => t.Id == template.Id);
         OnTemplateChanged();
     }
 
@@ -435,54 +301,6 @@ public sealed class TemplateEditorViewModel : Observable
         return target >= 0 && target < Current.Count;
     }
 
-    public void RefreshLibrary()
-    {
-        var (templates, errors) = _host.LoadLibrary();
-        Library.Clear();
-        foreach (var t in templates)
-        {
-            Library.Add(t);
-        }
-
-        SelectedLibraryTemplate = Library.FirstOrDefault(t => t.Id == TemplateId) ?? Library.FirstOrDefault();
-        RebuildTiles();
-        if (errors.Count > 0)
-        {
-            Status = "Не прочитаны: " + string.Join("; ", errors);
-        }
-    }
-
-    private void SetDefault()
-    {
-        if (SelectedLibraryTemplate is not { } template)
-        {
-            return;
-        }
-
-        try
-        {
-            _host.SaveDefaultTemplate(template.Id);
-            _defaultId = template.Id;
-            RebuildTiles();
-            Status = $"«{template.Name}» — шаблон по умолчанию для новых улиц (DS_STREET).";
-        }
-        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
-        {
-            Status = "Не удалось сохранить: " + ex.Message;
-        }
-    }
-
-    private void RebuildTiles()
-    {
-        Tiles.Clear();
-        foreach (var t in Library)
-        {
-            Tiles.Add(new TemplateTile(t, PreviewItem.Of(t, TemplateTile.PreviewWidth), t.Id == (_defaultId ?? Library.FirstOrDefault()?.Id)));
-        }
-
-        Raise(nameof(SelectedTile));
-    }
-
     private void RemoveLane(LaneViewModel? lane)
     {
         if (lane is not null && Selected is { IsCarriageway: true } e && e.Lanes.Count > 1)
@@ -493,17 +311,22 @@ public sealed class TemplateEditorViewModel : Observable
 
     private void Apply()
     {
-        var name = string.IsNullOrWhiteSpace(RoadName) ? "Улица" : RoadName.Trim();
-        _host.RequestApply(name, ToTemplate());
+        _host.RequestApply(StreetName!, ToTemplate());
+        IsDirty = false;
+        Status = "Применено к улице.";
     }
 
     private void SaveTemplate()
     {
         try
         {
-            var file = _host.SaveToLibrary(ToTemplate());
-            Status = "Шаблон сохранён: " + file;
-            RefreshLibrary();
+            var template = ToTemplate();
+            var file = _host.SaveToLibrary(template, Section!.Folder);
+            _originalId = template.Id;
+            _originalName = template.Name;
+            Raise(nameof(Title));
+            Status = $"Сохранено в «{Section.Name}»: {file}";
+            _onSaved?.Invoke();
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
         {
@@ -524,18 +347,14 @@ public sealed class TemplateEditorViewModel : Observable
     private void OnTemplateChanged()
     {
         IsDirty = true;
-        RebuildPreview();
-        Raise(nameof(Errors));
-        Raise(nameof(ErrorText));
-        Raise(nameof(WidthInfo));
-    }
-
-    private void RebuildPreview()
-    {
         Preview.Clear();
         foreach (var item in PreviewItem.Of(ToTemplate(), PreviewWidth))
         {
             Preview.Add(item);
         }
+
+        Raise(nameof(Errors));
+        Raise(nameof(ErrorText));
+        Raise(nameof(WidthInfo));
     }
 }

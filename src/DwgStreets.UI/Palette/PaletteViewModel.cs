@@ -1,0 +1,197 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Linq;
+using DwgStreets.Core.Model;
+using DwgStreets.Core.Serialization;
+using DwgStreets.UI.Mvvm;
+
+namespace DwgStreets.UI.Palette;
+
+/// <summary>Плитка шаблона: схема поперечника, имя, отметка «по умолчанию».</summary>
+public sealed record TemplateTile(RoadTemplate Template, string Section, IReadOnlyList<PreviewItem> Preview, bool IsDefault)
+{
+    /// <summary>Ширина схемы на плитке, px.</summary>
+    public const double PreviewWidth = 136;
+
+    public string Name => Template.Name;
+
+    public string Tip => string.Format(CultureInfo.InvariantCulture, "{0} — {1:0.##} м\nЩелчок — применить к линиям", Template.Name, Template.TotalWidth);
+
+    public string DefaultTip => IsDefault ? "Шаблон по умолчанию для DS_STREET" : "Сделать шаблоном по умолчанию для DS_STREET";
+}
+
+/// <summary>Раздел библиотеки в палитре.</summary>
+public sealed record SectionView(string Name, IReadOnlyList<TemplateTile> Tiles)
+{
+    public bool IsEmpty => Tiles.Count == 0;
+}
+
+/// <summary>
+/// Палитра: выбранная улица (название, поперечник, «Изменить поперечник…») и библиотека шаблонов по разделам.
+/// Щелчок по плитке — шаблон к линиям; ☆ на плитке — шаблон по умолчанию для DS_STREET.
+/// </summary>
+public sealed class PaletteViewModel : Observable
+{
+    /// <summary>Ширина схемы поперечника улицы, px.</summary>
+    public const double PreviewWidth = 300;
+
+    private readonly IPaletteHost _host;
+    private IReadOnlyList<TemplateSection> _library = Array.Empty<TemplateSection>();
+    private string? _defaultId;
+    private Street? _street;
+    private string _axisInfo = "Улица не выбрана";
+    private string _roadName = string.Empty;
+    private string _status = string.Empty;
+
+    public PaletteViewModel(IPaletteHost host)
+    {
+        _host = host;
+        PickRoadCommand = new RelayCommand(_ => _host.RequestPickRoad());
+        ApplyTileCommand = new RelayCommand(p => ApplyTile(p as TemplateTile), p => p is TemplateTile);
+        SetDefaultCommand = new RelayCommand(p => SetDefault(p as TemplateTile), p => p is TemplateTile { IsDefault: false });
+        EditTileCommand = new RelayCommand(p => EditTile(p as TemplateTile), p => p is TemplateTile);
+        EditStreetCommand = new RelayCommand(_ => EditStreet(), _ => _street is not null);
+        RefreshLibraryCommand = new RelayCommand(_ => RefreshLibrary());
+
+        _defaultId = _host.LoadDefaultTemplateId();
+        RefreshLibrary();
+    }
+
+    public ObservableCollection<SectionView> Sections { get; } = new();
+
+    public ObservableCollection<PreviewItem> StreetPreview { get; } = new();
+
+    public RelayCommand PickRoadCommand { get; }
+
+    public RelayCommand ApplyTileCommand { get; }
+
+    public RelayCommand SetDefaultCommand { get; }
+
+    public RelayCommand EditTileCommand { get; }
+
+    public RelayCommand EditStreetCommand { get; }
+
+    public RelayCommand RefreshLibraryCommand { get; }
+
+    public bool HasStreet => _street is not null;
+
+    public string AxisInfo
+    {
+        get => _axisInfo;
+        private set => Set(ref _axisInfo, value);
+    }
+
+    /// <summary>Название улицы; изменение сразу записывается в чертёж.</summary>
+    public string RoadName
+    {
+        get => _roadName;
+        set
+        {
+            var name = value.Trim();
+            if (_street is null || name.Length == 0 || name == _street.Name)
+            {
+                Raise(nameof(RoadName));
+                return;
+            }
+
+            _roadName = name;
+            _street = _street with { Name = name };
+            _host.RequestApply(name, _street.Template);
+            Raise(nameof(RoadName));
+        }
+    }
+
+    public string StreetTemplateInfo => _street is null
+        ? string.Empty
+        : string.Format(CultureInfo.InvariantCulture, "{0} · {1:0.##} м", _street.Template.Name, _street.Template.TotalWidth);
+
+    public string Status
+    {
+        get => _status;
+        set => Set(ref _status, value);
+    }
+
+    /// <summary>Улица выбрана в чертеже (или <c>null</c>, если на линии нет улицы).</summary>
+    public void LoadRoad(string axisInfo, Street? street)
+    {
+        _street = street;
+        _roadName = street?.Name ?? string.Empty;
+        AxisInfo = street is null ? axisInfo + " — не улица" : axisInfo;
+        StreetPreview.Clear();
+        if (street is not null)
+        {
+            foreach (var item in PreviewItem.Of(street.Template, PreviewWidth))
+            {
+                StreetPreview.Add(item);
+            }
+        }
+
+        Status = street is null ? "Щёлкните шаблон в библиотеке и выберите эту линию — она станет улицей." : string.Empty;
+        Raise(nameof(HasStreet));
+        Raise(nameof(RoadName));
+        Raise(nameof(StreetTemplateInfo));
+    }
+
+    public void RefreshLibrary()
+    {
+        var (sections, errors) = _host.LoadLibrary();
+        _library = sections;
+        var defaultId = _defaultId ?? sections.SelectMany(s => s.Templates).FirstOrDefault()?.Id;
+        Sections.Clear();
+        foreach (var s in sections)
+        {
+            Sections.Add(new SectionView(
+                s.Name,
+                s.Templates.Select(t => new TemplateTile(t, s.Name, PreviewItem.Of(t, TemplateTile.PreviewWidth), t.Id == defaultId)).ToList()));
+        }
+
+        Status = errors.Count > 0 ? "Не прочитаны: " + string.Join("; ", errors) : Status;
+    }
+
+    private void ApplyTile(TemplateTile? tile)
+    {
+        if (tile is not null)
+        {
+            Status = $"«{tile.Name}»: выберите линии в чертеже.";
+            _host.RequestApplyToLines(tile.Template, tile.Section);
+        }
+    }
+
+    private void SetDefault(TemplateTile? tile)
+    {
+        if (tile is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _host.SaveDefaultTemplate(tile.Template.Id);
+            _defaultId = tile.Template.Id;
+            RefreshLibrary();
+            Status = $"«{tile.Name}» — шаблон по умолчанию для новых улиц (DS_STREET).";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            Status = "Не удалось сохранить: " + ex.Message;
+        }
+    }
+
+    private void EditTile(TemplateTile? tile)
+    {
+        if (tile is not null)
+        {
+            _host.ShowEditor(new TemplateEditorViewModel(_host, tile.Template, _library, tile.Section, onSaved: RefreshLibrary));
+        }
+    }
+
+    private void EditStreet()
+    {
+        if (_street is not null)
+        {
+            _host.ShowEditor(new TemplateEditorViewModel(_host, _street.Template, _library, _street.CategoryId, _street.Name, RefreshLibrary));
+        }
+    }
+}

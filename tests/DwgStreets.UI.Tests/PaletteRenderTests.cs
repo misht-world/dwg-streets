@@ -24,11 +24,14 @@ public class PaletteRenderTests
         {
             try
             {
-                var host = new FakeHost();
-                var vm = new TemplateEditorViewModel(host);
-                vm.LoadRoad("Ось 2A3F · 142.83 м", new Core.Model.Street("id", "ул. Новая", host.Templates[1]));
-                vm.Selected = vm.Left[1];
-                Render(vm, "palette.png");
+                var host = new FakeHost { DefaultId = "four" };
+                var vm = new PaletteViewModel(host);
+                vm.LoadRoad("Ось 2A3F · 142.8 м", Core.Model.StreetTemplates.NewStreet("id", "ул. Новая", host.Templates[1]));
+                Render(new PaletteView { DataContext = vm }, "palette.png");
+
+                var editor = new TemplateEditorViewModel(host, host.Templates[1], host.LoadLibrary().Sections, "Магистральные", "ул. Новая");
+                editor.Selected = editor.Left[1];
+                Render(new TemplateEditorView { DataContext = editor }, "editor.png");
             }
             catch (Exception ex)
             {
@@ -40,8 +43,6 @@ public class PaletteRenderTests
         thread.Join();
         Assert.Null(error);
     }
-
-    private static void Render(TemplateEditorViewModel vm, string name) => Render(new TemplateEditorView { DataContext = vm }, name);
 
     private static void Render(FrameworkElement view, string name)
     {

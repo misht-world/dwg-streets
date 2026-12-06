@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Linq;
 using DwgStreets.Core.Model;
+using DwgStreets.Core.Serialization;
 using DwgStreets.UI.Palette;
 
 namespace DwgStreets.UI.Tests;
@@ -27,23 +29,39 @@ internal sealed class FakeHost : IPaletteHost
 
     public (string Name, RoadTemplate Template)? Applied { get; private set; }
 
-    public List<RoadTemplate> Saved { get; } = new();
+    public (RoadTemplate Template, string? Section)? AppliedToLines { get; private set; }
+
+    public List<(RoadTemplate Template, string Folder)> Saved { get; } = new();
+
+    public List<TemplateEditorViewModel> Editors { get; } = new();
+
+    public string? DefaultId { get; set; }
 
     public void RequestPickRoad() => PickRequests++;
 
+    public void RequestApplyToLines(RoadTemplate template, string? section) => AppliedToLines = (template, section);
+
     public void RequestApply(string roadName, RoadTemplate template) => Applied = (roadName, template);
 
-    public (IReadOnlyList<RoadTemplate> Templates, IReadOnlyList<string> Errors) LoadLibrary() => (Templates, new List<string>());
-
-    public string? DefaultId { get; set; }
+    /// <summary>Магистральные — «четыре», местные — «две» и сохранённые, проезды — пусто.</summary>
+    public (IReadOnlyList<TemplateSection> Sections, IReadOnlyList<string> Errors) LoadLibrary() => (
+        new[]
+        {
+            new TemplateSection("Магистральные", "1 Магистральные", new[] { Templates[1] }),
+            new TemplateSection("Местные", "2 Местные", new[] { Templates[0] }.Concat(Saved.Where(s => s.Folder == "2 Местные").Select(s => s.Template)).ToList()),
+            new TemplateSection("Проезды", "3 Проезды", new RoadTemplate[0]),
+        },
+        new List<string>());
 
     public string? LoadDefaultTemplateId() => DefaultId;
 
     public void SaveDefaultTemplate(string templateId) => DefaultId = templateId;
 
-    public string SaveToLibrary(RoadTemplate template)
+    public string SaveToLibrary(RoadTemplate template, string sectionFolder)
     {
-        Saved.Add(template);
-        return "C:\\fake\\" + template.Id + ".json";
+        Saved.Add((template, sectionFolder));
+        return "C:\\fake\\" + sectionFolder + "\\" + template.Id + ".json";
     }
+
+    public void ShowEditor(TemplateEditorViewModel editor) => Editors.Add(editor);
 }
