@@ -7,19 +7,28 @@ using DwgStreets.Core.Serialization;
 namespace DwgStreets.Acad.Storage;
 
 /// <summary>
-/// Модель дороги в Extension Dictionary полилинии-оси: XRecord "SF_ROAD" с JSON, порезанным на куски.
+/// Модель улицы в Extension Dictionary основной оси: XRecord "DS_STREET" с JSON, порезанным на куски.
+/// Модели прототипа v1 (XRecord "SF_ROAD") не читаются: сообщение и пропуск.
 /// </summary>
-internal static class RoadStorage
+internal static class StreetStorage
 {
-    public const string Key = "SF_ROAD";
+    public const string Key = "DS_STREET";
+
+    /// <summary>Ключ модели дороги прототипа v1.</summary>
+    public const string PrototypeKey = "SF_ROAD";
 
     /// <summary>Длина куска строки в XRecord (с запасом к ограничению DXF на строку).</summary>
     private const int ChunkLength = 1000;
 
     private const int TextCode = 300;
 
-    /// <summary>Есть ли у объекта модель дороги (без разбора JSON).</summary>
-    public static bool HasRoad(Transaction tr, DBObject obj)
+    /// <summary>Есть ли у объекта модель улицы (без разбора JSON).</summary>
+    public static bool HasRoad(Transaction tr, DBObject obj) => Has(tr, obj, Key);
+
+    /// <summary>Ось дороги прототипа v1.</summary>
+    public static bool HasPrototype(Transaction tr, DBObject obj) => Has(tr, obj, PrototypeKey);
+
+    private static bool Has(Transaction tr, DBObject obj, string key)
     {
         if (obj.ExtensionDictionary.IsNull)
         {
@@ -27,7 +36,7 @@ internal static class RoadStorage
         }
 
         var dict = (DBDictionary)tr.GetObject(obj.ExtensionDictionary, OpenMode.ForRead, openErased: true);
-        return dict.Contains(Key);
+        return dict.Contains(key);
     }
 
     /// <summary>Модель дороги или <c>null</c>, если её нет. Ошибки разбора — <see cref="JsonException"/>.</summary>

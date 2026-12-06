@@ -174,7 +174,7 @@ internal static class Network
             var axis = (Polyline)tr.GetObject(id, OpenMode.ForRead);
             try
             {
-                if (RoadStorage.Read(tr, axis) is not { } road || RoadBuilder.IsCopy(axis, road))
+                if (StreetStorage.Read(tr, axis) is not { } road || RoadBuilder.IsCopy(axis, road))
                 {
                     continue;
                 }

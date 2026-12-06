@@ -2,6 +2,7 @@
 // Незаданные ключи берутся по умолчанию. Тип линии ищется в acadiso.lin / acad.lin; если не найден — Continuous.
 {
   "Road":        { "name": "DS_STREET",        "color": 7,  "linetype": "Continuous" },
+  "Axes":        { "name": "DS_AXES",        "color": 4,  "linetype": "DASHDOT" },
   "Carriageway": { "name": "DS_CARRIAGEWAY", "color": 7,  "linetype": "Continuous" },
   "Lane":        { "name": "DS_LANE",        "color": 8,  "linetype": "DASHED" },
   "LaneBus":     { "name": "DS_LANE_BUS",    "color": 30, "linetype": "DASHED" },

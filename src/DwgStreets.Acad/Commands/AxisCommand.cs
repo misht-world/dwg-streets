@@ -228,7 +228,7 @@ public sealed class AxisCommand
         using var tr = doc.Database.TransactionManager.StartOpenCloseTransaction();
         try
         {
-            return tr.GetObject(axisId, OpenMode.ForRead) is Polyline axis ? Storage.RoadStorage.Read(tr, axis)?.Template.MinAxisRadius : null;
+            return tr.GetObject(axisId, OpenMode.ForRead) is Polyline axis ? Storage.StreetStorage.Read(tr, axis)?.Template.MinAxisRadius : null;
         }
         catch (Core.Serialization.JsonException)
         {

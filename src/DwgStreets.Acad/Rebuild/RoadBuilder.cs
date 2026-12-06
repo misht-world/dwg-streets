@@ -30,24 +30,53 @@ internal static class RoadBuilder
     {
         var db = axis.Database;
         var isCopy = IsCopy(axis, road);
+        Street? previous = null;
         if (isCopy)
         {
-            road = road with { Id = Guid.NewGuid().ToString("D"), OutputBlockHandle = null };
+            // Копия улицы получает свои оси элементов; оси оригинала не трогаются.
+            road = ElementAxes.Unlinked(road with { Id = Guid.NewGuid().ToString("D"), OutputBlockHandle = null });
             junctions = null;
+        }
+        else
+        {
+            previous = TryRead(tr, axis);
         }
 
         road = road with { AxisHandle = axis.Handle.ToString() };
 
         var path = GeometryConvert.ToPath2(axis);
+        var warnings = new List<string>();
+        road = ElementAxisWriter.Sync(tr, axis, path, road, previous, config, warnings);
         var geometry = RoadGenerator.Generate(path, road);
+        warnings.AddRange(geometry.Warnings);
         var curves = junctions is null ? geometry.Curves : JunctionGeometry.TrimRoad(road.Id, geometry.Curves, junctions.ToList());
 
         var handle = OutputBlock.Write(tr, db, axis.OwnerId, road.OutputBlockHandle, curves, axis.Elevation, config, road.AxisHandle);
         road = road with { OutputBlockHandle = handle };
-        RoadStorage.Write(tr, axis, road);
-        return new BuildResult(road, geometry.Warnings, isCopy);
+        StreetStorage.Write(tr, axis, road);
+        return new BuildResult(road, warnings, isCopy);
     }
 
-    /// <summary>Удаляет вставку и содержимое блока дороги (при стирании оси).</summary>
-    public static void RemoveOutput(Transaction tr, Database db, Street road) => OutputBlock.Remove(tr, db, road.OutputBlockHandle);
+    /// <summary>Записанная модель; не читается — <c>null</c>.</summary>
+    private static Street? TryRead(Transaction tr, Polyline axis)
+    {
+        try
+        {
+            return StreetStorage.Read(tr, axis);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Удаляет план улицы и оси её элементов (при стирании основной оси).</summary>
+    public static void RemoveOutput(Transaction tr, Database db, Polyline axis, Street road)
+    {
+        OutputBlock.Remove(tr, db, road.OutputBlockHandle);
+        foreach (var e in road.Elements)
+        {
+            ElementAxisWriter.Erase(tr, db, e.AxisHandle, axis.Handle.ToString());
+        }
+    }
 }

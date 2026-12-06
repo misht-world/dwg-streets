@@ -4,6 +4,7 @@ using System.Linq;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.EditorInput;
 using Autodesk.AutoCAD.Runtime;
+using DwgStreets.Acad.Layers;
 using DwgStreets.Acad.Rebuild;
 using DwgStreets.Acad.Storage;
 using DwgStreets.Core.Model;
@@ -13,10 +14,13 @@ using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 
 namespace DwgStreets.Acad.Commands;
 
-/// <summary>DS_STREET — сделать полилинию осью дороги; DS_REBUILD — перестроить.</summary>
+/// <summary>
+/// DS_STREET — полилиния → улица по шаблону по умолчанию, без вопросов (шаблон и поперечник меняются в палитре);
+/// DS_REBUILD — перестроить; DS_AXES — показать / скрыть оси элементов.
+/// </summary>
 public sealed class RoadCommands
 {
-    [CommandMethod("DWGSTREETS", "DS_STREET", CommandFlags.Modal)]
+    [CommandMethod("DWGSTREETS", "DS_STREET", CommandFlags.Modal | CommandFlags.UsePickSet)]
     public void Street()
     {
         var doc = AcApp.DocumentManager.MdiActiveDocument;
@@ -26,32 +30,63 @@ public sealed class RoadCommands
         }
 
         var ed = doc.Editor;
-        var picked = AxisPicker.Pick(doc, "\nВыберите полилинию оси: ");
+        var picked = AxisPicker.Pick(doc, "\nВыберите полилинию оси улицы: ");
         if (picked is null)
         {
             return;
         }
 
-        var template = TemplatePicker.Pick(ed);
+        using (var tr = doc.Database.TransactionManager.StartOpenCloseTransaction())
+        {
+            var polyline = (Polyline)tr.GetObject(picked.Id, OpenMode.ForRead);
+            if (AxisTag.Read(polyline) is not null)
+            {
+                ed.WriteMessage("\nЭто ось элемента улицы. Выберите основную ось.");
+                return;
+            }
+
+            if (StreetStorage.HasRoad(tr, polyline))
+            {
+                ed.WriteMessage("\nЭто уже улица. Шаблон и поперечник меняются в палитре (DS_PALETTE).");
+                return;
+            }
+        }
+
+        var library = Templates.Load();
+        foreach (var error in library.Errors)
+        {
+            ed.WriteMessage("\nШаблон пропущен: " + error);
+        }
+
+        var template = PresetStore.Load(m => ed.WriteMessage(m)).DefaultTemplate(library.Templates);
         if (template is null)
         {
+            ed.WriteMessage($"\nНет шаблонов. Положите *.json в {DataPaths.UserTemplates}.");
             return;
         }
 
-        var nameResult = ed.GetString(new PromptStringOptions("\nНазвание улицы <Улица>: ") { AllowSpaces = true });
-        if (nameResult.Status is not (PromptStatus.OK or PromptStatus.None))
-        {
-            return;
-        }
-
-        var name = string.IsNullOrWhiteSpace(nameResult.StringResult) ? "Улица" : nameResult.StringResult.Trim();
-        var result = RoadService.Assign(doc, picked.Id, existing => existing is null
-            ? new Street(Guid.NewGuid().ToString("D"), name, template)
-            : existing with { Name = name, Template = template });
+        var result = RoadService.Assign(doc, picked.Id, _ => StreetTemplates.NewStreet(Guid.NewGuid().ToString("D"), "Улица", template));
         if (result is not null)
         {
-            ed.WriteMessage($"\nДорога «{result.Street.Name}»: шаблон «{template.Name}». Правка оси перестраивает план автоматически.");
+            ed.WriteMessage($"\nУлица по шаблону «{template.Name}». Шаблон и поперечник — в палитре (DS_PALETTE); правка любой оси перестраивает план.");
         }
+    }
+
+    [CommandMethod("DWGSTREETS", "DS_AXES", CommandFlags.Modal)]
+    public void Axes()
+    {
+        var doc = AcApp.DocumentManager.MdiActiveDocument;
+        if (doc is null)
+        {
+            return;
+        }
+
+        var config = LayerManager.LoadConfig(m => doc.Editor.WriteMessage(m));
+        using var tr = doc.Database.TransactionManager.StartTransaction();
+        var layer = (LayerTableRecord)tr.GetObject(LayerManager.Ensure(tr, doc.Database, config.Axes), OpenMode.ForWrite);
+        layer.IsOff = !layer.IsOff;
+        tr.Commit();
+        doc.Editor.WriteMessage(layer.IsOff ? "\nОси элементов скрыты." : "\nОси элементов показаны.");
     }
 
     [CommandMethod("DWGSTREETS", "DS_REBUILD", CommandFlags.Modal | CommandFlags.UsePickSet)]

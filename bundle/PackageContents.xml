@@ -24,6 +24,7 @@
         <Command Global="DS_HELLO" Local="DS_HELLO" />
         <Command Global="DS_STREET" Local="DS_STREET" />
         <Command Global="DS_REBUILD" Local="DS_REBUILD" />
+        <Command Global="DS_AXES" Local="DS_AXES" />
         <Command Global="DS_PALETTE" Local="DS_PALETTE" />
         <Command Global="DS_TEMPLATE" Local="DS_TEMPLATE" />
         <Command Global="DS_RADII" Local="DS_RADII" />
@@ -44,6 +45,7 @@
         <Command Global="DS_HELLO" Local="DS_HELLO" />
         <Command Global="DS_STREET" Local="DS_STREET" />
         <Command Global="DS_REBUILD" Local="DS_REBUILD" />
+        <Command Global="DS_AXES" Local="DS_AXES" />
         <Command Global="DS_PALETTE" Local="DS_PALETTE" />
         <Command Global="DS_TEMPLATE" Local="DS_TEMPLATE" />
         <Command Global="DS_RADII" Local="DS_RADII" />

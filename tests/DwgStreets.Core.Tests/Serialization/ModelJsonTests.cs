@@ -173,6 +173,7 @@ public class ModelJsonTests
         Assert.Equal(2, config[OutputLayer.Lane].Color);
         Assert.Equal("DASHED", config[OutputLayer.Lane].Linetype);
         Assert.Equal("DS_STREET", config.Road.Name);
+        Assert.Equal("DS_AXES", config.Axes.Name);
         Assert.Throws<JsonException>(() => LayerConfig.Parse("{\"Lanes\":{}}"));
 
         var shipped = LayerConfig.Parse(File.ReadAllText(Path.Combine(Snapshot.RepoRoot(), "data", "layers.json")));

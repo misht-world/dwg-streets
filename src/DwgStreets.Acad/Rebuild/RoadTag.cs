@@ -19,15 +19,7 @@ internal static class RoadTag
             return;
         }
 
-        var apps = (RegAppTable)tr.GetObject(db.RegAppTableId, OpenMode.ForRead);
-        if (!apps.Has(App))
-        {
-            apps.UpgradeOpen();
-            var record = new RegAppTableRecord { Name = App };
-            apps.Add(record);
-            tr.AddNewlyCreatedDBObject(record, true);
-        }
-
+        EnsureApp(tr, db);
         if (!reference.IsWriteEnabled)
         {
             reference.UpgradeOpen();
@@ -37,6 +29,19 @@ internal static class RoadTag
             new TypedValue((int)DxfCode.ExtendedDataRegAppName, App),
             new TypedValue((int)DxfCode.ExtendedDataAsciiString, Kind),
             new TypedValue((int)DxfCode.ExtendedDataAsciiString, axisHandle));
+    }
+
+    /// <summary>Зарегистрировать приложение XData в чертеже.</summary>
+    public static void EnsureApp(Transaction tr, Database db)
+    {
+        var apps = (RegAppTable)tr.GetObject(db.RegAppTableId, OpenMode.ForRead);
+        if (!apps.Has(App))
+        {
+            apps.UpgradeOpen();
+            var record = new RegAppTableRecord { Name = App };
+            apps.Add(record);
+            tr.AddNewlyCreatedDBObject(record, true);
+        }
     }
 
     /// <summary>Handle оси, если вставка — план дороги; иначе <c>null</c>.</summary>

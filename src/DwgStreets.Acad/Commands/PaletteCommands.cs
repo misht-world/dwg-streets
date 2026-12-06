@@ -68,8 +68,8 @@ public sealed class PaletteCommands : IPaletteHost
         }
 
         var result = RoadService.Assign(doc, _axis, existing => existing is null
-            ? new Street(Guid.NewGuid().ToString("D"), pending.Name, pending.Template)
-            : existing with { Name = pending.Name, Template = pending.Template });
+            ? StreetTemplates.NewStreet(Guid.NewGuid().ToString("D"), pending.Name, pending.Template)
+            : StreetTemplates.Reapply(existing with { Name = pending.Name }, pending.Template));
         if (result is not null)
         {
             _vm.MarkApplied(result.Warnings.Count == 0
@@ -144,11 +144,12 @@ public sealed class PaletteCommands : IPaletteHost
         }
 
         using var tr = doc.Database.TransactionManager.StartOpenCloseTransaction();
+        id = RoadService.MainAxisOf(tr, id);
         var axis = (Polyline)tr.GetObject(id, OpenMode.ForRead);
         Street? road = null;
         try
         {
-            road = RoadStorage.Read(tr, axis);
+            road = StreetStorage.Read(tr, axis);
         }
         catch (JsonException ex)
         {

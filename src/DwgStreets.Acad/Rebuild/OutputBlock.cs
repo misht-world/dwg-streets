@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using System.Globalization;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Geometry;
+using DwgStreets.Acad.Convert;
 using DwgStreets.Acad.Layers;
 using DwgStreets.Core.Generation;
 using DwgStreets.Core.Geometry;
@@ -93,15 +93,8 @@ internal static class OutputBlock
 
     public static BlockReference? Find(Transaction tr, Database db, string? handle)
     {
-        if (string.IsNullOrEmpty(handle)
-            || !long.TryParse(handle, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var value)
-            || !db.TryGetObjectId(new Handle(value), out var id)
-            || id.IsNull || id.IsErased)
-        {
-            return null;
-        }
-
-        return tr.GetObject(id, OpenMode.ForRead) as BlockReference;
+        var id = Handles.Find(db, handle);
+        return id.IsNull ? null : tr.GetObject(id, OpenMode.ForRead) as BlockReference;
     }
 
     private static Polyline ToPolyline(Path2 path, double elevation)

@@ -26,6 +26,7 @@ public static class CommandIcons
         ["DS_STREET"] = RoadIcon,
         ["DS_PALETTE"] = PaletteIcon,
         ["DS_REBUILD"] = RebuildIcon,
+        ["DS_AXES"] = AxesIcon,
         ["DS_RADII"] = AxisIcon,
         ["DS_JUNCTION"] = JunctionIcon,
     };
@@ -72,6 +73,11 @@ public static class CommandIcons
     private static DrawingGroup RebuildIcon() => Group(
         Stroke(Blue, 3, "M 25,11 A 10,10 0 1 0 26,19"),
         Fill(Blue, "M 20,11 L 28,11 L 28,3 Z"));
+
+    private static DrawingGroup AxesIcon() => Group(
+        Fill(Road, "M 0,12 L 32,12 L 32,20 L 0,20 Z"),
+        Stroke(RoadDark, 1.5, "M 0,16 L 32,16"),
+        Stroke(Blue, 1.5, "M 0,6 L 10,6 L 16,3 L 32,3 M 0,26 L 32,26", dashed: true));
 
     private static DrawingGroup AxisIcon() => Group(
         Stroke(Red, 2, "M 3,26 L 12,26 A 10,10 0 0 0 20,22 L 29,6"),

@@ -4,8 +4,10 @@ using System.Linq;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.EditorInput;
+using DwgStreets.Acad.Convert;
 using DwgStreets.Acad.Layers;
 using DwgStreets.Acad.Storage;
+using DwgStreets.Core.Generation;
 using DwgStreets.Core.Geometry;
 using DwgStreets.Core.Model;
 using DwgStreets.Core.Serialization;
@@ -18,14 +20,23 @@ namespace DwgStreets.Acad.Rebuild;
 /// </summary>
 internal static class RoadService
 {
-    /// <summary>Перестроить дороги по id осей (и узлы, в которые они входят). Сообщения — в командную строку.</summary>
+    /// <summary>
+    /// Перестроить улицы по изменённым осям — основным и вспомогательным (и узлы, в которые они входят).
+    /// Основная ось → оси элементов заново из профилей. Ось элемента → обратная проекция в профиль; если в том же
+    /// пакете менялась и основная ось, главнее она. Копия оси элемента отвязывается (или стирается, если скопирована
+    /// и основная ось: копия улицы строит свои оси). Сообщения — в командную строку.
+    /// </summary>
     public static void Rebuild(Document doc, IEnumerable<ObjectId> axisIds)
     {
         var ed = doc.Editor;
+        var db = doc.Database;
         var config = LayerManager.LoadConfig(m => ed.WriteMessage(m));
         using var pause = RoadWatcher.Pause();
-        using var tr = doc.Database.TransactionManager.StartTransaction();
-        var targets = new List<(Polyline Axis, Street Street)>();
+        using var tr = db.TransactionManager.StartTransaction();
+        var mains = new Dictionary<ObjectId, (Polyline Axis, Street Street)>();
+        var edits = new Dictionary<ObjectId, Dictionary<string, Path2>>();
+        var copies = new List<(Polyline Axis, AxisLink Link)>();
+        var prototypes = 0;
         foreach (var id in axisIds.Distinct())
         {
             if (id.IsNull || id.IsErased || tr.GetObject(id, OpenMode.ForRead) is not Polyline axis)
@@ -39,21 +50,134 @@ internal static class RoadService
                 continue;
             }
 
-            try
+            if (StreetStorage.HasRoad(tr, axis))
             {
-                if (RoadStorage.Read(tr, axis) is { } road)
+                try
                 {
-                    targets.Add((axis, road));
+                    mains[id] = (axis, StreetStorage.Read(tr, axis)!);
                 }
+                catch (JsonException ex)
+                {
+                    ed.WriteMessage($"\nDwgStreets: ось {axis.Handle}: {ex.Message}");
+                }
+
+                continue;
             }
-            catch (JsonException ex)
+
+            if (StreetStorage.HasPrototype(tr, axis))
             {
-                ed.WriteMessage($"\nDwgStreets: ось {axis.Handle}: {ex.Message}");
+                prototypes++;
+                continue;
+            }
+
+            if (AxisTag.Read(axis) is not { } link)
+            {
+                continue;
+            }
+
+            var mainId = Handles.Find(db, link.MainHandle);
+            var element = ReadStreet(tr, mainId)?.Elements.FirstOrDefault(e => e.Id == link.ElementId);
+            if (element is null)
+            {
+                AxisTag.Remove(axis);
+                ed.WriteMessage($"\nDwgStreets: ось {axis.Handle} — элемента улицы больше нет, связь снята.");
+            }
+            else if (element.AxisHandle != axis.Handle.ToString())
+            {
+                copies.Add((axis, link));
+            }
+            else
+            {
+                try
+                {
+                    if (!edits.TryGetValue(mainId, out var drawn))
+                    {
+                        drawn = new Dictionary<string, Path2>(StringComparer.Ordinal);
+                        edits[mainId] = drawn;
+                    }
+
+                    drawn[element.Id] = GeometryConvert.ToPath2(axis);
+                }
+                catch (GeometryException ex)
+                {
+                    ed.WriteMessage($"\nDwgStreets: ось элемента {axis.Handle}: {ex.Message}");
+                }
             }
         }
 
-        Network.Rebuild(tr, doc.Database, ed, config, targets);
+        foreach (var pair in edits.Where(p => !mains.ContainsKey(p.Key)))
+        {
+            var main = (Polyline)tr.GetObject(pair.Key, OpenMode.ForRead);
+            var street = StreetStorage.Read(tr, main)!;
+            try
+            {
+                var warnings = new List<string>();
+                street = ElementAxes.ApplyEdits(GeometryConvert.ToPath2(main), street, pair.Value, warnings);
+                foreach (var w in warnings)
+                {
+                    ed.WriteMessage($"\nDwgStreets: «{street.Name}»: {w}");
+                }
+            }
+            catch (GeometryException ex)
+            {
+                ed.WriteMessage($"\nDwgStreets: ось {main.Handle}: {ex.Message}");
+            }
+
+            mains[pair.Key] = (main, street);
+        }
+
+        var copiedStreets = new HashSet<string>(mains.Values.Where(m => RoadBuilder.IsCopy(m.Axis, m.Street)).Select(m => m.Street.AxisHandle!));
+        foreach (var (axis, link) in copies)
+        {
+            if (copiedStreets.Contains(link.MainHandle))
+            {
+                axis.UpgradeOpen();
+                axis.Erase();
+            }
+            else
+            {
+                AxisTag.Remove(axis);
+                ed.WriteMessage($"\nDwgStreets: копия оси элемента ({axis.Handle}) — связь с улицей снята, это обычная полилиния.");
+            }
+        }
+
+        if (prototypes > 0)
+        {
+            ed.WriteMessage($"\nDwgStreets: осей прототипа v1 — {prototypes}: модель SF_ROAD не поддерживается, пропущено.");
+        }
+
+        Network.Rebuild(tr, db, ed, config, mains.Values.ToList());
         tr.Commit();
+    }
+
+    /// <summary>Основная ось для выбранной полилинии: сама она или, если это ось элемента, основная ось её улицы.</summary>
+    public static ObjectId MainAxisOf(Transaction tr, ObjectId id)
+    {
+        if (id.IsNull || tr.GetObject(id, OpenMode.ForRead) is not Polyline polyline || AxisTag.Read(polyline) is not { } link)
+        {
+            return id;
+        }
+
+        var main = Handles.Find(id.Database, link.MainHandle);
+        return main.IsNull ? id : main;
+    }
+
+    /// <summary>Модель улицы основной оси <paramref name="mainId"/>; нет или не читается — <c>null</c>.</summary>
+    private static Street? ReadStreet(Transaction tr, ObjectId mainId)
+    {
+        if (mainId.IsNull || tr.GetObject(mainId, OpenMode.ForRead) is not Polyline main)
+        {
+            return null;
+        }
+
+        try
+        {
+            return StreetStorage.Read(tr, main);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Создать дорогу на оси или заменить её модель (шаблон, участки, события); узлы дороги перестраиваются.</summary>
@@ -67,7 +191,7 @@ internal static class RoadService
         Street? existing = null;
         try
         {
-            existing = RoadStorage.Read(tr, axis);
+            existing = StreetStorage.Read(tr, axis);
         }
         catch (JsonException ex)
         {
@@ -88,16 +212,19 @@ internal static class RoadService
     }
 
     /// <summary>
-    /// Удалить результат стёртых осей (сама модель остаётся в стёртой оси — для Undo).
-    /// Узлы, в которые входили эти дороги, и остальные их дороги перестраиваются.
+    /// Стёртые оси. Основная — удаляются план и оси элементов (модель остаётся в стёртой оси — для Undo); узлы,
+    /// в которые входила улица, и их остальные улицы перестраиваются. Ось элемента — элемент удаляется из улицы.
     /// </summary>
     public static void RemoveOutputs(Document doc, IEnumerable<ObjectId> erasedAxisIds)
     {
         var ed = doc.Editor;
+        var db = doc.Database;
         var config = LayerManager.LoadConfig(m => ed.WriteMessage(m));
         using var pause = RoadWatcher.Pause();
-        using var tr = doc.Database.TransactionManager.StartTransaction();
+        using var tr = db.TransactionManager.StartTransaction();
         var erasedRoads = new HashSet<string>();
+        var erasedMains = new HashSet<string>(StringComparer.Ordinal);
+        var erasedElements = new List<(Polyline Axis, AxisLink Link)>();
         foreach (var id in erasedAxisIds.Distinct())
         {
             if (id.IsNull || tr.GetObject(id, OpenMode.ForRead, openErased: true) is not Polyline axis || !axis.IsErased)
@@ -105,12 +232,19 @@ internal static class RoadService
                 continue;
             }
 
+            if (AxisTag.Read(axis) is { } link)
+            {
+                erasedElements.Add((axis, link));
+                continue;
+            }
+
             try
             {
-                if (RoadStorage.Read(tr, axis) is { } road)
+                if (StreetStorage.Read(tr, axis) is { } road && !RoadBuilder.IsCopy(axis, road))
                 {
-                    RoadBuilder.RemoveOutput(tr, doc.Database, road);
+                    RoadBuilder.RemoveOutput(tr, db, axis, road);
                     erasedRoads.Add(road.Id);
+                    erasedMains.Add(axis.Handle.ToString());
                 }
             }
             catch (JsonException)
@@ -119,9 +253,28 @@ internal static class RoadService
             }
         }
 
+        var targets = new Dictionary<ObjectId, (Polyline Axis, Street Street)>();
+        foreach (var (axis, link) in erasedElements.Where(e => !erasedMains.Contains(e.Link.MainHandle)))
+        {
+            var mainId = Handles.Find(db, link.MainHandle);
+            var street = targets.TryGetValue(mainId, out var t) ? t.Street : ReadStreet(tr, mainId);
+            if (street is null || !street.Elements.Any(e => e.Id == link.ElementId && e.AxisHandle == axis.Handle.ToString()))
+            {
+                continue;
+            }
+
+            targets[mainId] = ((Polyline)tr.GetObject(mainId, OpenMode.ForRead), ElementAxes.Without(street, new[] { link.ElementId }));
+        }
+
+        // Сначала улицы без стёртых элементов (модель записывается), потом узлы вокруг стёртых улиц.
+        if (targets.Count > 0)
+        {
+            Network.Rebuild(tr, db, ed, config, targets.Values.ToList());
+        }
+
         if (erasedRoads.Count > 0)
         {
-            Network.RebuildAround(tr, doc.Database, ed, config, erasedRoads);
+            Network.RebuildAround(tr, db, ed, config, erasedRoads);
         }
 
         tr.Commit();
@@ -136,7 +289,7 @@ internal static class RoadService
         foreach (ObjectId id in space)
         {
             if (id.ObjectClass.IsDerivedFrom(Autodesk.AutoCAD.Runtime.RXObject.GetClass(typeof(Polyline)))
-                && RoadStorage.HasRoad(tr, tr.GetObject(id, OpenMode.ForRead)))
+                && StreetStorage.HasRoad(tr, tr.GetObject(id, OpenMode.ForRead)))
             {
                 result.Add(id);
             }
@@ -150,7 +303,7 @@ internal static class RoadService
     {
         if (result.IsCopy)
         {
-            ed.WriteMessage($"\nDwgStreets: копия оси — создана новая дорога «{result.Street.Name}».");
+            ed.WriteMessage($"\nDwgStreets: копия оси — создана новая улица «{result.Street.Name}».");
         }
 
         foreach (var w in result.Warnings)

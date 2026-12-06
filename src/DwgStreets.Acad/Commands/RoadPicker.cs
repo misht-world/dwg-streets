@@ -19,11 +19,11 @@ internal sealed record PickedRoad(ObjectId AxisId, Street Street, CoreAlignment 
 /// <summary>Выбор дороги: по оси или по её плану (блоку результата).</summary>
 internal static class RoadPicker
 {
-    public static PickedRoad? Pick(Document doc, string prompt = "\nВыберите ось дороги или её план: ")
+    public static PickedRoad? Pick(Document doc, string prompt = "\nВыберите ось улицы или её план: ")
     {
         var ed = doc.Editor;
         var options = new PromptEntityOptions(prompt);
-        options.SetRejectMessage("\nНужна ось дороги (полилиния) или план дороги (блок).");
+        options.SetRejectMessage("\nНужна ось улицы (полилиния) или план улицы (блок).");
         options.AddAllowedClass(typeof(Polyline), true);
         options.AddAllowedClass(typeof(BlockReference), true);
         var picked = ed.GetEntity(options);
@@ -32,8 +32,8 @@ internal static class RoadPicker
             return null;
         }
 
-        var axisId = picked.ObjectId;
         using var tr = doc.Database.TransactionManager.StartOpenCloseTransaction();
+        var axisId = RoadService.MainAxisOf(tr, picked.ObjectId);
         var entity = tr.GetObject(picked.ObjectId, OpenMode.ForRead);
         if (entity is BlockReference block)
         {
@@ -42,7 +42,7 @@ internal static class RoadPicker
             {
                 try
                 {
-                    return RoadStorage.Read(tr, tr.GetObject(id, OpenMode.ForRead))?.OutputBlockHandle == handle;
+                    return StreetStorage.Read(tr, tr.GetObject(id, OpenMode.ForRead))?.OutputBlockHandle == handle;
                 }
                 catch (JsonException)
                 {
@@ -59,7 +59,7 @@ internal static class RoadPicker
         try
         {
             var axis = (Polyline)tr.GetObject(axisId, OpenMode.ForRead);
-            var road = RoadStorage.Read(tr, axis);
+            var road = StreetStorage.Read(tr, axis);
             if (road is null)
             {
                 ed.WriteMessage("\nЭто не ось дороги. Сначала DS_STREET.");

@@ -45,7 +45,8 @@ internal static class LayerManager
         return (layers, Ensure(tr, db, config.Road));
     }
 
-    private static ObjectId Ensure(Transaction tr, Database db, LayerStyle style)
+    /// <summary>Id слоя по стилю; если слоя нет — создаётся.</summary>
+    public static ObjectId Ensure(Transaction tr, Database db, LayerStyle style)
     {
         var table = (LayerTable)tr.GetObject(db.LayerTableId, OpenMode.ForRead);
         var name = style.Name;

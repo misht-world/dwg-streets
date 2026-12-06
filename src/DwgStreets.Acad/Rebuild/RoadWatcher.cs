@@ -8,7 +8,7 @@ using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 namespace DwgStreets.Acad.Rebuild;
 
 /// <summary>
-/// «Живая» модель (SPEC §3.3): правка, копия или стирание оси → id в очередь «грязных»; перестроение — после команды
+/// «Живая» модель (SPEC v2 §5): правка, копия или стирание оси (основной или оси элемента) → id в очередь «грязных»; перестроение — после команды
 /// (CommandEnded) или в простое (правки из палитры свойств без команды). Во время команды и drag ничего не считается.
 /// После U / UNDO / REDO очередь сбрасывается: отмена сама восстанавливает и ось, и блок.
 /// </summary>
@@ -64,7 +64,7 @@ internal static class RoadWatcher
 
     private static void OnObjectModified(object? sender, ObjectEventArgs e)
     {
-        if (_paused > 0 || _undoInProgress || e.DBObject is not Polyline pl || pl.ExtensionDictionary.IsNull)
+        if (_paused > 0 || _undoInProgress || e.DBObject is not Polyline pl || !IsTracked(pl))
         {
             return;
         }
@@ -94,7 +94,7 @@ internal static class RoadWatcher
 
     private static void OnObjectErased(object? sender, ObjectErasedEventArgs e)
     {
-        if (_paused > 0 || _undoInProgress || e.DBObject is not Polyline pl || pl.ExtensionDictionary.IsNull)
+        if (_paused > 0 || _undoInProgress || e.DBObject is not Polyline pl || !IsTracked(pl))
         {
             return;
         }
@@ -104,6 +104,9 @@ internal static class RoadWatcher
             (e.Erased ? q.Erased : q.Modified).Add(pl.ObjectId);
         }
     }
+
+    /// <summary>Основная ось (модель в словаре расширений) или ось элемента (метка XData).</summary>
+    private static bool IsTracked(Polyline pl) => !pl.ExtensionDictionary.IsNull || AxisTag.Read(pl) is not null;
 
     private static void OnCommandFinished(Document doc, string command)
     {

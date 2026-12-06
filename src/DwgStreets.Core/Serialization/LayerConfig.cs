@@ -16,6 +16,9 @@ public sealed class LayerConfig
     /// <summary>Слой вставки блока дороги (не входит в <see cref="OutputLayer"/>).</summary>
     public const string RoadKey = "Road";
 
+    /// <summary>Слой вспомогательных осей элементов (скрывается командой DS_AXES).</summary>
+    public const string AxesKey = "Axes";
+
     private readonly Dictionary<string, LayerStyle> _styles;
 
     private LayerConfig(Dictionary<string, LayerStyle> styles)
@@ -28,6 +31,8 @@ public sealed class LayerConfig
     public LayerStyle this[OutputLayer layer] => _styles[layer.ToString()];
 
     public LayerStyle Road => _styles[RoadKey];
+
+    public LayerStyle Axes => _styles[AxesKey];
 
     public static LayerConfig Parse(string json)
     {
@@ -59,6 +64,7 @@ public sealed class LayerConfig
     private static Dictionary<string, LayerStyle> Defaults() => new(StringComparer.Ordinal)
     {
         [RoadKey] = new("DS_STREET", 7, "Continuous"),
+        [AxesKey] = new("DS_AXES", 4, "DASHDOT"),
         [nameof(OutputLayer.Carriageway)] = new("DS_CARRIAGEWAY", 7, "Continuous"),
         [nameof(OutputLayer.Lane)] = new("DS_LANE", 8, "DASHED"),
         [nameof(OutputLayer.LaneBus)] = new("DS_LANE_BUS", 30, "DASHED"),
