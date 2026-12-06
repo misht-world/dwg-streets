@@ -71,6 +71,7 @@ internal sealed class FakeHost : IPaletteHost
         new ElementTemplate("extra_lane", "Доп. полоса", AttachKind.ExtraLane, 3.5, 30, 30, null, NeighborMode.Displace, Justification.Center),
         new ElementTemplate("pocket", "Карман", AttachKind.Pocket, 2.75, 20, 10, 20, NeighborMode.FillGreen, Justification.Center),
         new ElementTemplate("stop_platform", "Площадка", AttachKind.Platform, 4, 0, 0, 20, NeighborMode.Wrap, Justification.Center),
+        new ElementTemplate("side_road", "Боковой проезд", AttachKind.SideRoad, 7, 0, 0, null, NeighborMode.Wrap, Justification.Center) { Island = 3, TurnoutAngle = 145 },
     };
 
     public ElementTemplate? Adding { get; private set; }

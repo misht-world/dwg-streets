@@ -102,6 +102,19 @@ public class SideRoadTests
     }
 
     [Fact]
+    public void WidthIsTheRoadsAndTheIslandStays()
+    {
+        var street = StreetTemplates.NewStreet("s", "", SampleTemplates.FourLane());
+        var road = SideRoad().Create(street, Side.Right, 200, 50, 150);
+        Assert.Equal(7, ElementEdits.WidthOf(road));
+        var wider = ElementEdits.Resized(road, 8);
+        Assert.Equal(8, ElementEdits.WidthOf(wider));
+        Near.Equal(11, wider.Profile.Points.Max(p => p.Offset));
+        var cs = CrossSection.Build(AttachedTests.With(street, wider), 200);
+        Near.Equal(3, cs.Right.Single(s => s.Type == ElementType.Median && s.Attr.ElementId == road.Id).Width.At(100));
+    }
+
+    [Fact]
     public void ExitFromADecelerationLane()
     {
         // Полоса торможения 20…190, проезд 80…170 отходит от её кромки.

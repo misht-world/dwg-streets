@@ -41,12 +41,10 @@
 5. `DS_JUNCTION` → «Создать» → первая улица → вторая → Enter → радиус → перекрёсток с закруглениями.
 6. Палитра `DS_PALETTE`: библиотека шаблонов по разделам — щелчок по шаблону, выбрать линии; «Изменить поперечник…» у выбранной улицы.
 
-7. Доп. полоса и карман: палитра → «Элементы» (или `DS_ADD`) → щелчки у кромки проезжей части.
+7. Доп. полоса, карман, площадка остановки, боковой проезд: палитра → «Элементы» (или `DS_ADD`) → щелчки у кромки
+   проезжей части.
 
-Боковые проезды и примыкания были в прототипе `0.4.0-beta.2` (ветка `v1-prototype`);
-в SPEC v2 они появятся заново как элементы со своими осями.
-
-Что проверить по пунктам — [manual-tests.md](manual-tests.md), разделы «Этап 1» и «Этап 2». Как должно выглядеть —
+Что проверить по пунктам — [manual-tests.md](manual-tests.md), разделы «Этап 1», «Этап 2», «Этап 3». Как должно выглядеть —
 картинки `tests/snapshots/*.svg` в репозитории (открываются в браузере).
 
 ## Установка из исходников (для разработки)
@@ -67,9 +65,9 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 2. В папке репозитория: `powershell -ExecutionPolicy Bypass -File scripts\install.ps1` — сборка и установка в
    `%APPDATA%\Autodesk\ApplicationPlugins\DwgStreets.bundle` (старая версия заменяется).
 3. Запустить AutoCAD: в сообщении о загрузке среди команд есть `DS_ADD`, на ленте — панель «Элементы».
-4. Пройти [manual-tests.md](manual-tests.md), «Этап 2» (и «Этап 1», если ещё не пройден). Замечания — туда же.
+4. Пройти [manual-tests.md](manual-tests.md), «Этап 2» и «Этап 3» (и «Этап 1», если ещё не пройден). Замечания — туда же.
 5. Как должно выглядеть — `tests/snapshots/*.svg` в браузере: `street_extra_lane`, `street_pocket`,
-   `junction_turn_lane`, `axis_fillet`.
+   `street_stop_platform`, `street_side_road`, `junction_turn_lane`, `axis_fillet`.
 6. Автотесты (без AutoCAD): `dotnet test DwgStreets.sln`.
 
 Вернуть прежнюю версию: закрыть AutoCAD → `git switch --detach origin/main` → `scripts\install.ps1` →

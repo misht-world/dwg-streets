@@ -47,7 +47,8 @@ public static class ElementEdits
     public static Street SetWidth(Street street, string id, double width) => Update(street, id, e => Resized(e, width));
 
     /// <summary>
-    /// Элемент новой ширины. Присоединённый — профиль ширины масштабируется (отгоны те же). Обычный — центр на месте.
+    /// Элемент новой ширины. Присоединённый — профиль ширины масштабируется (отгоны те же); у бокового проезда
+    /// ширина — проезжей части, островок прежний. Обычный — центр на месте.
     /// </summary>
     public static StreetElement Resized(StreetElement e, double width)
     {
@@ -59,7 +60,8 @@ public static class ElementEdits
         if (e.IsAttached)
         {
             var old = e.Profile.Points.Max(p => p.Offset);
-            var k = old > Tolerance.Eps ? width / old : 1;
+            var island = e.Attach == AttachKind.SideRoad ? Math.Max(0, old - e.Element.TotalWidth) : 0;
+            var k = old > Tolerance.Eps ? (width + island) / old : 1;
             var profile = new OffsetProfile(e.Profile.Points.Select(p => p with { Offset = p.Offset * k }).ToList(), e.Profile.FromStart, e.Profile.ToEnd);
             return e with { Profile = profile, Element = WithWidth(e.Element, width) };
         }
@@ -68,9 +70,9 @@ public static class ElementEdits
         return resized with { Profile = Shifted(e.Profile, resized.AxisFromCenter - e.AxisFromCenter) };
     }
 
-    /// <summary>Ширина элемента для правки: у присоединённого — полная ширина по профилю.</summary>
+    /// <summary>Ширина элемента для правки: у присоединённого — полная ширина по профилю, у бокового проезда — проезжей части.</summary>
     public static double WidthOf(StreetElement e) =>
-        e.IsAttached ? e.Profile.Points.Max(p => p.Offset) : e.Element.TotalWidth;
+        e.IsAttached && e.Attach != AttachKind.SideRoad ? e.Profile.Points.Max(p => p.Offset) : e.Element.TotalWidth;
 
     private static TemplateElement WithWidth(TemplateElement element, double width)
     {

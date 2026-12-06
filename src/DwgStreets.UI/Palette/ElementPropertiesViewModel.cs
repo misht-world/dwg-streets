@@ -12,7 +12,9 @@ public sealed record ElementTile(ElementTemplate Template)
 {
     public string Name => Template.Name;
 
-    public string Tip => Template.Kind == AttachKind.ExtraLane
+    public string Tip => Template.Kind == AttachKind.SideRoad
+        ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, островок {2:0.##} м, отворот {3:0}°\nЩелчок — две точки у кромки: начало съезда и конец въезда; тротуар и велодорожка огибают", Template.Name, Template.Width, Template.Island, 180 - Template.TurnoutAngle)
+        : Template.Kind == AttachKind.ExtraLane
         ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, отгоны {2:0.#} / {3:0.#} м\nЩелчок — две точки у кромки: начало отгона и конец возврата", Template.Name, Template.Width, Template.TaperIn, Template.TaperOut)
         : Template.Kind == AttachKind.Platform
         ? string.Format(CultureInfo.InvariantCulture, "{0} остановки: {1:0.##} × {2:0.#} м, тротуар и велодорожка огибают\nЩелчок — точка у кромки: начало площадки (в кармане — встанет на стоянку)", Template.Name, Template.Width, Template.Length ?? 0)
@@ -54,6 +56,7 @@ public sealed class ElementPropertiesViewModel : Observable
             AttachKind.ExtraLane => "Доп. полоса",
             AttachKind.Pocket => "Карман",
             AttachKind.Platform => "Площадка",
+            AttachKind.SideRoad => "Боковой проезд",
             _ => Labels.Of(_element.Type),
         },
         _element.Id,

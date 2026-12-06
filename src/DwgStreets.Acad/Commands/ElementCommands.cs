@@ -19,8 +19,9 @@ using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 namespace DwgStreets.Acad.Commands;
 
 /// <summary>
-/// DS_ADD — доп. полоса или карман щелчками у кромки проезжей части (SPEC v2 §3.4). Улица — ближайшая к первой
-/// точке, сторона — по первой точке. Доп. полоса: начало отгона и конец возврата. Карман: начало заезда.
+/// DS_ADD — доп. полоса, карман, площадка остановки или боковой проезд щелчками у кромки проезжей части (SPEC v2 §3.4).
+/// Улица — ближайшая к первой точке, сторона — по первой точке. Доп. полоса: начало отгона и конец возврата; боковой
+/// проезд: начало съезда и конец въезда; карман: начало заезда; площадка: её начало.
 /// </summary>
 public sealed class ElementCommands
 {
@@ -51,6 +52,7 @@ public sealed class ElementCommands
         {
             AttachKind.ExtraLane => $"\n{template.Name}: начало отгона у кромки проезжей части: ",
             AttachKind.Platform => $"\n{template.Name}: начало площадки у кромки (в кармане — щёлкните в нём): ",
+            AttachKind.SideRoad => $"\n{template.Name}: начало съезда у кромки проезжей части: ",
             _ => $"\n{template.Name}: начало заезда у кромки проезжей части: ",
         };
         if (Point(ed, first, null) is not { } p0)
@@ -65,9 +67,12 @@ public sealed class ElementCommands
         }
 
         Vec2? p1 = null;
-        if (template.Kind == AttachKind.ExtraLane)
+        if (template.Kind is AttachKind.ExtraLane or AttachKind.SideRoad)
         {
-            if (Point(ed, $"\n{template.Name}: конец возврата (у конца улицы — до конца без отгона): ", p0) is not { } end)
+            var second = template.Kind == AttachKind.SideRoad
+                ? $"\n{template.Name}: конец въезда (у конца улицы — до конца): "
+                : $"\n{template.Name}: конец возврата (у конца улицы — до конца без отгона): ";
+            if (Point(ed, second, p0) is not { } end)
             {
                 return;
             }

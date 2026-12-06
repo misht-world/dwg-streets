@@ -199,9 +199,13 @@ public sealed class PaletteViewModel : Observable
     {
         if (tile is not null)
         {
-            Status = tile.Template.Kind == AttachKind.ExtraLane
-                ? $"«{tile.Name}»: щёлкните у кромки проезжей части начало отгона, затем конец возврата."
-                : $"«{tile.Name}»: щёлкните у кромки проезжей части начало заезда.";
+            Status = tile.Template.Kind switch
+            {
+                AttachKind.ExtraLane => $"«{tile.Name}»: щёлкните у кромки проезжей части начало отгона, затем конец возврата.",
+                AttachKind.SideRoad => $"«{tile.Name}»: щёлкните у кромки проезжей части начало съезда, затем конец въезда.",
+                AttachKind.Platform => $"«{tile.Name}»: щёлкните у кромки начало площадки (в кармане — в нём).",
+                _ => $"«{tile.Name}»: щёлкните у кромки проезжей части начало заезда.",
+            };
             _host.RequestAddElement(tile.Template);
         }
     }

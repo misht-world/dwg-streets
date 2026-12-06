@@ -129,11 +129,20 @@ public class PaletteViewModelTests
     {
         var host = new FakeHost();
         var vm = new PaletteViewModel(host);
-        Assert.Equal(new[] { "Доп. полоса", "Карман", "Площадка" }, vm.ElementTiles.Select(t => t.Name));
+        Assert.Equal(new[] { "Доп. полоса", "Карман", "Площадка", "Боковой проезд" }, vm.ElementTiles.Select(t => t.Name));
         Assert.Contains("огибают", vm.ElementTiles[2].Tip);
+        Assert.Contains("островок 3 м, отворот 35°", vm.ElementTiles[3].Tip);
+        vm.AddElementCommand.Execute(vm.ElementTiles[3]);
+        Assert.Contains("начало съезда, затем конец въезда", vm.Status);
         vm.AddElementCommand.Execute(vm.ElementTiles[1]);
         Assert.Equal("pocket", host.Adding!.Id);
         Assert.Contains("начало заезда", vm.Status);
+
+        var street = StreetTemplates.NewStreet("s", "", new RoadTemplate("t", "t", new[] { TemplateElement.Carriageway(new Lane(3.5)) }));
+        var road = host.Elements[3].Create(street, Side.Left, 200, 20, 180);
+        vm.LoadRoad("Ось", street with { Elements = street.Elements.Append(road).ToList() }, road.Id);
+        Assert.StartsWith("Боковой проезд", vm.Element!.Title);
+        Assert.Equal("7", vm.Element.Width);
     }
 
     [Fact]
