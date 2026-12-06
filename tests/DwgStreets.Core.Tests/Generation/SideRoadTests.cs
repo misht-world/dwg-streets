@@ -81,7 +81,7 @@ public class SideRoadTests
         Assert.Empty(g.Warnings);
 
         // Тупые углы кромки на съезде и въезде — R 12.
-        Assert.Equal(2, g.Curves.Where(c => c.Layer == OutputLayer.Carriageway).SelectMany(c => c.Path.Segments).OfType<ArcSeg>().Count(a => Math.Abs(a.Radius - 12) < 1e-6));
+        Assert.Equal(2, g.Curves.Where(c => c.Layer == OutputLayer.Carriageway && c.Role == RoadGenerator.Roles.Edge).SelectMany(c => c.Path.Segments).OfType<ArcSeg>().Count(a => Math.Abs(a.Radius - 12) < 1e-6));
 
         // На съезде (островка ещё нет) нет линии между основной проезжей частью и проездом: на 55 м кромки
         // проезжей части — только внешняя кромка проезда.
@@ -136,5 +136,52 @@ public class SideRoadTests
         Assert.Empty(cs.Warnings);
         Near.Equal(-(edge + 3.5), cs.Right.Single(s => s.Type == ElementType.Median && s.Attr.ElementId == road.Id).InnerOffset.At(120));
         Assert.Empty(RoadGenerator.Generate(Straight, street).Warnings);
+    }
+
+    [Fact]
+    public void IslandNoseIsR1TangentToTheEdgeAndInsideTheR12Bend()
+    {
+        // Островок 3 м, съезд 35°: диагональ 3 / sin 35° ≈ 5,2 м короче касательных R 1 и R 12 (≈ 3,2 + 3,8) —
+        // R 1 касается кромки основной проезжей части и изнутри — дуги R 12, которая касается кромки проезда.
+        var street = StreetTemplates.NewStreet("s", "", SampleTemplates.TwoLane());
+        var edge = StreetTemplates.EdgeOf(street.Template, Side.Right);
+        street = AttachedTests.With(street, SideRoad().Create(street, Side.Right, 200, 50, 150));
+        var g = RoadGenerator.Generate(Straight, street);
+        Assert.Empty(g.Warnings);
+
+        var noses = g.Curves.Where(c => c.Role == RoadGenerator.Roles.Cap && c.Path.Segments.Count == 2).ToList();
+        Assert.Equal(2, noses.Count);
+        foreach (var nose in noses)
+        {
+            var (r1, r12) = ((ArcSeg)nose.Path.Segments[0], (ArcSeg)nose.Path.Segments[1]);
+            Near.Equal(1, r1.Radius);
+            Near.Equal(12, r12.Radius);
+            Near.Equal(11, r1.Center.DistanceTo(r12.Center), 1e-6);
+            Assert.True(r1.End.AlmostEquals(r12.Start, 1e-6));
+
+            // Касания: R 1 — кромки основной проезжей части (касательная вдоль оси), R 12 — кромки проезда за островком.
+            Near.Equal(-edge, r1.Start.Y, 1e-6);
+            Near.Equal(0, r1.TangentAt(0).Y, 1e-6);
+            Near.Equal(-(edge + 3), r12.End.Y, 1e-6);
+            Near.Equal(0, r12.TangentAt(r12.Length).Y, 1e-6);
+        }
+    }
+
+    [Fact]
+    public void WideIslandNoseKeepsTheDiagonalBetweenR1AndR12()
+    {
+        // Островок 8 м: диагональ ≈ 13,9 м — обе дуги помещаются, между ними — прямая.
+        var street = StreetTemplates.NewStreet("s", "", SampleTemplates.TwoLane());
+        var wide = SideRoad() with { Island = 8 };
+        street = AttachedTests.With(street, wide.Create(street, Side.Right, 200, 40, 160));
+        var g = RoadGenerator.Generate(Straight, street);
+        var noses = g.Curves.Where(c => c.Role == RoadGenerator.Roles.Cap && c.Path.Segments.Count == 3).ToList();
+        Assert.Equal(2, noses.Count);
+        foreach (var nose in noses)
+        {
+            Near.Equal(1, ((ArcSeg)nose.Path.Segments[0]).Radius);
+            Assert.IsType<LineSeg>(nose.Path.Segments[1]);
+            Near.Equal(12, ((ArcSeg)nose.Path.Segments[2]).Radius);
+        }
     }
 }

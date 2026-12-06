@@ -24,16 +24,16 @@
 <path d="M 635 438.75 L 1040 438.75" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 40 423.75 L 445 423.75" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 635 423.75 L 1040 423.75" fill="none" stroke="#a04000" stroke-width="1"/>
-<path d="M 215.302 535 L 222.443 540 L 477.5 540" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
-<path d="M 602.5 540 L 857.557 540 L 864.698 535" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
-<path d="M 215.302 525 L 477.5 525" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
-<path d="M 602.5 525 L 864.698 525" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 241.361 540 L 477.5 540" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 602.5 540 L 838.639 540" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 218.448 525 L 477.5 525" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 602.5 525 L 861.552 525" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
 <path d="M 40 446.25 L 445 446.25" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 635 446.25 L 1040 446.25" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 40 533.75 L 123.053 533.75 A 50 50 0 0 1 151.732 542.792 L 197.311 574.708 A 50 50 0 0 0 225.99 583.75 L 445 583.75" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 635 583.75 L 854.01 583.75 A 50 50 0 0 0 882.689 574.708 L 928.268 542.792 A 50 50 0 0 1 956.947 533.75 L 1040 533.75" fill="none" stroke="#c0392b" stroke-width="1"/>
-<path d="M 215.302 535 A 5 5 0 0 1 215.302 525" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
-<path d="M 864.698 535 A 5 5 0 0 0 869.698 530 A 5 5 0 0 0 864.698 525" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 218.448 525 A 5 5 0 0 0 216.365 534.545 A 60 60 0 0 0 241.361 540" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 861.552 525 A 5 5 0 0 1 863.635 534.545 A 60 60 0 0 1 838.639 540" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
 <path d="M 606.25 940 L 606.25 635" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 606.25 395 L 606.25 40" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 591.25 940 L 591.25 635" fill="none" stroke="#c0392b" stroke-width="1"/>
