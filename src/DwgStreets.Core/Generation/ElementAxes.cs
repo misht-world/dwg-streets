@@ -110,9 +110,11 @@ public static class ElementAxes
     /// ширина нижележащих присоединённых плюс доля своей ширины (<see cref="StreetElement.OutwardFraction"/>).
     /// </summary>
     private static PiecewiseLinear FromEdge(Street street, StreetElement element, ProfileSpan span, double length) =>
-        element.IsAttached
+        element.Attach == AttachKind.SideRoad
+            ? PiecewiseLinear.Parallel(Attached.Below(street, element, length) + span.Offset, PiecewiseLinear.Constant(element.AxisShift))
+            : element.IsAttached
             ? Attached.Below(street, element, length) + (span.Offset * element.OutwardFraction) + PiecewiseLinear.Constant(element.AxisShift)
-            : Attached.Displacement(street, element.Side, length) + span.Offset;
+            : PiecewiseLinear.Parallel(Attached.Displacement(street, element.Side, length), span.Offset);
 
     /// <summary>Оси всех элементов улицы (id элемента → путь).</summary>
     public static IReadOnlyDictionary<string, Path2> BuildAll(Path2 main, Street street)
@@ -216,11 +218,21 @@ public static class ElementAxes
         var samples = OffsetProfile.Sample(main, drawn);
         if (!element.IsAttached)
         {
+            // Смещение оси — по нормали к сдвигу соседей (обратное к построению по профилю).
             var shift = Attached.Displacement(street, element.Side, length);
-            return OffsetProfile.FromSamples(samples.Select(p => new ProfilePoint(p.S, ((p.Offset - edge) * sign) - shift.At(p.S))), length, tolerance);
+            return OffsetProfile.FromSamples(samples.Select(p => new ProfilePoint(p.S, PiecewiseLinear.ParallelDistance(shift, p.S, (p.Offset - edge) * sign))), length, tolerance);
         }
 
         var below = Attached.Below(street, element, length);
+        if (element.Attach == AttachKind.SideRoad)
+        {
+            // Ось проезда — параллель внешней кромки внутрь на половину ширины: кромка — параллель оси наружу.
+            var axis = new PiecewiseLinear(samples.Select(p => (p.S, ((p.Offset - edge) * sign) - below.At(p.S))));
+            var outer = PiecewiseLinear.Parallel(axis, PiecewiseLinear.Constant(-element.AxisShift));
+            var at = samples.Select(p => p.S).Concat(outer.BreaksWithin(samples[0].S, samples[samples.Count - 1].S)).OrderBy(x => x);
+            return OffsetProfile.FromSamples(at.Select(x => new ProfilePoint(x, Math.Max(0, outer.At(x)))), length, tolerance);
+        }
+
         var f = element.OutwardFraction;
         if (f > 0)
         {

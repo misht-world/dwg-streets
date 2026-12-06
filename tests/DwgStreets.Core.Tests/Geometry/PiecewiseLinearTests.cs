@@ -1,3 +1,4 @@
+using System;
 using DwgStreets.Core.Geometry;
 using Xunit;
 
@@ -76,5 +77,50 @@ public class PiecewiseLinearTests
     {
         var f = new PiecewiseLinear(new[] { (0.0, 1.0), (10.0, 2.0), (20.0, 3.0), (30.0, 3.0), (40.0, 3.0) });
         Assert.Equal(new[] { (0.0, 1.0), (20.0, 3.0) }, f.Points);
+    }
+
+    [Fact]
+    public void ParallelKeepsTheDistanceAcrossASlope()
+    {
+        // Ступень 0 → 10 на 10 м (45°): параллель на 2 — по нормали к каждому куску, углы «в ус».
+        var f = new PiecewiseLinear(new[] { (0.0, 0.0), (10.0, 10.0) });
+        var p = PiecewiseLinear.Parallel(f, PiecewiseLinear.Constant(2));
+        Near.Equal(2, p.At(-5));
+        Near.Equal(12, p.At(20));
+        Near.Equal(5 + (2 * Math.Sqrt(2)), p.At(5));
+
+        // Расстояние от точки параллели до наклонного куска — ровно 2.
+        var y = p.At(5);
+        Near.Equal(2, Math.Abs(y - 5) / Math.Sqrt(2));
+
+        // Углы: пересечение y = 2 с y = x + 2√2 и y = 12 с той же прямой.
+        Near.Equal(2, p.At(2 - (2 * Math.Sqrt(2))));
+        Near.Equal(12, p.At(12 - (2 * Math.Sqrt(2))));
+    }
+
+    [Fact]
+    public void ParallelOfAFlatFunctionIsASumAndJumpsStay()
+    {
+        var f = PiecewiseLinear.Trapezoid(10, 10, 30, 30, 4);
+        var p = PiecewiseLinear.Parallel(f, PiecewiseLinear.Constant(1));
+        Assert.Equal(1, p.Left(10));
+        Assert.Equal(5, p.Right(10));
+        Assert.Equal(5, p.Left(30));
+        Assert.Equal(1, p.Right(30));
+        Assert.Equal(3, PiecewiseLinear.Parallel(PiecewiseLinear.Zero, PiecewiseLinear.Constant(3)).At(7));
+    }
+
+    [Fact]
+    public void ParallelDistanceInvertsParallel()
+    {
+        var f = new PiecewiseLinear(new[] { (0.0, 0.0), (10.0, 7.0), (40.0, 7.0), (50.0, 0.0) });
+        foreach (var d in new[] { -3.5, 0.75, 4.0 })
+        {
+            var p = PiecewiseLinear.Parallel(f, PiecewiseLinear.Constant(d));
+            foreach (var x in new[] { -5.0, 3.0, 9.9, 10.1, 25.0, 45.0, 60.0 })
+            {
+                Near.Equal(d, PiecewiseLinear.ParallelDistance(f, x, p.At(x)), 1e-7);
+            }
+        }
     }
 }

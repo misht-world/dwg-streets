@@ -61,7 +61,7 @@ public class AttachedTests
         // Тротуар R2 сдвинут на ширину полосы, газон и велодорожка — тоже.
         var sidewalk = Of(cs, Side.Right, "R2");
         Near.Equal(-(14.5 + 3.5), sidewalk.InnerOffset.At(100));
-        Near.Equal(-(14.5 + 1.75), sidewalk.InnerOffset.At(65));
+        Near.Equal(-(9 + 1.75 + (5.5 * Math.Sqrt(1 + Math.Pow(3.5 / 30, 2)))), sidewalk.InnerOffset.At(65)); // на отгоне — по нормали
         Near.Equal(-14.5, sidewalk.InnerOffset.At(20));
         Near.Equal(-(9 + 3.5), cs.Right.Single(s => s.Type == ElementType.Green && s.Width.At(100) > 0).InnerOffset.At(100));
 

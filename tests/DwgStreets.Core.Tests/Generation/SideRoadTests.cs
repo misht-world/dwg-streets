@@ -56,6 +56,15 @@ public class SideRoadTests
         Near.Equal(-(edge + 10), sidewalk.InnerOffset.At(100));
         Near.Equal(-(edge + 5), sidewalk.InnerOffset.At(s5));
         Near.Equal(-(edge + 2), sidewalk.InnerOffset.At(40));
+
+        // На наклонном съезде ширины — поперёк кромок, как на прямом участке: проезд 7 м, тротуар — свои 3 м.
+        var cos = 1 / Math.Sqrt(1 + Math.Pow(10 / ramp, 2));
+        double Across(Slot slot, double s) => Math.Abs(slot.OuterOffset.At(s) - slot.InnerOffset.At(s)) * cos;
+        var s93 = 50 + (ramp * 0.93); // островок уже начался
+        Assert.True(island.Width.At(s93) > 0);
+        Near.Equal(7, Across(carriage, s93));
+        Near.Equal(sidewalk.Width.At(100), Across(sidewalk, s5));
+        Near.Equal(sidewalk.Width.At(100), Across(sidewalk, s93));
     }
 
     [Fact]

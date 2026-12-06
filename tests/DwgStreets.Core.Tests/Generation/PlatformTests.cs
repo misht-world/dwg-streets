@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using DwgStreets.Core.Generation;
@@ -55,7 +56,7 @@ public class PlatformTests
         // Велодорожка вплотную за площадкой, тротуар — за ней; переходы по 15 м, вне их — на месте.
         var need = 4 - bikeInner;
         Near.Equal(-(edge + 4), Of(cs, bike).InnerOffset.At(90));
-        Near.Equal(-(edge + bikeInner + (need / 2)), Of(cs, bike).InnerOffset.At(72.5));
+        Near.Equal(-(edge + (need / 2) + (bikeInner * Math.Sqrt(1 + Math.Pow(need / 15, 2)))), Of(cs, bike).InnerOffset.At(72.5)); // по нормали
         Near.Equal(-(edge + bikeInner), Of(cs, bike).InnerOffset.At(60));
         Near.Equal(-(edge + bikeInner), Of(cs, bike).InnerOffset.At(120));
         Near.Equal(Of(before, sidewalk).InnerOffset.At(90) - need, Of(cs, sidewalk).InnerOffset.At(90));

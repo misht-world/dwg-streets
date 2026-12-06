@@ -200,10 +200,13 @@ public sealed class CrossSection
             if (e.Attach == AttachKind.SideRoad)
             {
                 // Боковой проезд: островок (от ширины проезда наружу — где он есть) и проезжая часть; на съезде
-                // проезжая часть проезда сливается с основной (островка ещё нет).
+                // проезжая часть проезда сливается с основной (островка ещё нет). Ширина проезда — поперёк его
+                // кромки: на наклонном съезде внутренняя кромка — параллель внешней.
                 var road = e.Element.TotalWidth;
-                var island = (width + PiecewiseLinear.Constant(-road)).ClampNonNegative();
-                var carriage = width + (island * -1);
+                var outerEdge = edge + width;
+                var innerEdge = PiecewiseLinear.Max(edge, PiecewiseLinear.Parallel(outerEdge, PiecewiseLinear.Constant(-road)));
+                var island = (innerEdge - edge).ClampNonNegative();
+                var carriage = (outerEdge - innerEdge).ClampNonNegative();
                 foreach (var (type, w, attr) in new[]
                          {
                              (ElementType.Median, island, new SlotAttr(TemplateElement.Of(ElementType.Median, 0), null, i, e.Id)),
@@ -257,9 +260,15 @@ public sealed class CrossSection
                 continue;
             }
 
+            // Кромки — по нормали к сдвинутой основе: на съезде бокового проезда ширины и промежутки те же поперёк.
             var (inner, outer) = e.Extent(0);
-            var axis = baseEdge + displacement + span.Offset;
-            placed.Add(new Placed(e, i, span, axis + PiecewiseLinear.Constant(inner), axis + PiecewiseLinear.Constant(outer)));
+            var shifted = baseEdge + displacement;
+            placed.Add(new Placed(
+                e,
+                i,
+                span,
+                PiecewiseLinear.Parallel(shifted, span.Offset + PiecewiseLinear.Constant(inner)),
+                PiecewiseLinear.Parallel(shifted, span.Offset + PiecewiseLinear.Constant(outer))));
         }
 
         placed = placed.OrderBy(p => p.Inner.At((p.Span.From + p.Span.To) / 2)).ThenBy(p => p.Index).ToList();

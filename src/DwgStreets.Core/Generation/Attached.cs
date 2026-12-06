@@ -88,12 +88,38 @@ public static class Attached
     /// </summary>
     private static PiecewiseLinear Follow(Street street, Side side, double length, ProfileSpan span, PiecewiseLinear outer, PiecewiseLinear push)
     {
+        // Внешние элементы откладываются по нормали к сдвигу (CrossSection): сдвиг — параллель внешней кромки проезда
+        // на (отступ − внутренняя кромка элемента), так отступ на съезде тот же поперёк.
+        var shifts = new Dictionary<double, PiecewiseLinear>();
+        PiecewiseLinear Shift(double by)
+        {
+            var key = Math.Round(by, 9);
+            if (!shifts.TryGetValue(key, out var f))
+            {
+                shifts[key] = f = PiecewiseLinear.Max(PiecewiseLinear.Parallel(outer, PiecewiseLinear.Constant(by)) - push, PiecewiseLinear.Zero);
+            }
+
+            return f;
+        }
+
+        var at = Samples(span.From, span.To, outer).Distinct().OrderBy(x => x)
+            .Select(s => (S: s, Need: InnermostOuter(street, side, length, s)))
+            .Where(x => !double.IsPositiveInfinity(x.Need.Inner))
+            .Select(x => (x.S, By: (x.Need.Type == ElementType.Bike ? GapFill.MinBikeOffset : 0) - x.Need.Inner))
+            .ToList();
+        var samples = at.Select(x => x.S)
+            .Concat(at.Select(x => x.By).Distinct().SelectMany(by => Shift(by).BreaksWithin(span.From, span.To)))
+            .Distinct().OrderBy(x => x).ToList();
         var points = new List<(double X, double Y)>();
-        foreach (var s in Samples(span.From, span.To, outer).Distinct().OrderBy(x => x))
+        foreach (var s in samples)
         {
             var (inner, type) = InnermostOuter(street, side, length, s);
-            var clearance = type == ElementType.Bike ? GapFill.MinBikeOffset : 0;
-            points.Add((s, Math.Max(0, outer.At(s) + clearance - inner - push.At(s))));
+            if (double.IsPositiveInfinity(inner))
+            {
+                continue;
+            }
+
+            points.Add((s, Shift((type == ElementType.Bike ? GapFill.MinBikeOffset : 0) - inner).At(s)));
         }
 
         return points.Count < 2 || points.All(p => p.Y <= Tolerance.Eps)

@@ -70,6 +70,125 @@ public sealed class PiecewiseLinear
     public override string ToString() =>
         string.Join(" ", _points.Select(p => FormattableString.Invariant($"({p.X:0.###};{p.Y:0.###})")));
 
+    /// <summary>
+    /// График <paramref name="f"/>, смещённый по нормали (вверх — плюс) на <paramref name="d"/>: на наклонном куске
+    /// смещение по ординате — d·√(1+k²), куски сходятся на пересечении (изломы — «в ус»), скачки остаются на месте.
+    /// Ширина, отложенная так от кромки на съезде, — та же поперёк, что и на прямом участке.
+    /// </summary>
+    public static PiecewiseLinear Parallel(PiecewiseLinear f, PiecewiseLinear d)
+    {
+        var xs = new List<double>();
+        foreach (var x in f._points.Select(p => p.X).Concat(d._points.Select(p => p.X)).OrderBy(x => x))
+        {
+            if (xs.Count == 0 || x - xs[xs.Count - 1] > 1e-9)
+            {
+                xs.Add(x);
+            }
+        }
+
+        if (xs.Count == 0 || f._points.Length < 2)
+        {
+            return f + d;
+        }
+
+        // Куски: 0 — до первого узла, xs.Count — после последнего; прямая куска y = K·x + C, k — наклон f.
+        var pieces = new List<(double K, double C, double Slope)>();
+        for (var i = 0; i <= xs.Count; i++)
+        {
+            var a = i == 0 ? xs[0] - 1 : xs[i - 1];
+            var b = i == xs.Count ? xs[xs.Count - 1] + 1 : xs[i];
+            var k = (f.Left(b) - f.Right(a)) / (b - a);
+            var m = Math.Sqrt(1 + (k * k));
+            var ya = f.Right(a) + (d.Right(a) * m);
+            var yb = f.Left(b) + (d.Left(b) * m);
+            var slope = (yb - ya) / (b - a);
+            pieces.Add((slope, ya - (slope * a), k));
+        }
+
+        // Стык j — между кусками j и j+1 (у узла xs[j]): скачок, «ус» (пересечение прямых) или просто узел.
+        var joins = new List<(double X, bool Jump, bool Miter)>();
+        for (var j = 0; j < xs.Count; j++)
+        {
+            var x = xs[j];
+            var jump = f.HasJumpAt(x) || d.HasJumpAt(x);
+            var miter = !jump && Math.Abs(pieces[j].Slope - pieces[j + 1].Slope) > 1e-9 && Math.Abs(pieces[j].K - pieces[j + 1].K) > 1e-12;
+            joins.Add((x, jump, miter));
+        }
+
+        double MiterX(int j) => (pieces[j + 1].C - pieces[j].C) / (pieces[j].K - pieces[j + 1].K);
+        double JoinX(int j) => joins[j].Miter ? MiterX(j) : joins[j].X;
+
+        // Кусок, «вывернувшийся» при смещении (его концы поменялись местами), выпадает: соседи сходятся напрямую.
+        for (var guard = 0; guard < 1000; guard++)
+        {
+            var collapsed = -1;
+            for (var p = 1; p < joins.Count; p++)
+            {
+                if (JoinX(p) < JoinX(p - 1) - 1e-9)
+                {
+                    collapsed = p;
+                    break;
+                }
+            }
+
+            if (collapsed < 0)
+            {
+                break;
+            }
+
+            var (left, right) = (joins[collapsed - 1], joins[collapsed]);
+            pieces.RemoveAt(collapsed);
+            joins.RemoveAt(collapsed);
+            joins[collapsed - 1] = left.Miter && right.Miter
+                ? (left.X, false, Math.Abs(pieces[collapsed - 1].K - pieces[collapsed].K) > 1e-12)
+                : (left.Miter ? right.X : left.X, true, false);
+        }
+
+        var points = new List<(double X, double Y)>();
+        for (var j = 0; j < joins.Count; j++)
+        {
+            var x = JoinX(j);
+            var (l, r) = (pieces[j], pieces[j + 1]);
+            points.Add((x, (l.K * x) + l.C));
+            if (joins[j].Jump)
+            {
+                points.Add((x, (r.K * x) + r.C));
+            }
+        }
+
+        return new PiecewiseLinear(points);
+    }
+
+    /// <summary>
+    /// Смещение d, при котором <see cref="Parallel"/>(<paramref name="f"/>, d) проходит через точку
+    /// (<paramref name="x"/>, <paramref name="y"/>): обратное к построению параллели (секущими).
+    /// </summary>
+    public static double ParallelDistance(PiecewiseLinear f, double x, double y)
+    {
+        double At(double d) => Parallel(f, Constant(d)).At(x);
+        var d0 = y - f.At(x);
+        if (f._points.Length < 2)
+        {
+            return d0;
+        }
+
+        var v0 = At(d0);
+        var d1 = d0 + (y - v0);
+        for (var i = 0; i < 30; i++)
+        {
+            var v1 = At(d1);
+            if (Math.Abs(y - v1) <= 1e-10 || Math.Abs(v1 - v0) <= 1e-14)
+            {
+                break;
+            }
+
+            (d0, v0, d1) = (d1, v1, d1 + ((y - v1) * (d1 - d0) / (v1 - v0)));
+        }
+
+        return d1;
+    }
+
+
     private double Eval(double x, bool right)
     {
         if (_points.Length == 0)
