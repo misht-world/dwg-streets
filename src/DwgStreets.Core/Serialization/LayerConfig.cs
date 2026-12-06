@@ -77,5 +77,6 @@ public sealed class LayerConfig
         [nameof(OutputLayer.Check)] = new("DS_CHECK", 1, "Continuous"),
         [nameof(OutputLayer.Driveway)] = new("DS_DRIVEWAY", 7, "Continuous"),
         [nameof(OutputLayer.DrivewayCurb)] = new("DS_DRIVEWAY_CURB", 8, "Continuous"),
+        [nameof(OutputLayer.Crossing)] = new("DS_CROSSING", 8, "DASHED"),
     };
 }

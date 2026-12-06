@@ -23,6 +23,9 @@ public enum OutputLayer
 
     /// <summary>Бортовой камень в створе примыкания — отделяет проезд от проезжей части.</summary>
     DrivewayCurb,
+
+    /// <summary>Пунктир тротуара и велодорожки через въезд.</summary>
+    Crossing,
 }
 
 public static class OutputLayers

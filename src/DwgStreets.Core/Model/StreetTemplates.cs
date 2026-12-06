@@ -74,7 +74,7 @@ public static class StreetTemplates
     {
         var oldDefaults = Match(street.Elements, ElementsOf(street.Template));
         var fresh = ElementsOf(template);
-        var pool = street.Elements.Where(e => !e.IsAttached).ToList();
+        var pool = street.Elements.Where(e => !e.IsAttached && !e.IsCross).ToList();
         var result = new List<StreetElement>();
         foreach (var e in fresh)
         {
@@ -91,7 +91,7 @@ public static class StreetTemplates
         }
 
         // Доп. полосы и карманы не из шаблона — остаются.
-        result.AddRange(street.Elements.Where(e => e.IsAttached));
+        result.AddRange(street.Elements.Where(e => e.IsAttached || e.IsCross));
         for (var i = 0; i < result.Count; i++)
         {
             if (result[i].Id.Length == 0)

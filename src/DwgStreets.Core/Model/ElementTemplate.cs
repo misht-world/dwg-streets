@@ -43,6 +43,18 @@ public sealed record ElementTemplate(
     /// <summary>Длина съезда (въезда) вдоль кромки: от кромки до полной ширины островка и проезда под углом отворота, м.</summary>
     public double RampLength => (Width + Island) / Math.Tan((180 - TurnoutAngle) * Math.PI / 180);
 
+    /// <summary>Въезд: угол оси к направлению основной оси, градусы (90 — перпендикулярно кромке).</summary>
+    public double Angle { get; init; } = 90;
+
+    /// <summary>Въезд: закругления или срезы.</summary>
+    public CornerKind Corners { get; init; } = CornerKind.Radius;
+
+    /// <summary>Въезд: радиус закруглений, м.</summary>
+    public double CornerRadius { get; init; }
+
+    /// <summary>Въезд: срез вдоль кромки и вдоль оси, м.</summary>
+    public double Cut { get; init; }
+
     public static ElementTemplate Parse(string json)
     {
         var o = JsonNode.Parse(json) as JsonObject ?? throw new JsonException("Шаблон элемента: ожидается объект.");
@@ -60,7 +72,16 @@ public sealed record ElementTemplate(
             BendLength = o.OptNumber("bendLength", DefaultBendLength),
             Island = o.OptNumber("island", 0),
             TurnoutAngle = o.OptNumber("turnoutAngle", 180),
+            Angle = o.OptNumber("angle", 90),
+            Corners = ModelJson.ParseEnum<CornerKind>(o.OptString("corners") ?? "Radius", "corners"),
+            CornerRadius = o.OptNumber("radius", 0),
+            Cut = o.OptNumber("cut", 0),
         };
+        if (t.Kind == AttachKind.Driveway && (t.Angle < 15 || t.Angle > 165 || t.CornerRadius < 0 || t.Cut < 0))
+        {
+            throw new JsonException($"Шаблон элемента {t.Id}: угол въезда — от 15 до 165°, радиус и срез ≥ 0.");
+        }
+
         if (t.Kind == AttachKind.SideRoad && (t.Island < 0 || t.TurnoutAngle <= 90 || t.TurnoutAngle >= 180))
         {
             throw new JsonException($"Шаблон элемента {t.Id}: островок ≥ 0, угол отворота (turnoutAngle) — от 90 до 180°.");
@@ -113,6 +134,11 @@ public sealed record ElementTemplate(
     /// </summary>
     public StreetElement Create(Street street, Side side, double length, double s0, double? s1 = null)
     {
+        if (Kind == AttachKind.Driveway)
+        {
+            throw new GeometryException($"{Name}: въезд создаётся по точке у кромки и длине (CreateCross).");
+        }
+
         var w = Width;
         List<ProfilePoint> points;
         bool fromStart = false, toEnd = false;
@@ -189,6 +215,15 @@ public sealed record ElementTemplate(
             BendLength = BendLength,
         };
     }
+
+    /// <summary>Въезд в точке <paramref name="s"/> кромки длиной <paramref name="length"/> от неё.</summary>
+    public StreetElement CreateCross(Street street, Side side, double s, double length, string? boundary = null) =>
+        new(StreetTemplates.NextId(street.Elements, side), side, TemplateElement.Carriageway(new Lane(Width)), OffsetProfile.Constant(0))
+        {
+            Attach = Kind,
+            Neighbors = Neighbors,
+            Cross = new CrossPlacement(s, Angle, length) { Corners = Corners, Radius = CornerRadius, Cut = Cut, Boundary = boundary },
+        };
 
     /// <summary>Стоянка (участок полной ширины) кармана своей стороны, в который попал щелчок; нет — <c>null</c>.</summary>
     private static (double From, double To)? PocketStop(Street street, Side side, double length, double s)

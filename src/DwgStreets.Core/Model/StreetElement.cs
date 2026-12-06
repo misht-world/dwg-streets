@@ -27,7 +27,8 @@ public enum NeighborMode
 }
 
 /// <summary>
-/// Присоединённый элемент: лежит от кромки проезжей части наружу и расширяет её (SPEC v2 §3.4).
+/// Элемент, привязанный к кромке проезжей части. Продольные (доп. полоса … боковой проезд) лежат от кромки наружу и
+/// расширяют её (SPEC v2 §3.4); поперечный (въезд) отходит от кромки в одной точке (SPEC v2 §2.2, §3.6).
 /// </summary>
 public enum AttachKind
 {
@@ -45,6 +46,41 @@ public enum AttachKind
     /// Профиль — внешняя кромка проезда от кромки (островок + проезжая часть), ширина проезжей части — у элемента.
     /// </summary>
     SideRoad,
+
+    /// <summary>
+    /// Въезд с территории — поперечный элемент: ось от кромки в точке <see cref="CrossPlacement.S"/> под углом,
+    /// закругления (срезы) к кромке, режет газон; тротуар и велодорожка через него — пунктир.
+    /// </summary>
+    Driveway,
+}
+
+/// <summary>Сопряжение кромок въезда с кромкой проезжей части.</summary>
+public enum CornerKind
+{
+    /// <summary>Закругления радиусом <see cref="CrossPlacement.Radius"/>.</summary>
+    Radius,
+
+    /// <summary>Срезы <see cref="CrossPlacement.Cut"/> × <see cref="CrossPlacement.Cut"/>.</summary>
+    Cut,
+}
+
+/// <summary>
+/// Положение поперечного элемента в локальной системе улицы (SPEC v2 §2.2): точка примыкания на крайней кромке
+/// проезжей части своей стороны на расстоянии <see cref="S"/> вдоль основной оси, угол оси к направлению основной оси
+/// (90° — перпендикулярно, меньше — наклон по ходу оси), длина от кромки.
+/// </summary>
+public sealed record CrossPlacement(double S, double Angle, double Length)
+{
+    public CornerKind Corners { get; init; } = CornerKind.Radius;
+
+    /// <summary>Радиус закруглений, м.</summary>
+    public double Radius { get; init; }
+
+    /// <summary>Срез вдоль кромки и вдоль оси въезда, м.</summary>
+    public double Cut { get; init; }
+
+    /// <summary>Handle линии границы (контур участка): ось дотягивается до неё и обрезается; <c>null</c> — по длине.</summary>
+    public string? Boundary { get; init; }
 }
 
 /// <summary>
@@ -83,7 +119,14 @@ public sealed record StreetElement
     /// <summary>Присоединённый элемент (доп. полоса, карман); <c>null</c> — обычный продольный.</summary>
     public AttachKind? Attach { get; init; }
 
-    public bool IsAttached => Attach is not null;
+    /// <summary>Продольный присоединённый элемент (от кромки наружу, по длине).</summary>
+    public bool IsAttached => Attach is not null && Attach != AttachKind.Driveway;
+
+    /// <summary>Поперечный элемент (въезд): положение — <see cref="Cross"/>, профиль не используется.</summary>
+    public bool IsCross => Attach == AttachKind.Driveway;
+
+    /// <summary>Положение поперечного элемента.</summary>
+    public CrossPlacement? Cross { get; init; }
 
     /// <summary>
     /// Где ось присоединённого элемента в долях ширины от внутренней кромки: 0 — внутренняя кромка, ½ — центр,

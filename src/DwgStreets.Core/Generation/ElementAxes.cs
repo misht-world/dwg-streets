@@ -21,7 +21,7 @@ public static class ElementAxes
     /// скругляются дугой (FILLET пользователя); не помещается — излом остаётся, предупреждение в <paramref name="warnings"/>.
     /// </summary>
     public static Path2? Build(Path2 main, Street street, StreetElement element, ICollection<string>? warnings = null) =>
-        BuildRounded(main, street, element, warnings, null);
+        element.IsCross ? Crossings.Axis(main, street, element) : BuildRounded(main, street, element, warnings, null);
 
     /// <summary>Ось элемента; дуги скруглений (участки основной оси под ними) — в <paramref name="arcs"/>.</summary>
     private static Path2? BuildRounded(Path2 main, Street street, StreetElement element, ICollection<string>? warnings, ICollection<(double From, double To)>? arcs)
@@ -62,7 +62,7 @@ public static class ElementAxes
     private const double CornerTolerance = 0.05;
 
     /// <summary>Скругление оси возможно: у присоединённого элемента ось по внутренней кромке не задаёт ширину.</summary>
-    private static bool CanRound(StreetElement e) => !e.IsAttached || e.OutwardFraction > 0;
+    private static bool CanRound(StreetElement e) => !e.IsCross && (!e.IsAttached || e.OutwardFraction > 0);
 
     private static OffsetProfile WithoutRadii(OffsetProfile p) =>
         p.Points.All(x => x.Radius <= 0) ? p : new OffsetProfile(p.Points.Select(x => x with { Radius = 0 }), p.FromStart, p.ToEnd);
@@ -289,7 +289,9 @@ public static class ElementAxes
 
             try
             {
-                result = WithProfile(result, e.Id, ProfileFrom(main, street, e, path));
+                result = e.IsCross
+                    ? result with { Elements = result.Elements.Select(x => x.Id == e.Id ? Crossings.FromAxis(main, street, e, path) : x).ToList() }
+                    : WithProfile(result, e.Id, ProfileFrom(main, street, e, path));
             }
             catch (GeometryException ex)
             {

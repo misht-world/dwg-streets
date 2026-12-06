@@ -118,7 +118,7 @@ public static class Attached
     {
         var best = double.PositiveInfinity;
         ElementType? type = null;
-        foreach (var e in street.Elements.Where(x => x.Side == side && !x.IsAttached && !StreetTemplates.IsFill(x.Type)))
+        foreach (var e in street.Elements.Where(x => x.Side == side && !x.IsAttached && !x.IsCross && !StreetTemplates.IsFill(x.Type)))
         {
             if (e.Profile.On(length) is { } span && s >= span.From - Tolerance.Eps && s <= span.To + Tolerance.Eps)
             {

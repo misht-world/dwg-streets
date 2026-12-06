@@ -14,5 +14,6 @@
   "Stop":        { "name": "DS_STOP",        "color": 5,  "linetype": "Continuous" },
   "Check":       { "name": "DS_CHECK",       "color": 1,  "linetype": "Continuous" },
   "Driveway":    { "name": "DS_DRIVEWAY",    "color": 7,  "linetype": "Continuous" },
-  "DrivewayCurb":{ "name": "DS_DRIVEWAY_CURB", "color": 8, "linetype": "Continuous" }
+  "DrivewayCurb":{ "name": "DS_DRIVEWAY_CURB", "color": 8, "linetype": "Continuous" },
+  "Crossing":    { "name": "DS_CROSSING",    "color": 8,  "linetype": "DASHED" }
 }

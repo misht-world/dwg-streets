@@ -246,7 +246,7 @@ public sealed class CrossSection
         for (var i = 0; i < street.Elements.Count; i++)
         {
             var e = street.Elements[i];
-            if (e.Side != side || e.IsAttached || StreetTemplates.IsFill(e.Type))
+            if (e.Side != side || e.IsAttached || e.IsCross || StreetTemplates.IsFill(e.Type))
             {
                 continue;
             }

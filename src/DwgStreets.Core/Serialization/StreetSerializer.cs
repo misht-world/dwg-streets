@@ -67,6 +67,7 @@ public static class StreetSerializer
         ["axisHandle"] = ModelJson.Str(e.AxisHandle),
         ["attach"] = ModelJson.Str(e.Attach?.ToString()),
         ["bend"] = new JsonNumber(e.BendLength),
+        ["cross"] = e.Cross is { } c ? WriteCross(c) : JsonNull.Instance,
         ["profile"] = new JsonObject
         {
             ["fromStart"] = new JsonBool(e.Profile.FromStart),
@@ -74,6 +75,27 @@ public static class StreetSerializer
             ["points"] = new JsonArray(e.Profile.Points.Select(WritePoint)),
         },
     };
+
+    private static JsonObject WriteCross(CrossPlacement c) => new()
+    {
+        ["s"] = new JsonNumber(c.S),
+        ["angle"] = new JsonNumber(c.Angle),
+        ["length"] = new JsonNumber(c.Length),
+        ["corners"] = new JsonString(c.Corners.ToString()),
+        ["radius"] = new JsonNumber(c.Radius),
+        ["cut"] = new JsonNumber(c.Cut),
+        ["boundary"] = ModelJson.Str(c.Boundary),
+    };
+
+    private static CrossPlacement? ReadCross(JsonObject? c) => c is null
+        ? null
+        : new CrossPlacement(c.Number("s"), c.OptNumber("angle", 90), Math.Max(0, c.OptNumber("length", 0)))
+        {
+            Corners = ModelJson.ParseEnum<CornerKind>(c.OptString("corners") ?? "Radius", "corners"),
+            Radius = Math.Max(0, c.OptNumber("radius", 0)),
+            Cut = Math.Max(0, c.OptNumber("cut", 0)),
+            Boundary = c.OptString("boundary"),
+        };
 
     /// <summary>Точка профиля; радиус дуги — только если есть.</summary>
     private static JsonNode WritePoint(ProfilePoint p)
@@ -111,6 +133,7 @@ public static class StreetSerializer
             AxisHandle = o.OptString("axisHandle"),
             Attach = o.OptString("attach") is { } attach ? ModelJson.ParseEnum<AttachKind>(attach, "attach") : null,
             BendLength = Math.Max(0, o.OptNumber("bend", ElementTemplate.DefaultBendLength)),
+            Cross = ReadCross(o["cross"] as JsonObject),
         };
     }
 

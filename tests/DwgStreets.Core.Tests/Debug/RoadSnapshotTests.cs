@@ -42,9 +42,9 @@ public class RoadSnapshotTests
 
     internal static string Render(string title, Path2 axis, RoadTemplate template) => Render(title, axis, StreetTemplates.NewStreet("", "", template));
 
-    internal static string Render(string title, Path2 axis, Street road, bool elementAxes = false)
+    internal static string Render(string title, Path2 axis, Street road, bool elementAxes = false, IReadOnlyDictionary<string, Path2>? parcels = null)
     {
-        var g = RoadGenerator.Generate(axis, road);
+        var g = RoadGenerator.Generate(axis, road, parcels);
         var scene = new SvgScene(title + (g.Warnings.Count > 0 ? " — ПРЕДУПРЕЖДЕНИЯ: " + string.Join("; ", g.Warnings) : string.Empty));
         foreach (var strip in g.Strips)
         {
@@ -64,9 +64,17 @@ public class RoadSnapshotTests
             }
         }
 
+        foreach (var parcel in parcels?.Values ?? Enumerable.Empty<Path2>())
+        {
+            scene.Add(parcel, Parcel);
+        }
+
         scene.Add(axis, SvgStyle.Axis);
         return scene.ToSvg(pixelsPerMeter: 4, marginPx: 40);
     }
+
+    /// <summary>Граница участка (контур), до которой дотянут въезд.</summary>
+    private static readonly SvgStyle Parcel = new("#8e44ad", 1, "6 2 1 2");
 
     /// <summary>Вспомогательная ось элемента.</summary>
     private static readonly SvgStyle ElementAxis = new("#2980b9", 0.8, "2 3");
@@ -96,5 +104,6 @@ public class RoadSnapshotTests
         [OutputLayer.Check] = new SvgStyle("#e74c3c", 1),
         [OutputLayer.Driveway] = new SvgStyle("#2c3e50", 1.2),
         [OutputLayer.DrivewayCurb] = new SvgStyle("#7f8c8d", 2),
+        [OutputLayer.Crossing] = new SvgStyle("#a04000", 1, "3 3"),
     };
 }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using DwgStreets.Core.Generation;
@@ -120,6 +121,22 @@ public class StreetSnapshotTests
         street = AttachedTests.With(street, PlatformTests.Platform().Create(street, Side.Right, 200, 70));
         street = AttachedTests.With(street, PlatformTests.Platform().Create(street, Side.Left, 200, 160));
         Snapshot.Match("street_stop_platform", RoadSnapshotTests.Render("Площадки 4 м: справа на стоянке кармана, слева у кромки; велодорожка и тротуар огибают (переход 15 м)", Straight, street, elementAxes: true));
+    }
+
+    [Fact]
+    public void Driveways()
+    {
+        var street = StreetTemplates.NewStreet("s", "", DefaultTemplate());
+        var t = DrivewayTests.Driveway();
+        var parcel = new Path2(new Segment[] { new LineSeg(new Vec2(110, -40), new Vec2(190, -28)) });
+        street = AttachedTests.With(street, t.CreateCross(street, Side.Right, 50, 22));
+        var skew = t.CreateCross(street, Side.Right, 140, 30, "P1");
+        skew = skew with { Cross = skew.Cross! with { Angle = 60, Corners = CornerKind.Cut } };
+        street = AttachedTests.With(street, Crossings.FitToBoundary(Straight, street, skew, parcel, new List<string>()));
+        street = AttachedTests.With(street, t.CreateCross(street, Side.Left, 100, 12));
+        Snapshot.Match("street_driveways", RoadSnapshotTests.Render(
+            "Въезды 6 м: справа R 6 на 50 м и под 60° со срезами 3×3 до границы участка, слева R 6 на 12 м; газон вырезан, тротуар и велодорожка — пунктир, борт не прерывается",
+            Straight, street, elementAxes: true, parcels: new Dictionary<string, Path2> { ["P1"] = parcel }));
     }
 
     [Fact]

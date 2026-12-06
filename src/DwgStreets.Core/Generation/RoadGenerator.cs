@@ -22,12 +22,18 @@ public static class RoadGenerator
         public const string BikeCenter = "bike-center";
         public const string Corner = "corner";
         public const string Cap = "cap";
+        public const string Driveway = "driveway";
+        public const string Crossing = "crossing";
     }
 
     /// <summary>Один шаблон на всю ось (этап 1).</summary>
     public static RoadGeometry Generate(Path2 axis, RoadTemplate template) => Generate(axis, StreetTemplates.NewStreet(string.Empty, string.Empty, template));
 
-    public static RoadGeometry Generate(Path2 axis, Street road)
+    /// <summary>
+    /// План улицы. <paramref name="parcels"/> — границы участков для въездов (handle → путь): кромки въезда
+    /// обрываются на них.
+    /// </summary>
+    public static RoadGeometry Generate(Path2 axis, Street road, IReadOnlyDictionary<string, Path2>? parcels = null)
     {
         // Явные дуги на осях элементов (FILLET) — до поперечника: кромки и соседи идут по дуге.
         var arcWarnings = new List<string>();
@@ -64,6 +70,7 @@ public static class RoadGenerator
         Roundings.BikeCorners(axis, lines, warnings, arcs);
         Roundings.SideRoadCorners(axis, lines, SideRoadEnds(road, axis.Length), warnings);
         Roundings.WedgeNoses(lines, extra);
+        Crossings.Apply(axis, road, cs, lines, extra, warnings, parcels);
 
         var curves = lines.SelectMany(l => l.Parts().Select(p => new OutputCurve(p, l.Layer, l.Role))).ToList();
         curves.AddRange(extra);

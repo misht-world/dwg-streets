@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using DwgStreets.Core.Generation;
 using DwgStreets.Core.Geometry;
 
 namespace DwgStreets.Core.Model;
@@ -16,6 +17,11 @@ public static class ElementEdits
     /// </summary>
     public static (Street Street, StreetElement Element) Add(Path2 main, Street street, ElementTemplate template, Vec2 p0, Vec2? p1 = null)
     {
+        if (template.Kind == AttachKind.Driveway)
+        {
+            return AddCross(main, street, template, p0, p1, null);
+        }
+
         var (s0, offset, _) = OffsetProfile.Project(main, p0);
         if (Math.Abs(offset) <= Tolerance.Eps)
         {
@@ -25,6 +31,50 @@ public static class ElementEdits
         var side = offset > 0 ? Side.Left : Side.Right;
         double? s1 = p1 is { } p ? OffsetProfile.Project(main, p, s0).S : null;
         var element = template.Create(street, side, main.Length, s0, s1);
+        return (street with { Elements = street.Elements.Append(element).ToList() }, element);
+    }
+
+    /// <summary>
+    /// Въезд: место — проекция <paramref name="p0"/> на основную ось (сторона — по ней же), длина — от кромки до
+    /// <paramref name="p1"/> по перпендикуляру или до границы <paramref name="boundary"/> (handle, путь).
+    /// </summary>
+    public static (Street Street, StreetElement Element) AddCross(Path2 main, Street street, ElementTemplate template, Vec2 p0, Vec2? p1, (string Handle, Path2 Path)? boundary)
+    {
+        var (s, offset, _) = OffsetProfile.Project(main, p0);
+        if (Math.Abs(offset) <= Tolerance.Eps)
+        {
+            throw new GeometryException("Точка на основной оси — непонятно, с какой стороны. Щёлкните у кромки проезжей части.");
+        }
+
+        var side = offset > 0 ? Side.Left : Side.Right;
+        var cs = CrossSection.Build(street, main.Length);
+        if (Crossings.EdgeOffset(cs, side, s) is not { } edge)
+        {
+            throw new GeometryException($"{template.Name}: в этом месте нет проезжей части.");
+        }
+
+        var element = template.CreateCross(street, side, s, 0, boundary?.Handle);
+        if (boundary is { } b)
+        {
+            var length = Crossings.LengthTo(main, street, element, b.Path)
+                         ?? throw new GeometryException($"{template.Name}: ось от кромки не пересекает границу — укажите другую линию или точку конца.");
+            element = element with { Cross = element.Cross! with { Length = length } };
+        }
+        else if (p1 is { } p)
+        {
+            var length = Math.Abs(OffsetProfile.Project(main, p, s).Offset) - Math.Abs(edge);
+            if (length <= Tolerance.Eps)
+            {
+                throw new GeometryException($"{template.Name}: конец должен быть снаружи от кромки проезжей части.");
+            }
+
+            element = element with { Cross = element.Cross! with { Length = length } };
+        }
+        else
+        {
+            throw new GeometryException($"{template.Name}: укажите конец въезда или границу.");
+        }
+
         return (street with { Elements = street.Elements.Append(element).ToList() }, element);
     }
 
