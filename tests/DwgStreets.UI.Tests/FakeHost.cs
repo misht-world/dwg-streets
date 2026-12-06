@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using DwgStreets.Core.Model;
@@ -64,4 +65,20 @@ internal sealed class FakeHost : IPaletteHost
     }
 
     public void ShowEditor(TemplateEditorViewModel editor) => Editors.Add(editor);
+
+    public List<ElementTemplate> Elements { get; } = new()
+    {
+        new ElementTemplate("extra_lane", "Доп. полоса", AttachKind.ExtraLane, 3.5, 30, 30, null, NeighborMode.Displace, Justification.Center),
+        new ElementTemplate("pocket", "Карман", AttachKind.Pocket, 2.75, 20, 10, 20, NeighborMode.FillGreen, Justification.Center),
+    };
+
+    public ElementTemplate? Adding { get; private set; }
+
+    public List<(string Id, Func<Street, Street> Change)> Edits { get; } = new();
+
+    public (IReadOnlyList<ElementTemplate> Templates, IReadOnlyList<string> Errors) LoadElements() => (Elements, new List<string>());
+
+    public void RequestAddElement(ElementTemplate template) => Adding = template;
+
+    public void RequestEditElement(string elementId, Func<Street, Street> change) => Edits.Add((elementId, change));
 }

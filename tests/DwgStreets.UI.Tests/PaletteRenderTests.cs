@@ -26,7 +26,10 @@ public class PaletteRenderTests
             {
                 var host = new FakeHost { DefaultId = "four" };
                 var vm = new PaletteViewModel(host);
-                vm.LoadRoad("Ось 2A3F · 142.8 м", Core.Model.StreetTemplates.NewStreet("id", "ул. Новая", host.Templates[1]));
+                var street = Core.Model.StreetTemplates.NewStreet("id", "ул. Новая", host.Templates[1]);
+                var lane = host.Elements[0].Create(street, Core.Model.Side.Right, 200, 50, 150);
+                street = street with { Elements = street.Elements.Append(lane).ToList() };
+                vm.LoadRoad("Ось 2A3F · 142.8 м", street, lane.Id);
                 Render(new PaletteView { DataContext = vm }, "palette.png");
 
                 var editor = new TemplateEditorViewModel(host, host.Templates[1], host.LoadLibrary().Sections, "Магистральные", "ул. Новая");

@@ -14,6 +14,7 @@ public static class CommandIcons
 {
     private static readonly Brush Road = Frozen(new SolidColorBrush(Color.FromRgb(0x8E, 0x99, 0xA4)));
     private static readonly Brush RoadDark = Frozen(new SolidColorBrush(Color.FromRgb(0x5D, 0x6D, 0x7E)));
+    private static readonly Brush RoadLight = Frozen(new SolidColorBrush(Color.FromRgb(0xB3, 0xB6, 0xBA)));
     private static readonly Brush Green = Frozen(new SolidColorBrush(Color.FromRgb(0x4C, 0xAF, 0x50)));
     private static readonly Brush Walk = Frozen(new SolidColorBrush(Color.FromRgb(0xE6, 0xA5, 0x5C)));
     private static readonly Brush Blue = Frozen(new SolidColorBrush(Color.FromRgb(0x3D, 0x8B, 0xFD)));
@@ -27,6 +28,7 @@ public static class CommandIcons
         ["DS_PALETTE"] = PaletteIcon,
         ["DS_REBUILD"] = RebuildIcon,
         ["DS_AXES"] = AxesIcon,
+        ["DS_ADD"] = AddIcon,
         ["DS_RADII"] = AxisIcon,
         ["DS_JUNCTION"] = JunctionIcon,
     };
@@ -78,6 +80,14 @@ public static class CommandIcons
         Fill(Road, "M 0,12 L 32,12 L 32,20 L 0,20 Z"),
         Stroke(RoadDark, 1.5, "M 0,16 L 32,16"),
         Stroke(Blue, 1.5, "M 0,6 L 10,6 L 16,3 L 32,3 M 0,26 L 32,26", dashed: true));
+
+    private static DrawingGroup AddIcon() => Group(
+        Fill(Walk, "M 0,24 L 32,24 L 32,28 L 0,28 Z"),
+        Fill(Road, "M 0,10 L 32,10 L 32,18 L 0,18 Z"),
+        Fill(RoadLight, "M 4,18 L 10,23 L 22,23 L 27,18 Z"),
+        Stroke(RoadDark, 1.2, "M 0,18 L 4,18 L 10,23 L 22,23 L 27,18 L 32,18"),
+        Stroke(White, 1.2, "M 1,14 L 31,14", dashed: true),
+        Stroke(Blue, 2.5, "M 16,1 L 16,9 M 12,5 L 20,5"));
 
     private static DrawingGroup AxisIcon() => Group(
         Stroke(Red, 2, "M 3,26 L 12,26 A 10,10 0 0 0 20,22 L 29,6"),

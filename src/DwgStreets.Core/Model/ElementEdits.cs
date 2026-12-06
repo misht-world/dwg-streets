@@ -1,0 +1,104 @@
+using System;
+using System.Linq;
+using DwgStreets.Core.Geometry;
+
+namespace DwgStreets.Core.Model;
+
+/// <summary>
+/// Правки элементов улицы из чертежа и палитры (SPEC v2 §3): добавление щелчками, положение оси, соседи, ширина.
+/// Элемент на плане стоит на месте — переезжает только его ось.
+/// </summary>
+public static class ElementEdits
+{
+    /// <summary>
+    /// Новый присоединённый элемент по щелчкам у кромки: сторона — по первой точке, положение вдоль улицы — проекции
+    /// точек на основную ось. Точка не у улицы или элемент не помещается — <see cref="GeometryException"/>.
+    /// </summary>
+    public static (Street Street, StreetElement Element) Add(Path2 main, Street street, ElementTemplate template, Vec2 p0, Vec2? p1 = null)
+    {
+        var (s0, offset, _) = OffsetProfile.Project(main, p0);
+        if (Math.Abs(offset) <= Tolerance.Eps)
+        {
+            throw new GeometryException("Точка на основной оси — непонятно, с какой стороны. Щёлкните у кромки проезжей части.");
+        }
+
+        var side = offset > 0 ? Side.Left : Side.Right;
+        double? s1 = p1 is { } p ? OffsetProfile.Project(main, p, s0).S : null;
+        var element = template.Create(street, side, main.Length, s0, s1);
+        return (street with { Elements = street.Elements.Append(element).ToList() }, element);
+    }
+
+    /// <summary>Положение оси элемента; элемент на месте (у обычного профиль сдвигается на разницу).</summary>
+    public static Street SetJustification(Street street, string id, Justification justification) =>
+        Update(street, id, e => Justified(e, justification));
+
+    /// <summary>Элемент с новым положением оси; элемент на месте.</summary>
+    public static StreetElement Justified(StreetElement e, Justification justification)
+    {
+        var moved = e with { Justification = justification };
+        return e.IsAttached ? moved : moved with { Profile = Shifted(e.Profile, moved.AxisFromCenter - e.AxisFromCenter) };
+    }
+
+    /// <summary>Соседи присоединённого элемента: сдвигать или занимать газон.</summary>
+    public static Street SetNeighbors(Street street, string id, NeighborMode mode) =>
+        Update(street, id, e => e.IsAttached ? e with { Neighbors = mode } : e);
+
+    /// <summary>Ширина элемента <paramref name="id"/> (см. <see cref="Resized"/>).</summary>
+    public static Street SetWidth(Street street, string id, double width) => Update(street, id, e => Resized(e, width));
+
+    /// <summary>
+    /// Элемент новой ширины. Присоединённый — профиль ширины масштабируется (отгоны те же). Обычный — центр на месте.
+    /// </summary>
+    public static StreetElement Resized(StreetElement e, double width)
+    {
+        if (width <= Tolerance.Eps)
+        {
+            throw new GeometryException("Ширина должна быть больше 0.");
+        }
+
+        if (e.IsAttached)
+        {
+            var old = e.Profile.Points.Max(p => p.Offset);
+            var k = old > Tolerance.Eps ? width / old : 1;
+            var profile = new OffsetProfile(e.Profile.Points.Select(p => p with { Offset = p.Offset * k }).ToList(), e.Profile.FromStart, e.Profile.ToEnd);
+            return e with { Profile = profile, Element = WithWidth(e.Element, width) };
+        }
+
+        var resized = e with { Element = WithWidth(e.Element, width) };
+        return resized with { Profile = Shifted(e.Profile, resized.AxisFromCenter - e.AxisFromCenter) };
+    }
+
+    /// <summary>Ширина элемента для правки: у присоединённого — полная ширина по профилю.</summary>
+    public static double WidthOf(StreetElement e) =>
+        e.IsAttached ? e.Profile.Points.Max(p => p.Offset) : e.Element.TotalWidth;
+
+    private static TemplateElement WithWidth(TemplateElement element, double width)
+    {
+        if (element.Type != ElementType.Carriageway)
+        {
+            return element with { Width = width };
+        }
+
+        if (element.Lanes.Count != 1)
+        {
+            throw new GeometryException("Ширину проезжей части из нескольких полос меняйте в поперечнике.");
+        }
+
+        return element with { Lanes = new[] { element.Lanes[0] with { Width = width } } };
+    }
+
+    private static OffsetProfile Shifted(OffsetProfile profile, double delta) =>
+        Math.Abs(delta) <= Tolerance.Eps
+            ? profile
+            : new OffsetProfile(profile.Points.Select(p => p with { Offset = p.Offset + delta }).ToList(), profile.FromStart, profile.ToEnd);
+
+    private static Street Update(Street street, string id, Func<StreetElement, StreetElement> change)
+    {
+        if (street.Elements.All(e => e.Id != id))
+        {
+            throw new GeometryException($"Элемент {id} не найден в улице.");
+        }
+
+        return street with { Elements = street.Elements.Select(e => e.Id == id ? change(e) : e).ToList() };
+    }
+}

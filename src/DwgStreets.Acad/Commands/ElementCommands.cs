@@ -1,0 +1,198 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Autodesk.AutoCAD.ApplicationServices;
+using Autodesk.AutoCAD.DatabaseServices;
+using Autodesk.AutoCAD.EditorInput;
+using Autodesk.AutoCAD.Geometry;
+using Autodesk.AutoCAD.Runtime;
+using DwgStreets.Acad.Convert;
+using DwgStreets.Acad.Rebuild;
+using DwgStreets.Acad.Storage;
+using DwgStreets.Core.Geometry;
+using DwgStreets.Core.Model;
+using DwgStreets.Core.Serialization;
+using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
+
+[assembly: CommandClass(typeof(DwgStreets.Acad.Commands.ElementCommands))]
+
+namespace DwgStreets.Acad.Commands;
+
+/// <summary>
+/// DS_ADD — доп. полоса или карман щелчками у кромки проезжей части (SPEC v2 §3.4). Улица — ближайшая к первой
+/// точке, сторона — по первой точке. Доп. полоса: начало отгона и конец возврата. Карман: начало заезда.
+/// </summary>
+public sealed class ElementCommands
+{
+    /// <summary>Наибольшее расстояние от щелчка до кромки проезжей части, при котором улица находится, м.</summary>
+    private const double PickDistance = 15;
+
+    /// <summary>Шаблон, выбранный плиткой палитры (иначе DS_ADD спрашивает).</summary>
+    internal static ElementTemplate? Pending { get; set; }
+
+    [CommandMethod("DWGSTREETS", "DS_ADD", CommandFlags.Modal)]
+    public void Add()
+    {
+        var doc = AcApp.DocumentManager.MdiActiveDocument;
+        if (doc is null)
+        {
+            return;
+        }
+
+        var ed = doc.Editor;
+        var template = Pending ?? Ask(ed);
+        Pending = null;
+        if (template is null)
+        {
+            return;
+        }
+
+        var first = template.Kind == AttachKind.ExtraLane
+            ? $"\n{template.Name}: начало отгона у кромки проезжей части: "
+            : $"\n{template.Name}: начало заезда у кромки проезжей части: ";
+        if (Point(ed, first, null) is not { } p0)
+        {
+            return;
+        }
+
+        if (Nearest(doc.Database, p0) is not { } target)
+        {
+            ed.WriteMessage($"\nРядом с точкой нет улицы (дальше {PickDistance:0} м от кромки) — щёлкните у кромки проезжей части.");
+            return;
+        }
+
+        Vec2? p1 = null;
+        if (template.Kind == AttachKind.ExtraLane)
+        {
+            if (Point(ed, $"\n{template.Name}: конец возврата (у конца улицы — до конца без отгона): ", p0) is not { } end)
+            {
+                return;
+            }
+
+            p1 = end;
+        }
+
+        string? added = null;
+        var result = RoadService.Assign(doc, target.Id, existing =>
+        {
+            if (existing is null)
+            {
+                throw new GeometryException("Модель улицы не читается.");
+            }
+
+            var (street, element) = ElementEdits.Add(target.Path, existing, template, p0, p1);
+            added = element.Id;
+            return street;
+        });
+        if (result is null)
+        {
+            return;
+        }
+
+        RoadService.Report(ed, result);
+        ed.WriteMessage($"\n{template.Name} {added} — на улице «{result.Street.Name}». Свойства — в палитре (выберите ось элемента).");
+        PaletteCommands.ShowElement(target.Id, added);
+    }
+
+    /// <summary>Изменение элемента из палитры (положение оси, соседи, ширина): в контексте документа и в Undo.</summary>
+    [CommandMethod("DWGSTREETS", "DS_PALETTE_ELEMENT", CommandFlags.Modal | CommandFlags.NoHistory)]
+    public void PaletteElement()
+    {
+        var doc = AcApp.DocumentManager.MdiActiveDocument;
+        if (doc is null || PaletteCommands.TakePendingEdit() is not { } edit)
+        {
+            return;
+        }
+
+        if (edit.Axis.IsNull || edit.Axis.IsErased || edit.Axis.Database != doc.Database)
+        {
+            doc.Editor.WriteMessage("\nУлица не выбрана или в другом чертеже — выберите ось в палитре.");
+            return;
+        }
+
+        var result = RoadService.Assign(doc, edit.Axis, existing =>
+            existing is null ? throw new GeometryException("Модель улицы не читается.") : edit.Change(existing));
+        if (result is not null)
+        {
+            RoadService.Report(doc.Editor, result);
+            PaletteCommands.ShowElement(edit.Axis, edit.ElementId);
+        }
+    }
+
+    private static ElementTemplate? Ask(Editor ed)
+    {
+        var errors = new List<string>();
+        var templates = ElementTemplates.Load(errors);
+        foreach (var e in errors)
+        {
+            ed.WriteMessage("\nШаблон элемента не прочитан: " + e);
+        }
+
+        if (templates.Count == 0)
+        {
+            ed.WriteMessage("\nНет шаблонов элементов (data\\elements).");
+            return null;
+        }
+
+        var keywords = templates.Select(t => (Global: Keyword(t.Id), Local: Keyword(t.Name))).ToArray();
+        var chosen = Prompts.Keyword(ed, "Что добавить", keywords[0].Global, keywords);
+        return chosen is null ? null : templates[Array.FindIndex(keywords, k => k.Global == chosen)];
+    }
+
+    /// <summary>Ключевое слово из имени: «Доп. полоса» → «ДопПолоса».</summary>
+    private static string Keyword(string name) =>
+        string.Concat(new string(name.Select(c => char.IsLetterOrDigit(c) ? c : ' ').ToArray())
+            .Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(w => char.ToUpperInvariant(w[0]) + w.Substring(1)));
+
+    private static Vec2? Point(Editor ed, string message, Vec2? from)
+    {
+        var options = new PromptPointOptions(message);
+        if (from is { } f)
+        {
+            options.UseBasePoint = true;
+            options.BasePoint = f.ToPoint3d().TransformBy(ed.CurrentUserCoordinateSystem.Inverse());
+        }
+
+        var result = ed.GetPoint(options);
+        return result.Status == PromptStatus.OK ? result.Value.TransformBy(ed.CurrentUserCoordinateSystem).ToVec2() : null;
+    }
+
+    /// <summary>Улица, у кромки проезжей части которой щёлкнули: ближайшая по расстоянию до кромки своей стороны.</summary>
+    private static (ObjectId Id, Path2 Path)? Nearest(Database db, Vec2 p)
+    {
+        (ObjectId Id, Path2 Path, double Distance)? best = null;
+        using var tr = db.TransactionManager.StartOpenCloseTransaction();
+        foreach (var id in RoadService.AllAxes(db))
+        {
+            var axis = (Polyline)tr.GetObject(id, OpenMode.ForRead);
+            Street? street;
+            Path2 path;
+            try
+            {
+                street = StreetStorage.Read(tr, axis);
+                path = GeometryConvert.ToPath2(axis);
+            }
+            catch (System.Exception ex) when (ex is JsonException or GeometryException)
+            {
+                continue;
+            }
+
+            if (street is null)
+            {
+                continue;
+            }
+
+            var (_, offset, _) = OffsetProfile.Project(path, p);
+            var edge = StreetTemplates.EdgeOf(street.Template, offset > 0 ? Side.Left : Side.Right);
+            var distance = Math.Abs(Math.Abs(offset) - edge);
+            if (distance <= PickDistance && (best is null || distance < best.Value.Distance))
+            {
+                best = (id, path, distance);
+            }
+        }
+
+        tr.Commit();
+        return best is { } b ? (b.Id, b.Path) : null;
+    }
+}

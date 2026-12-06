@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using DwgStreets.Core.Model;
 using DwgStreets.Core.Serialization;
@@ -39,4 +40,13 @@ public interface IPaletteHost
 
     /// <summary>Показать окно редактора поперечника.</summary>
     void ShowEditor(TemplateEditorViewModel editor);
+
+    /// <summary>Шаблоны элементов (доп. полоса, карман) и ошибки чтения файлов.</summary>
+    (IReadOnlyList<ElementTemplate> Templates, IReadOnlyList<string> Errors) LoadElements();
+
+    /// <summary>Добавить элемент: пользователь щёлкает точки у кромки проезжей части (команда DS_ADD).</summary>
+    void RequestAddElement(ElementTemplate template);
+
+    /// <summary>Изменить элемент <paramref name="elementId"/> выбранной улицы и перестроить.</summary>
+    void RequestEditElement(string elementId, Func<Street, Street> change);
 }

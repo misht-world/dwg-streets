@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.EditorInput;
 using Autodesk.AutoCAD.Runtime;
@@ -29,6 +30,10 @@ public sealed class PaletteCommands : IPaletteHost
     private static ObjectId _axis = ObjectId.Null;
     private static (string Name, RoadTemplate Template)? _pending;
     private static (RoadTemplate Template, string? Section)? _pendingLines;
+    private static (ObjectId Axis, string ElementId, Func<Street, Street> Change)? _pendingEdit;
+
+    /// <summary>Элемент, ось которого выбрана в палитре; <c>null</c> — выбрана основная ось.</summary>
+    private static string? _elementId;
 
     [CommandMethod("DWGSTREETS", "DS_PALETTE", CommandFlags.Modal | CommandFlags.UsePickSet)]
     public void Palette() => Show();
@@ -163,6 +168,41 @@ public sealed class PaletteCommands : IPaletteHost
 
     public void SaveDefaultTemplate(string templateId) => PresetStore.SetDefaultTemplate(templateId);
 
+    public (IReadOnlyList<ElementTemplate> Templates, IReadOnlyList<string> Errors) LoadElements()
+    {
+        var errors = new List<string>();
+        return (ElementTemplates.Load(errors), errors);
+    }
+
+    public void RequestAddElement(ElementTemplate template)
+    {
+        ElementCommands.Pending = template;
+        Send("_DS_ADD ");
+    }
+
+    public void RequestEditElement(string elementId, Func<Street, Street> change)
+    {
+        _pendingEdit = (_axis, elementId, change);
+        Send("_DS_PALETTE_ELEMENT ");
+    }
+
+    /// <summary>Отложенное изменение элемента из палитры (забирается командой DS_PALETTE_ELEMENT).</summary>
+    internal static (ObjectId Axis, string ElementId, Func<Street, Street> Change)? TakePendingEdit()
+    {
+        var edit = _pendingEdit;
+        _pendingEdit = null;
+        return edit;
+    }
+
+    /// <summary>Показать в палитре (если она открыта) улицу и свойства её элемента.</summary>
+    internal static void ShowElement(ObjectId mainId, string? elementId)
+    {
+        if (_palette is not null && !mainId.IsErased)
+        {
+            LoadAxis(mainId, elementId);
+        }
+    }
+
     private static void Show()
     {
         if (_palette is null)
@@ -200,11 +240,15 @@ public sealed class PaletteCommands : IPaletteHost
     {
         if (_palette is not null && axisId == _axis && !axisId.IsErased)
         {
-            LoadAxis(axisId);
+            LoadAxis(axisId, _elementId);
         }
     }
 
-    private static void LoadAxis(ObjectId id)
+    /// <summary>
+    /// Загрузить улицу в палитру. Выбрана ось элемента — показываются и его свойства; <paramref name="elementId"/> —
+    /// элемент, если выбрана основная ось.
+    /// </summary>
+    private static void LoadAxis(ObjectId id, string? elementId = null)
     {
         var doc = AcApp.DocumentManager.MdiActiveDocument;
         if (doc is null || _vm is null)
@@ -213,6 +257,11 @@ public sealed class PaletteCommands : IPaletteHost
         }
 
         using var tr = doc.Database.TransactionManager.StartOpenCloseTransaction();
+        if (!id.IsNull && tr.GetObject(id, OpenMode.ForRead) is Polyline picked && AxisTag.Read(picked) is { } link)
+        {
+            elementId = link.ElementId;
+        }
+
         id = RoadService.MainAxisOf(tr, id);
         var axis = (Polyline)tr.GetObject(id, OpenMode.ForRead);
         Street? road = null;
@@ -226,8 +275,9 @@ public sealed class PaletteCommands : IPaletteHost
         }
 
         _axis = id;
+        _elementId = road?.Elements.Any(e => e.Id == elementId) == true ? elementId : null;
         var info = string.Format(CultureInfo.InvariantCulture, "Ось {0} · {1:0.#} м", axis.Handle, axis.Length);
-        _vm.LoadRoad(info, road);
+        _vm.LoadRoad(info, road, _elementId);
         tr.Commit();
     }
 

@@ -56,6 +56,47 @@
                 </DockPanel>
             </StackPanel>
 
+            <!-- Выбранный элемент (выбрана его ось) -->
+            <Border Margin="0,8,0,0" Padding="6" Background="White" BorderBrush="#DDD" BorderThickness="1"
+                    Visibility="{Binding HasElement, Converter={StaticResource Visible}}">
+                <StackPanel DataContext="{Binding Element}">
+                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="#34495E" />
+                    <DockPanel Margin="0,4,0,0">
+                        <TextBlock Text="Ось" Width="70" VerticalAlignment="Center" />
+                        <ComboBox ItemsSource="{Binding AxisPositions}" SelectedIndex="{Binding AxisPosition}"
+                                  ToolTip="Элемент стоит на месте, переезжает только его ось" />
+                    </DockPanel>
+                    <DockPanel Margin="0,4,0,0" Visibility="{Binding IsAttached, Converter={StaticResource Visible}}">
+                        <TextBlock Text="Соседи" Width="70" VerticalAlignment="Center" />
+                        <ComboBox ItemsSource="{Binding NeighborOptions}" SelectedIndex="{Binding NeighborIndex}"
+                                  ToolTip="Сдвигать — тротуар и др. отъезжают на ширину; газон — элемент занимает газон" />
+                    </DockPanel>
+                    <DockPanel Margin="0,4,0,0">
+                        <TextBlock Text="Ширина, м" Width="70" VerticalAlignment="Center" />
+                        <TextBox Text="{Binding Width, UpdateSourceTrigger=LostFocus}" Width="60" HorizontalAlignment="Left" Padding="2,1" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Элементы: доп. полоса, карман -->
+            <TextBlock Text="Элементы" Style="{StaticResource Header}" Margin="0,14,0,2" />
+            <TextBlock Text="Щелчок — затем точки в чертеже у кромки проезжей части. Свойства — выберите ось элемента."
+                       Foreground="#888" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,2" />
+            <ItemsControl ItemsSource="{Binding ElementTiles}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Margin="2" Padding="10,4" Content="{Binding Name}" ToolTip="{Binding Tip}"
+                                Command="{Binding DataContext.AddElementCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
             <!-- Библиотека -->
             <DockPanel Margin="0,14,0,0">
                 <Button DockPanel.Dock="Right" Content="⟳" Command="{Binding RefreshLibraryCommand}" ToolTip="Перечитать библиотеку" />

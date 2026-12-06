@@ -44,6 +44,7 @@ public sealed class PaletteViewModel : Observable
     private string _axisInfo = "Улица не выбрана";
     private string _roadName = string.Empty;
     private string _status = string.Empty;
+    private ElementPropertiesViewModel? _element;
 
     public PaletteViewModel(IPaletteHost host)
     {
@@ -55,6 +56,7 @@ public sealed class PaletteViewModel : Observable
         DuplicateTileCommand = new RelayCommand(p => DuplicateTile(p as TemplateTile), p => p is TemplateTile);
         EditStreetCommand = new RelayCommand(_ => EditStreet(), _ => _street is not null);
         RefreshLibraryCommand = new RelayCommand(_ => RefreshLibrary());
+        AddElementCommand = new RelayCommand(p => AddElement(p as ElementTile), p => p is ElementTile);
 
         _defaultId = _host.LoadDefaultTemplateId();
         RefreshLibrary();
@@ -63,6 +65,24 @@ public sealed class PaletteViewModel : Observable
     public ObservableCollection<SectionView> Sections { get; } = new();
 
     public ObservableCollection<PreviewItem> StreetPreview { get; } = new();
+
+    /// <summary>Шаблоны элементов: доп. полоса, карман.</summary>
+    public ObservableCollection<ElementTile> ElementTiles { get; } = new();
+
+    /// <summary>Элемент, ось которого выбрана; <c>null</c> — выбрана основная ось.</summary>
+    public ElementPropertiesViewModel? Element
+    {
+        get => _element;
+        private set
+        {
+            Set(ref _element, value);
+            Raise(nameof(HasElement));
+        }
+    }
+
+    public bool HasElement => _element is not null;
+
+    public RelayCommand AddElementCommand { get; }
 
     public RelayCommand PickRoadCommand { get; }
 
@@ -116,10 +136,15 @@ public sealed class PaletteViewModel : Observable
         set => Set(ref _status, value);
     }
 
-    /// <summary>Улица выбрана в чертеже (или <c>null</c>, если на линии нет улицы).</summary>
-    public void LoadRoad(string axisInfo, Street? street)
+    /// <summary>
+    /// Улица выбрана в чертеже (или <c>null</c>, если на линии нет улицы). <paramref name="elementId"/> — выбрана ось
+    /// этого элемента: в палитре показываются его свойства.
+    /// </summary>
+    public void LoadRoad(string axisInfo, Street? street, string? elementId = null)
     {
         _street = street;
+        var element = street?.Elements.FirstOrDefault(e => e.Id == elementId);
+        Element = element is null ? null : new ElementPropertiesViewModel(_host, element, m => Status = m);
         _roadName = street?.Name ?? string.Empty;
         AxisInfo = street is null ? axisInfo + " — не улица" : axisInfo;
         StreetPreview.Clear();
@@ -139,7 +164,15 @@ public sealed class PaletteViewModel : Observable
 
     public void RefreshLibrary()
     {
-        var (sections, errors) = _host.LoadLibrary();
+        var (elements, elementErrors) = _host.LoadElements();
+        ElementTiles.Clear();
+        foreach (var t in elements)
+        {
+            ElementTiles.Add(new ElementTile(t));
+        }
+
+        var (sections, libraryErrors) = _host.LoadLibrary();
+        var errors = libraryErrors.Concat(elementErrors).ToList();
         _library = sections;
         var defaultId = _defaultId ?? sections.SelectMany(s => s.Templates).FirstOrDefault()?.Id;
         Sections.Clear();
@@ -159,6 +192,17 @@ public sealed class PaletteViewModel : Observable
         {
             Status = $"«{tile.Name}»: выберите линии в чертеже.";
             _host.RequestApplyToLines(tile.Template, tile.Section);
+        }
+    }
+
+    private void AddElement(ElementTile? tile)
+    {
+        if (tile is not null)
+        {
+            Status = tile.Template.Kind == AttachKind.ExtraLane
+                ? $"«{tile.Name}»: щёлкните у кромки проезжей части начало отгона, затем конец возврата."
+                : $"«{tile.Name}»: щёлкните у кромки проезжей части начало заезда.";
+            _host.RequestAddElement(tile.Template);
         }
     }
 

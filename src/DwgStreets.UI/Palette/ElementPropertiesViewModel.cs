@@ -1,0 +1,147 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using DwgStreets.Core.Geometry;
+using DwgStreets.Core.Model;
+using DwgStreets.UI.Mvvm;
+
+namespace DwgStreets.UI.Palette;
+
+/// <summary>Плитка шаблона элемента (доп. полоса, карман): щелчок — указать точки в чертеже.</summary>
+public sealed record ElementTile(ElementTemplate Template)
+{
+    public string Name => Template.Name;
+
+    public string Tip => Template.Kind == AttachKind.ExtraLane
+        ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, отгоны {2:0.#} / {3:0.#} м\nЩелчок — две точки у кромки: начало отгона и конец возврата", Template.Name, Template.Width, Template.TaperIn, Template.TaperOut)
+        : string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, {2:0.#} / {3:0.#} / {4:0.#} м\nЩелчок — точка у кромки: начало заезда", Template.Name, Template.Width, Template.TaperIn, Template.Length ?? 0, Template.TaperOut);
+}
+
+/// <summary>
+/// Свойства элемента, ось которого выбрана: положение оси (внутренняя кромка / центр / внешняя), соседи и ширина.
+/// Каждое изменение сразу уходит в чертёж; элемент стоит на месте, переезжает только ось.
+/// </summary>
+public sealed class ElementPropertiesViewModel : Observable
+{
+    private readonly IPaletteHost _host;
+    private readonly Action<string> _status;
+    private StreetElement _element;
+    private string _width;
+
+    public ElementPropertiesViewModel(IPaletteHost host, StreetElement element, Action<string> status)
+    {
+        _host = host;
+        _status = status;
+        _element = element;
+        _width = Format(ElementEdits.WidthOf(element));
+    }
+
+    private static readonly string[] AxisPositionNames = { "Внутренняя кромка", "Центр", "Внешняя кромка" };
+
+    private static readonly string[] NeighborNames = { "Сдвигать соседей", "Занимать газон" };
+
+    public IReadOnlyList<string> AxisPositions => AxisPositionNames;
+
+    public IReadOnlyList<string> NeighborOptions => NeighborNames;
+
+    public string Title => string.Format(
+        CultureInfo.InvariantCulture,
+        "{0} {1} · {2}",
+        _element.Attach switch
+        {
+            AttachKind.ExtraLane => "Доп. полоса",
+            AttachKind.Pocket => "Карман",
+            _ => Labels.Of(_element.Type),
+        },
+        _element.Id,
+        _element.Side == Side.Left ? "слева" : "справа");
+
+    public bool IsAttached => _element.IsAttached;
+
+    /// <summary>0 — внутренняя кромка, 1 — центр, 2 — внешняя (по отношению к оси улицы).</summary>
+    public int AxisPosition
+    {
+        get => _element.Justification == Justification.Center ? 1 : IsOuter(_element.Side, _element.Justification) ? 2 : 0;
+        set
+        {
+            if (value == AxisPosition || value is < 0 or > 2)
+            {
+                return;
+            }
+
+            var justification = ToJustification(_element.Side, value);
+            Edit(s => ElementEdits.SetJustification(s, _element.Id, justification), e => ElementEdits.Justified(e, justification));
+            _status($"Ось {_element.Id}: {AxisPositionNames[value].ToLowerInvariant()}.");
+        }
+    }
+
+    /// <summary>0 — сдвигать соседей, 1 — занимать газон.</summary>
+    public int NeighborIndex
+    {
+        get => _element.Neighbors == NeighborMode.FillGreen ? 1 : 0;
+        set
+        {
+            if (value == NeighborIndex || value is < 0 or > 1 || !IsAttached)
+            {
+                return;
+            }
+
+            var mode = value == 1 ? NeighborMode.FillGreen : NeighborMode.Displace;
+            Edit(s => ElementEdits.SetNeighbors(s, _element.Id, mode), e => e with { Neighbors = mode });
+        }
+    }
+
+    /// <summary>Ширина, м; применяется при потере фокуса.</summary>
+    public string Width
+    {
+        get => _width;
+        set
+        {
+            if (!double.TryParse(value.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var w) || w <= 0 || w > 100)
+            {
+                _status("Ширина — положительное число, м.");
+                Raise(nameof(Width));
+                return;
+            }
+
+            if (Math.Abs(w - ElementEdits.WidthOf(_element)) <= Tolerance.Eps)
+            {
+                return;
+            }
+
+            try
+            {
+                var changed = ElementEdits.Resized(_element, w);
+                Edit(s => ElementEdits.SetWidth(s, _element.Id, w), _ => changed);
+                _width = Format(w);
+                Raise(nameof(Width));
+            }
+            catch (GeometryException ex)
+            {
+                _status(ex.Message);
+                _width = Format(ElementEdits.WidthOf(_element));
+                Raise(nameof(Width));
+            }
+        }
+    }
+
+    /// <summary>Положение «внутр. / центр / внешн.» → лево / право по ходу основной оси.</summary>
+    public static Justification ToJustification(Side side, int position) => position switch
+    {
+        1 => Justification.Center,
+        2 => side == Side.Left ? Justification.Left : Justification.Right,
+        _ => side == Side.Left ? Justification.Right : Justification.Left,
+    };
+
+    private static bool IsOuter(Side side, Justification j) => side == Side.Left ? j == Justification.Left : j == Justification.Right;
+
+    private static string Format(double w) => w.ToString("0.###", CultureInfo.InvariantCulture);
+
+    private void Edit(Func<Street, Street> change, Func<StreetElement, StreetElement> local)
+    {
+        _host.RequestEditElement(_element.Id, change);
+        _element = local(_element);
+        Raise(nameof(AxisPosition));
+        Raise(nameof(NeighborIndex));
+    }
+}

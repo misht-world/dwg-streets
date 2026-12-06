@@ -123,4 +123,54 @@ public class PaletteViewModelTests
         vm.DuplicateTileCommand.Execute(vm.Sections[1].Tiles[0]);
         Assert.Equal("Две полосы (копия 2)", host.Saved[1].Template.Name);
     }
+
+    [Fact]
+    public void ElementTileStartsAdding()
+    {
+        var host = new FakeHost();
+        var vm = new PaletteViewModel(host);
+        Assert.Equal(new[] { "Доп. полоса", "Карман" }, vm.ElementTiles.Select(t => t.Name));
+        vm.AddElementCommand.Execute(vm.ElementTiles[1]);
+        Assert.Equal("pocket", host.Adding!.Id);
+        Assert.Contains("начало заезда", vm.Status);
+    }
+
+    [Fact]
+    public void PickedElementAxisShowsItsProperties()
+    {
+        var host = new FakeHost();
+        var vm = new PaletteViewModel(host);
+        var street = StreetTemplates.NewStreet("id", "ул. Новая", host.Templates[1]);
+        var lane = host.Elements[0].Create(street, Side.Right, 200, 50, 150);
+        street = street with { Elements = street.Elements.Append(lane).ToList() };
+
+        vm.LoadRoad("Ось", street);
+        Assert.False(vm.HasElement);
+
+        vm.LoadRoad("Ось", street, lane.Id);
+        var e = vm.Element!;
+        Assert.Equal("Доп. полоса R3 · справа", e.Title);
+        Assert.True(e.IsAttached);
+        Assert.Equal((1, 0, "3.5"), (e.AxisPosition, e.NeighborIndex, e.Width));
+
+        // Внешняя кромка справа — правая по ходу оси.
+        e.AxisPosition = 2;
+        var (id, change) = Assert.Single(host.Edits);
+        Assert.Equal(lane.Id, id);
+        Assert.Equal(Justification.Right, change(street).Elements.Single(x => x.Id == lane.Id).Justification);
+
+        e.NeighborIndex = 1;
+        Assert.Equal(NeighborMode.FillGreen, host.Edits[1].Change(street).Elements.Single(x => x.Id == lane.Id).Neighbors);
+
+        e.Width = "3,25";
+        Assert.Equal(3.25, ElementEdits.WidthOf(host.Edits[2].Change(street).Elements.Single(x => x.Id == lane.Id)));
+        e.Width = "abc";
+        Assert.Equal(3, host.Edits.Count);
+        Assert.Equal("3.25", e.Width);
+
+        // Обычный элемент: соседей нет.
+        vm.LoadRoad("Ось", street, "L2");
+        Assert.False(vm.Element!.IsAttached);
+        Assert.Equal("Тротуар L2 · слева", vm.Element.Title);
+    }
 }
