@@ -91,7 +91,7 @@ public sealed class OffsetProfile
     /// Профиль из точек (расстояние, смещение), например обратной проекции оси элемента (<see cref="Sample"/>):
     /// точки на одной прямой в координатах (s, смещение) схлопываются, концы у концов основной оси привязываются.
     /// </summary>
-    public static OffsetProfile FromSamples(IEnumerable<ProfilePoint> samples, double length)
+    public static OffsetProfile FromSamples(IEnumerable<ProfilePoint> samples, double length, double tolerance = SimplifyTolerance)
     {
         var sorted = new List<ProfilePoint>();
         foreach (var p in samples.OrderBy(p => p.S))
@@ -109,7 +109,7 @@ public sealed class OffsetProfile
             throw new GeometryException("Ось элемента вырождена: её проекция на основную ось — точка.");
         }
 
-        var kept = Simplify(sorted, SimplifyTolerance);
+        var kept = WithoutCollinear(Simplify(sorted, tolerance));
         var fromStart = kept[0].S <= EndSnap;
         var toEnd = kept[kept.Count - 1].S >= length - EndSnap;
         if (fromStart)
@@ -120,6 +120,12 @@ public sealed class OffsetProfile
         if (toEnd)
         {
             kept[kept.Count - 1] = kept[kept.Count - 1] with { S = length };
+        }
+
+        // Постоянное смещение по всей оси — в том же виде, что и из шаблона (иначе элемент считается сдвинутым).
+        if (kept.Count == 2 && fromStart && toEnd && Math.Abs(kept[0].Offset - kept[1].Offset) <= tolerance)
+        {
+            return Constant((kept[0].Offset + kept[1].Offset) / 2);
         }
 
         return new OffsetProfile(kept, fromStart, toEnd);
@@ -186,6 +192,31 @@ public sealed class OffsetProfile
         var segment = main.Segments[r.Index];
         var offset = segment.TangentAt(r.Local).Cross(p - segment.PointAt(r.Local));
         return (Math.Max(0, Math.Min(main.Length, r.S)), offset, r.Perp);
+    }
+
+    /// <summary>
+    /// Без внутренних точек, лежащих на прямой между соседями (Дуглас — Пейкер оставляет их, когда делит участок
+    /// постоянного смещения не в изломе).
+    /// </summary>
+    private static List<ProfilePoint> WithoutCollinear(List<ProfilePoint> points)
+    {
+        const double collinear = 1e-4;
+        var result = new List<ProfilePoint>(points);
+        for (var i = 1; i < result.Count - 1;)
+        {
+            var (a, p, b) = (result[i - 1], result[i], result[i + 1]);
+            var t = (p.S - a.S) / (b.S - a.S);
+            if (Math.Abs(a.Offset + (t * (b.Offset - a.Offset)) - p.Offset) <= collinear)
+            {
+                result.RemoveAt(i);
+            }
+            else
+            {
+                i++;
+            }
+        }
+
+        return result;
     }
 
     /// <summary>Дуглас — Пейкер по отклонению смещения.</summary>

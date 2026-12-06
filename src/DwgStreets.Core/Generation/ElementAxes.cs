@@ -73,7 +73,11 @@ public static class ElementAxes
         var f = element.OutwardFraction;
         if (f > 0)
         {
-            return OffsetProfile.FromSamples(samples.Select(p => new ProfilePoint(p.S, Math.Max(0, (((p.Offset - edge) * sign) - below.At(p.S)) / f))), length);
+            // Погрешность на чертеже — та же, что у обычных осей: в ширине она делится на долю f.
+            return OffsetProfile.FromSamples(
+                samples.Select(p => new ProfilePoint(p.S, Math.Max(0, (((p.Offset - edge) * sign) - below.At(p.S)) / f))),
+                length,
+                OffsetProfile.SimplifyTolerance / f);
         }
 
         // Ось по внутренней кромке лежит на кромке проезжей части: ширину по ней не узнать. Берутся только концы оси —

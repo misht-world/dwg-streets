@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using DwgStreets.Core.Generation;
@@ -167,5 +168,79 @@ public class AttachedTests
         // Ось велодорожки подвинули к проезжей части: отступ 0,3 м.
         var moved = street with { Elements = street.Elements.Select(e => e.Type == ElementType.Bike ? e with { Profile = OffsetProfile.Constant(0.3 + 1.25) } : e).ToList() };
         Assert.Contains(CrossSection.Build(moved, 200).Warnings, w => w.Contains("Велодорожка") && w.Contains("0.75"));
+    }
+
+    // ---------------- аудит этапа 2: устойчивость ----------------
+
+    private static Path2 Curved() => new PiPolyline(
+        new[] { new Vec2(0, 0), new Vec2(120, 0), new Vec2(200, 80), new Vec2(200, 160) },
+        new double[] { 0, 90, 70, 0 }).ToPath();
+
+    [Theory]
+    [InlineData(Justification.Center)]
+    [InlineData(Justification.Left)]
+    [InlineData(Justification.Right)]
+    public void UntouchedAxesOnCurveGiveSameProfiles(Justification justification)
+    {
+        // Доп. полоса и карман друг за другом справа, на кривой; все оси «перерисованы» без изменений.
+        var main = Curved();
+        var street = StreetTemplates.NewStreet("s", "", StreetSnapshotTests.DefaultTemplate());
+        street = With(street, ExtraLane().Create(street, Side.Right, main.Length, 40, 180) with { Justification = justification });
+        street = With(street, Pocket().Create(street, Side.Right, main.Length, 90) with { Justification = justification });
+        street = With(street, Pocket().Create(street, Side.Left, main.Length, 150));
+        var drawn = ElementAxes.BuildAll(main, street);
+        var warnings = new System.Collections.Generic.List<string>();
+        var again = ElementAxes.ApplyEdits(main, street, drawn, warnings);
+        Assert.Empty(warnings);
+        foreach (var e in street.Elements)
+        {
+            var a = again.Elements.Single(x => x.Id == e.Id).Profile;
+            Assert.True(StreetTemplates.SameProfile(e.Profile, a), $"{e.Id}: профиль изменился: {Dump(e.Profile)} → {Dump(a)}");
+        }
+    }
+
+    private static string Dump(OffsetProfile p) =>
+        string.Join(" ", p.Points.Select(x => FormattableString.Invariant($"({x.S:0.######},{x.Offset:0.######})"))) + $" {p.FromStart}/{p.ToEnd}";
+
+    [Fact]
+    public void StackedPocketSitsOnExtraLane()
+    {
+        var street = StreetTemplates.NewStreet("s", "", SampleTemplates.FourLane());
+        street = With(street, ExtraLane().Create(street, Side.Right, 200, 20, 180));
+        street = With(street, Pocket().Create(street, Side.Right, 200, 80));
+        var cs = CrossSection.Build(street, 200);
+        var pocket = Of(cs, Side.Right, "R4");
+        Near.Equal(-(9 + 3.5), pocket.InnerOffset.At(110));
+        Near.Equal(-(9 + 3.5 + 2.75), pocket.OuterOffset.At(110));
+
+        // Карман «газоном» поверх полосы «сдвигать»: тротуар сдвинут только полосой.
+        Near.Equal(-(14.5 + 3.5), Of(cs, Side.Right, "R2").InnerOffset.At(110));
+        Near.Equal(-(9 + 3.5 + 1.375), ElementAxes.Build(Straight, street, street.Elements.Single(e => e.Id == "R4"))!.PointAt(30 + 10).Y, 1e-6);
+    }
+
+    [Fact]
+    public void LaneWithoutTapersInTheMiddleIsDrawn()
+    {
+        // Пользователь утащил вершины отгонов: полоса начинается и кончается уступом.
+        var street = StreetTemplates.NewStreet("s", "", SampleTemplates.FourLane());
+        var lane = ExtraLane().Create(street, Side.Right, 200, 50, 150) with
+        {
+            Profile = new OffsetProfile(new[] { new ProfilePoint(50, 3.5), new ProfilePoint(150, 3.5) }, false, false),
+        };
+        street = With(street, lane);
+        var g = RoadGenerator.Generate(Straight, street);
+        Assert.Contains(g.Curves, c => c.Role == RoadGenerator.Roles.Edge && System.Math.Abs(c.Path.PointAt(c.Path.Length / 2).Y + 12.5) < 1e-6);
+        Assert.All(g.Warnings, w => Assert.Contains("Велодорожка: излом", w)); // уступ велодорожки не скруглить — честно
+    }
+
+    [Fact]
+    public void DividerOnlyWhereTheLaneIs()
+    {
+        var street = StreetTemplates.NewStreet("s", "", SampleTemplates.FourLane());
+        street = With(street, ExtraLane().Create(street, Side.Right, 200, 20, 199.5));
+        var g = RoadGenerator.Generate(Straight, street);
+        var dividers = g.Curves.Where(c => c.Role == RoadGenerator.Roles.LaneDivider && c.Path.Bounds.MaxY < -6).ToList();
+        var d = Assert.Single(dividers);
+        Assert.True(System.Math.Min(d.Path.Start.X, d.Path.End.X) >= 20 - 1e-6, $"разметка с {System.Math.Min(d.Path.Start.X, d.Path.End.X):0.##} м");
     }
 }

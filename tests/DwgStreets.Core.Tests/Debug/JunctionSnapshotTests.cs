@@ -62,6 +62,19 @@ public class JunctionSnapshotTests
         Snapshot.Match("junction_l", Render("Поворот (L) двух улиц: внутренний угол R=10, внешний — продление", roads, new Junction("j", Vec2.Zero, new[] { "a", "b" }, 10)));
     }
 
+    [Fact]
+    public void CrossWithTurnLane()
+    {
+        // Доп. полоса справа на подходе к перекрёстку: отгон 30 м, полная ширина до узла.
+        var roads = Roads(
+            ("a", Line(-90, 0, 90, 0), SampleTemplates.FourLane()),
+            ("b", Line(0, -80, 0, 80), SampleTemplates.TwoLane()));
+        var a = roads["a"].Street;
+        var lane = Generation.AttachedTests.ExtraLane().Create(a, Side.Right, 180, 20, 179.5);
+        roads["a"] = roads["a"] with { Street = Generation.AttachedTests.With(a, lane) };
+        Snapshot.Match("junction_turn_lane", Render("Крест 90°, доп. полоса справа на подходе (20 м → узел), R=12", roads, new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
+    }
+
     internal static Path2 Line(double x1, double y1, double x2, double y2) => new(new Segment[] { new LineSeg(new Vec2(x1, y1), new Vec2(x2, y2)) });
 
     internal static Dictionary<string, JunctionRoad> Roads(params (string Id, Path2 Axis, RoadTemplate Template)[] roads) =>
