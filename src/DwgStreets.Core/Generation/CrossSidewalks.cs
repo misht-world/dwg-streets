@@ -98,23 +98,30 @@ public static class CrossSidewalks
 
         /// <summary>Не рисуется: внутри продольного элемента того же типа — сливаются.</summary>
         None,
+
+        /// <summary>
+        /// Не рисуется и не режет: велодорожка — непрерывная лента, переход (тротуар) примыкает к ней с обеих сторон.
+        /// </summary>
+        Yield,
     }
 
     /// <summary>
-    /// Как рисуется поперечная полоса в слоте улицы (пользователь, 2026-12-06): полоса цельная до проезжей части —
-    /// режет газон, разделительную и чужой путь (тротуар — велодорожку, велопереезд — тротуар), со своим сливается;
-    /// пунктир — только через проезжую часть и трамвайные пути.
+    /// Как рисуется поперечная полоса в слоте улицы (пользователь, 2026-12-06). Велодорожка — главная: непрерывная
+    /// лента; велопереезд режет газон, разделительную и тротуар, с велодорожкой сливается. Переход (поперечный тротуар)
+    /// режет газон и разделительную, с тротуаром сливается, к велодорожке примыкает, не прерывая её. Пунктир — только
+    /// через проезжую часть и трамвайные пути.
     /// </summary>
     private static Look LookIn(Slot? slot, bool bike) => slot?.Type switch
     {
         ElementType.Carriageway or ElementType.TramBed => Look.Dash,
-        ElementType.Bike when bike => Look.None,
+        ElementType.Bike => bike ? Look.None : Look.Yield,
         ElementType.Sidewalk when !bike => Look.None,
         _ => Look.Edge,
     };
 
-    /// <summary>Линия улицы, которую полоса режет: не кромка проезжей части (трамвайных путей).</summary>
-    private static bool IsCut(RoadGenerator.Piece p, bool bike) => LookIn(p.Lower, bike) != Look.Dash && LookIn(p.Upper, bike) != Look.Dash;
+    /// <summary>Линия улицы, которую полоса режет: не кромка проезжей части (трамвайных путей) и не кромка велодорожки под переходом.</summary>
+    private static bool IsCut(RoadGenerator.Piece p, bool bike) =>
+        LookIn(p.Lower, bike) is not (Look.Dash or Look.Yield) && LookIn(p.Upper, bike) is not (Look.Dash or Look.Yield);
 
     /// <summary>Внутренний угол сопряжения: граница продольного элемента того же типа с газоном, разделительной, чужим путём.</summary>
     private static bool IsJoined(RoadGenerator.Piece p, bool bike) =>
@@ -211,8 +218,8 @@ public static class CrossSidewalks
                 line.Cuts.Add((lo, hi));
             }
 
-            // Разметка через переход прерывается.
-            foreach (var line in lines.Where(IsMarking))
+            // Разметка через переход прерывается (осевая велодорожки — только велопереездом: под переходом лента целая).
+            foreach (var line in lines.Where(l => IsMarking(l) && (bike || l.Role != RoadGenerator.Roles.BikeCenter)))
             {
                 var onAxis = line.Path.IntersectionParameters(axis);
                 if (onAxis.Count == 0)
@@ -233,18 +240,17 @@ public static class CrossSidewalks
                 var path = sides[k];
                 foreach (var (from, to, look) in pieces[k])
                 {
-                    if (look == Look.None)
+                    if (look is Look.None or Look.Yield)
                     {
                         continue;
                     }
 
                     foreach (var part in Subtract(from, to, removed[k]).Select(r => path.Sub(r.From, r.To)))
                     {
-                        // Внутри соседней полосы не рисуется; общая кромка — один раз: у полосы, идущей раньше, если она её
-                        // там рисует (переход в тротуаре сливается — кромку рисует велопереезд).
+                        // Внутри соседней полосы не рисуется; общая кромка — один раз: у велопереезда (лента велодорожки
+                        // главная), между полосами одного типа — у идущей раньше, если она её там рисует.
                         var mid = part.PointAt(part.Length / 2);
-                        if (others.Any(o => o.Contains(mid, strict: true)
-                                            || (o.Contains(mid, strict: false) && bands.IndexOf(o) < index && LookIn(SlotAt(main, cs, c.S, mid), o.Bike) != Look.None)))
+                        if (others.Any(o => o.Contains(mid, strict: true) || (o.Contains(mid, strict: false) && SharedBy(o, bike, bands.IndexOf(o) < index, LookIn(SlotAt(main, cs, c.S, mid), o.Bike)))))
                         {
                             continue;
                         }
@@ -258,7 +264,7 @@ public static class CrossSidewalks
 
             // Покрытие (для схем): участки оси вне пунктира.
             var axisPath = new Path2(new Segment[] { axis });
-            foreach (var (from, to, look) in Pieces(main, cs, c.S, axisPath, edges, bike).Where(x => x.Look != Look.Dash))
+            foreach (var (from, to, look) in Pieces(main, cs, c.S, axisPath, edges, bike).Where(x => x.Look is not (Look.Dash or Look.Yield)))
             {
                 var (p, q) = (axisPath.PointAt(from), axisPath.PointAt(to));
                 var w = across * (width / 2);
@@ -270,6 +276,10 @@ public static class CrossSidewalks
             }
         }
     }
+
+    /// <summary>Общую кромку с соседней полосой <paramref name="other"/> рисует она (а не эта).</summary>
+    private static bool SharedBy(Band other, bool bike, bool otherFirst, Look otherLook) =>
+        other.Bike != bike ? other.Bike && otherLook is not (Look.None or Look.Yield) : otherFirst && otherLook is not (Look.None or Look.Yield);
 
     /// <summary>Полоса на плане: начало оси, направление, длина, полуширина.</summary>
     private sealed record Band(string Id, Vec2 Start, Vec2 Dir, double Length, double Half, bool Bike)
@@ -316,18 +326,16 @@ public static class CrossSidewalks
     /// <summary>
     /// Сопряжение кромки полосы (параметр <paramref name="t"/>, в сторону газона — <paramref name="toward"/>) с линией
     /// улицы (параметр <paramref name="h"/>, от полосы — <paramref name="away"/>): фаска <paramref name="size"/> × size
-    /// или дуга радиуса size, не дальше <paramref name="room"/> по кромке (узкий газон — меньше). Меньше 0,1 м или не
-    /// помещается — <c>null</c>. T, H — концы сопряжения на кромке и на линии.
+    /// или дуга радиуса size. Не помещается в газон (длина <paramref name="room"/> по кромке) или в линию — <c>null</c>:
+    /// остаётся прямой угол (пользователь, 2026-12-06). T, H — концы сопряжения на кромке и на линии.
     /// </summary>
     private static (Path2 Path, double T, double H)? Corner(Path2 side, double t, double toward, Path2 line, double h, double away, double size, double room, bool round)
     {
-        const double MinSize = 0.1;
         var d1 = side.TangentAt(t) * toward;
         var d2 = line.TangentAt(h) * away;
         var cos = Math.Max(-1, Math.Min(1, d1.Dot(d2)));
         var halfTan = Math.Sqrt((1 - cos) / (1 + cos + 1e-12));
-        size = Math.Min(size, round ? room * halfTan : room);
-        if (size < MinSize)
+        if ((round ? size / halfTan : size) > room + Tolerance.Eps)
         {
             return null;
         }

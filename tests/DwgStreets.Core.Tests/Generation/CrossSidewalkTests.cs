@@ -53,11 +53,12 @@ public class CrossSidewalkTests
         var g = RoadGenerator.Generate(Straight, with);
         Assert.Empty(g.Warnings);
 
-        // Сопряжения с велодорожкой: в газоне 0,75 м — радиус по ширине газона (R 4 не помещается), в тротуаре 3 м — R 3.
-        var arcs = g.Curves.Where(c => c.Layer == OutputLayer.Bike && c.Role == RoadGenerator.Roles.CrossCorner).SelectMany(c => c.Path.Segments.OfType<ArcSeg>()).ToList();
-        Assert.Equal(8, arcs.Count);
-        Assert.Equal(4, arcs.Count(a => Math.Abs(a.Radius - 0.75) < 1e-6));
-        Assert.Equal(4, arcs.Count(a => Math.Abs(a.Radius - 3) < 1e-6));
+        // Скругление R 4 не помещается ни в газон 0,75 м, ни в тротуар 3 м — прямые углы.
+        Assert.DoesNotContain(g.Curves, c => c.Role == RoadGenerator.Roles.CrossCorner);
+
+        // Велопереезд режет тротуар: границы тротуара через него не проходят.
+        Assert.DoesNotContain(g.Curves, c => c.Layer == OutputLayer.Sidewalk && c.Role == RoadGenerator.Roles.Edge
+                                             && Math.Min(c.Path.Start.X, c.Path.End.X) < 100 && Math.Max(c.Path.Start.X, c.Path.End.X) > 100);
 
         // Пунктир — только через проезжую часть; тротуар велопереезд режет.
         var dashes = g.Curves.Where(c => c.Layer == OutputLayer.Crossing).ToList();
@@ -151,7 +152,7 @@ public class CrossSidewalkTests
     }
 
     [Fact]
-    public void OnTheDefaultStreetTheCrossingIsSolidUpToTheCarriageway()
+    public void OnTheDefaultStreetTheCrossingAdjoinsTheBikeLaneWhichStaysWhole()
     {
         var street = StreetTemplates.NewStreet("s", "", StreetSnapshotTests.DefaultTemplate());
         var edge = StreetTemplates.EdgeOf(street.Template, Side.Right);
@@ -159,7 +160,7 @@ public class CrossSidewalkTests
         var g = RoadGenerator.Generate(Straight, street);
         Assert.Empty(g.Warnings);
 
-        // Пунктир — только через проезжую часть (по одному на кромку); велодорожку тротуар режет, его кромки — до борта.
+        // Пунктир — только через проезжую часть (по одному на кромку); кромки перехода в газоне — до борта.
         var dashes = g.Curves.Where(c => c.Layer == OutputLayer.Crossing).ToList();
         Assert.Equal(2, dashes.Count);
         Assert.All(dashes, d => Assert.Equal(2 * edge, d.Path.Length, 6));
@@ -168,10 +169,12 @@ public class CrossSidewalkTests
             Assert.Contains(g.Curves, c => c.Role == RoadGenerator.Roles.CrossSidewalk && (Near(c.Path.Start, new Vec2(x, -edge)) || Near(c.Path.End, new Vec2(x, -edge))));
         }
 
-        // Фаски 1 м — у продольного тротуара (на границе с велодорожкой), по 2 с каждой стороны улицы.
-        Assert.Equal(4, g.Curves.Count(c => c.Role == RoadGenerator.Roles.Chamfer));
-        Assert.DoesNotContain(g.Curves, c => c.Layer == OutputLayer.Bike && c.Role == RoadGenerator.Roles.Edge
-                                             && Math.Min(c.Path.Start.X, c.Path.End.X) < 100 && Math.Max(c.Path.Start.X, c.Path.End.X) > 100);
+        // Велодорожка — целая лента под переходом (кромки и осевая), переход примыкает к ней; тротуар не граничит с
+        // газоном — фасок нет.
+        Assert.DoesNotContain(g.Curves, c => c.Role == RoadGenerator.Roles.Chamfer);
+        var bikeLines = g.Curves.Where(c => c.Layer == OutputLayer.Bike && c.Role is RoadGenerator.Roles.Edge or RoadGenerator.Roles.BikeCenter
+                                            && Math.Min(c.Path.Start.X, c.Path.End.X) < 100 && Math.Max(c.Path.Start.X, c.Path.End.X) > 100).ToList();
+        Assert.Equal(6, bikeLines.Count); // две кромки и осевая × 2 стороны
     }
 
     private sealed class TupleNear : IEqualityComparer<(double, double)>
