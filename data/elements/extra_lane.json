@@ -1,0 +1,11 @@
+{
+  "comment": "Дополнительная полоса. Умолчания — SPEC v2 §4. Два щелчка по кромке — начало отгона и конец возврата.",
+  "id": "extra_lane",
+  "name": "Доп. полоса",
+  "kind": "ExtraLane",
+  "width": 3.5,
+  "taperIn": 30,
+  "taperOut": 30,
+  "neighbors": "Displace",
+  "justification": "Center"
+}

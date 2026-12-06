@@ -84,4 +84,21 @@ public class StreetSnapshotTests
         street = ElementAxes.WithProfile(street, "R1", new OffsetProfile(new[] { new ProfilePoint(0, 4.25), new ProfilePoint(90, 4.25), new ProfilePoint(110, 1.25), new ProfilePoint(200, 1.25) }, true, true));
         Snapshot.Match("street_gap_cases", RoadSnapshotTests.Render("Слева велодорожка 50…150 м (вне её газон до тротуара); справа велодорожка прижата к проезжей части", Straight, street, elementAxes: true));
     }
+
+    [Fact]
+    public void ExtraLaneDisplacesSidewalk()
+    {
+        var street = StreetTemplates.NewStreet("s", "", DefaultTemplate());
+        street = AttachedTests.With(street, AttachedTests.ExtraLane().Create(street, Side.Right, Curved().Length, 40, 150));
+        Snapshot.Match("street_extra_lane", RoadSnapshotTests.Render("Доп. полоса справа 40…150 м (отгоны 30): велодорожка и тротуар сдвинуты", Curved(), street, elementAxes: true));
+    }
+
+    [Fact]
+    public void PocketEatsGreen()
+    {
+        var street = StreetTemplates.NewStreet("s", "", SampleTemplates.FourLane());
+        street = AttachedTests.With(street, AttachedTests.Pocket().Create(street, Side.Right, 200, 60));
+        street = AttachedTests.With(street, AttachedTests.Pocket().Create(street, Side.Left, 200, 160));
+        Snapshot.Match("street_pocket", RoadSnapshotTests.Render("Карманы 20/20/10 по движению: съедают газон, тротуар на месте", Straight, street, elementAxes: true));
+    }
 }

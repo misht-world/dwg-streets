@@ -52,7 +52,8 @@ public sealed class Slot
 /// в основной части стороны шаблона или в <see cref="Street.Elements"/>; −1 — заполнение промежутка.
 /// <see cref="ElementId"/> — id элемента улицы.
 /// </summary>
-public sealed record SlotAttr(TemplateElement Element, Lane? Lane, int ElementIndex, string? ElementId = null);
+/// <see cref="CenterShift"/> — сдвиг осевой линии элемента от середины наружу, м (двусторонняя велодорожка с буфером).
+public sealed record SlotAttr(TemplateElement Element, Lane? Lane, int ElementIndex, string? ElementId = null, double CenterShift = 0);
 
 /// <summary>
 /// Поперечник улицы по всей длине основной оси (все расстояния — от её начала): основная часть по шаблону
@@ -142,6 +143,23 @@ public sealed class CrossSection
         }
     }
 
+    /// <summary>
+    /// Двусторонняя велодорожка: буфер <see cref="GapFill.BikeBuffer"/> — со стороны соседнего тротуара, осевая линия
+    /// делит остальное пополам (SPEC §4: 2,5 = 1,0 + 1,0 + 0,5).
+    /// </summary>
+    private static double BikeCenterShift(List<Placed> placed, int k)
+    {
+        var e = placed[k].Element;
+        if (e.Type != ElementType.Bike || !e.Element.Bidirectional || e.Width <= GapFill.BikeBuffer)
+        {
+            return 0;
+        }
+
+        var mid = (placed[k].Span.From + placed[k].Span.To) / 2;
+        bool Sidewalk(int j) => j >= 0 && j < placed.Count && placed[j].Element.Type == ElementType.Sidewalk && placed[j].Covers(mid, mid);
+        return Sidewalk(k + 1) ? -GapFill.BikeBuffer / 2 : Sidewalk(k - 1) ? GapFill.BikeBuffer / 2 : 0;
+    }
+
     /// <summary>Элемент стороны на своём участке: кромки от оси наружу (без знака).</summary>
     private sealed record Placed(StreetElement Element, int Index, ProfileSpan Span, PiecewiseLinear Inner, PiecewiseLinear Outer)
     {
@@ -157,14 +175,43 @@ public sealed class CrossSection
     {
         var sign = side == Side.Left ? 1.0 : -1.0;
         var core = _slots[side];
-        var edge = core.Count == 0 ? PiecewiseLinear.Zero : core[core.Count - 1].OuterOffset * sign;
+        var baseEdge = core.Count == 0 ? PiecewiseLinear.Zero : core[core.Count - 1].OuterOffset * sign;
         var coreType = core.Count == 0 ? (ElementType?)null : core[core.Count - 1].Type;
 
+        // Присоединённые элементы: от кромки проезжей части наружу, друг за другом; полосы той же проезжей части.
+        var edge = baseEdge;
+        var group = coreType == ElementType.Carriageway ? core[core.Count - 1].Group : _nextGroup++;
+        for (var i = 0; i < street.Elements.Count; i++)
+        {
+            var e = street.Elements[i];
+            if (e.Side != side || !e.IsAttached)
+            {
+                continue;
+            }
+
+            var width = Attached.Width(e, Length);
+            if (width.IsZero)
+            {
+                _warnings.Add(Invariant($"Элемент {e.Id} за пределами основной оси — не построен."));
+                continue;
+            }
+
+            var lane = e.Element.Lanes.FirstOrDefault();
+            _slots[side].Add(new Slot(side, ElementType.Carriageway, group, width, new SlotAttr(e.Element, lane, i, e.Id))
+            {
+                InnerOffset = edge * sign,
+                OuterOffset = (edge + width) * sign,
+            });
+            edge += width;
+            coreType = ElementType.Carriageway;
+        }
+
+        var displacement = Attached.Displacement(street, side, Length);
         var placed = new List<Placed>();
         for (var i = 0; i < street.Elements.Count; i++)
         {
             var e = street.Elements[i];
-            if (e.Side != side || StreetTemplates.IsFill(e.Type))
+            if (e.Side != side || e.IsAttached || StreetTemplates.IsFill(e.Type))
             {
                 continue;
             }
@@ -176,7 +223,7 @@ public sealed class CrossSection
             }
 
             var (inner, outer) = e.Extent(0);
-            var axis = edge + span.Offset;
+            var axis = baseEdge + displacement + span.Offset;
             placed.Add(new Placed(e, i, span, axis + PiecewiseLinear.Constant(inner), axis + PiecewiseLinear.Constant(outer)));
         }
 
@@ -184,6 +231,7 @@ public sealed class CrossSection
 
         var xs = new[] { 0.0, Length }
             .Concat(placed.SelectMany(p => new[] { p.Span.From, p.Span.To }.Concat(p.Inner.BreaksWithin(0, Length))))
+            .Concat(edge.BreaksWithin(0, Length))
             .Where(x => x >= 0 && x <= Length)
             .OrderBy(x => x).ToList();
         var intervals = new List<(double A, double B)>();
@@ -198,6 +246,7 @@ public sealed class CrossSection
         // Ширины промежутков (сосед ближе к оси → элемент) по участкам.
         var gaps = new Dictionary<(int From, int To), List<(double X, double W)>>();
         var overlaps = new HashSet<(int, int)>();
+        var bikeWarned = new HashSet<int>();
         foreach (var (a, b) in intervals)
         {
             var present = Enumerable.Range(0, placed.Count).Where(k => placed[k].Covers(a, b)).ToList();
@@ -211,13 +260,18 @@ public sealed class CrossSection
                 var type = placed[k].Element.Type;
                 if (Math.Min(gapA, gapB) < -GapFill.MinGap && overlaps.Add((previous, k)))
                 {
-                    var name = previous < 0 ? "проезжей частью" : Invariant($"{placed[previous].Element.Id} ({typePrev})");
+                    var name = previous < 0 || placed[previous].Element.IsAttached ? "проезжую часть" : Invariant($"{placed[previous].Element.Id} ({typePrev})");
                     _warnings.Add(Invariant($"Элемент {placed[k].Element.Id} ({type}) заходит на {name} около {Math.Max(a, 0):0} м от начала оси."));
                 }
 
                 if (GapFill.IsNarrowIsland(typePrev, type, Math.Max(gapA, gapB)))
                 {
                     _warnings.Add(Invariant($"Островок у элемента {placed[k].Element.Id} уже {GapFill.MinIsland} м — не построен."));
+                }
+
+                if (GapFill.IsBikeTooClose(typePrev, type, Math.Min(gapA, gapB)) && bikeWarned.Add(k))
+                {
+                    _warnings.Add(Invariant($"Велодорожка {placed[k].Element.Id} ближе {GapFill.MinBikeOffset} м к проезжей части около {Math.Max(a, 0):0} м от начала оси — сдвиньте её ось."));
                 }
 
                 if (!gaps.TryGetValue((previous, k), out var points))
@@ -252,7 +306,7 @@ public sealed class CrossSection
             }
 
             var width = PiecewiseLinear.Trapezoid(p.Span.From, p.Span.From, p.Span.To, p.Span.To, p.Element.Width);
-            var slot = new Slot(side, p.Element.Type, _nextGroup++, width, new SlotAttr(p.Element.Element, null, p.Index, p.Element.Id))
+            var slot = new Slot(side, p.Element.Type, _nextGroup++, width, new SlotAttr(p.Element.Element, null, p.Index, p.Element.Id, BikeCenterShift(placed, k)))
             {
                 InnerOffset = p.Inner * sign,
                 OuterOffset = p.Outer * sign,

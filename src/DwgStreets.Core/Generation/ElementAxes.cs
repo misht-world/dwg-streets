@@ -25,9 +25,18 @@ public static class ElementAxes
         }
 
         var sign = element.Side == Side.Left ? 1.0 : -1.0;
-        var signed = (span.Offset * sign) + PiecewiseLinear.Constant(SignedEdge(street, element.Side));
+        var signed = (FromEdge(street, element, span, main.Length) * sign) + PiecewiseLinear.Constant(SignedEdge(street, element.Side));
         return VariableOffset.Build(main, signed, span.From, span.To);
     }
+
+    /// <summary>
+    /// Смещение оси от основной кромки наружу: обычный элемент — профиль плюс сдвиг от доп. полос; присоединённый —
+    /// ширина нижележащих присоединённых плюс доля своей ширины (<see cref="StreetElement.OutwardFraction"/>).
+    /// </summary>
+    private static PiecewiseLinear FromEdge(Street street, StreetElement element, ProfileSpan span, double length) =>
+        element.IsAttached
+            ? Attached.Below(street, element, length) + (span.Offset * element.OutwardFraction)
+            : Attached.Displacement(street, element.Side, length) + span.Offset;
 
     /// <summary>Оси всех элементов улицы (id элемента → путь).</summary>
     public static IReadOnlyDictionary<string, Path2> BuildAll(Path2 main, Street street)
@@ -52,8 +61,57 @@ public static class ElementAxes
     {
         var sign = element.Side == Side.Left ? 1.0 : -1.0;
         var edge = SignedEdge(street, element.Side);
-        var samples = OffsetProfile.Sample(main, drawn).Select(p => new ProfilePoint(p.S, (p.Offset - edge) * sign));
-        return OffsetProfile.FromSamples(samples, main.Length);
+        var length = main.Length;
+        var samples = OffsetProfile.Sample(main, drawn);
+        if (!element.IsAttached)
+        {
+            var shift = Attached.Displacement(street, element.Side, length);
+            return OffsetProfile.FromSamples(samples.Select(p => new ProfilePoint(p.S, ((p.Offset - edge) * sign) - shift.At(p.S))), length);
+        }
+
+        var below = Attached.Below(street, element, length);
+        var f = element.OutwardFraction;
+        if (f > 0)
+        {
+            return OffsetProfile.FromSamples(samples.Select(p => new ProfilePoint(p.S, Math.Max(0, (((p.Offset - edge) * sign) - below.At(p.S)) / f))), length);
+        }
+
+        // Ось по внутренней кромке лежит на кромке проезжей части: ширину по ней не узнать. Берутся только концы оси —
+        // профиль сдвигается и растягивается между ними, длины отгонов сохраняются.
+        return Stretched(element.Profile, length, samples.Min(p => p.S), samples.Max(p => p.S));
+    }
+
+    /// <summary>
+    /// Профиль присоединённого элемента с новыми концами [<paramref name="from"/>, <paramref name="to"/>]: отгоны у концов
+    /// сохраняют длину, средний участок растягивается.
+    /// </summary>
+    public static OffsetProfile Stretched(OffsetProfile profile, double length, double from, double to)
+    {
+        var old = profile.On(length) ?? throw new GeometryException("Элемент за пределами основной оси.");
+        var pts = profile.Points.Select(p => p with { S = Math.Min(Math.Max(p.S, old.From), old.To) }).ToList();
+        pts[0] = pts[0] with { S = old.From };
+        pts[pts.Count - 1] = pts[pts.Count - 1] with { S = old.To };
+        if (to - from <= Tolerance.Eps)
+        {
+            throw new GeometryException("Ось элемента вырождена.");
+        }
+
+        // Первый и последний отгоны (до первой и после последней точки полной ширины) — на месте у своих концов.
+        var max = pts.Max(p => p.Offset);
+        var firstFull = pts.FindIndex(p => p.Offset >= max - Tolerance.Eps);
+        var lastFull = pts.FindLastIndex(p => p.Offset >= max - Tolerance.Eps);
+        var result = new List<ProfilePoint>();
+        for (var i = 0; i < pts.Count; i++)
+        {
+            var s = i <= firstFull ? from + (pts[i].S - old.From)
+                : i >= lastFull ? to - (old.To - pts[i].S)
+                : from + ((pts[i].S - old.From) * (to - from) / (old.To - old.From));
+            result.Add(pts[i] with { S = Math.Min(Math.Max(s, from), to) });
+        }
+
+        var anchoredStart = profile.FromStart && from <= OffsetProfile.EndSnap;
+        var anchoredEnd = profile.ToEnd && to >= length - OffsetProfile.EndSnap;
+        return new OffsetProfile(result, anchoredStart, anchoredEnd);
     }
 
     /// <summary>Улица с новым профилем элемента <paramref name="id"/>.</summary>

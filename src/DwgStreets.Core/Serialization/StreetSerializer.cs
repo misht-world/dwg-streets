@@ -65,6 +65,7 @@ public static class StreetSerializer
         ["justification"] = new JsonString(e.Justification.ToString()),
         ["neighbors"] = new JsonString(e.Neighbors.ToString()),
         ["axisHandle"] = ModelJson.Str(e.AxisHandle),
+        ["attach"] = ModelJson.Str(e.Attach?.ToString()),
         ["profile"] = new JsonObject
         {
             ["fromStart"] = new JsonBool(e.Profile.FromStart),
@@ -95,6 +96,7 @@ public static class StreetSerializer
             Justification = ModelJson.ParseEnum<Justification>(o.OptString("justification") ?? "Center", "justification"),
             Neighbors = ModelJson.ParseEnum<NeighborMode>(o.OptString("neighbors") ?? "Displace", "neighbors"),
             AxisHandle = o.OptString("axisHandle"),
+            Attach = o.OptString("attach") is { } attach ? ModelJson.ParseEnum<AttachKind>(attach, "attach") : null,
         };
     }
 

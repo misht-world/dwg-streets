@@ -21,8 +21,21 @@ public enum NeighborMode
 }
 
 /// <summary>
+/// Присоединённый элемент: лежит от кромки проезжей части наружу и расширяет её (SPEC v2 §3.4).
+/// </summary>
+public enum AttachKind
+{
+    /// <summary>Дополнительная полоса: отгон — полная ширина — возврат.</summary>
+    ExtraLane,
+
+    /// <summary>Остановочный карман: заезд — площадка — выезд.</summary>
+    Pocket,
+}
+
+/// <summary>
 /// Продольный элемент улицы на своей вспомогательной оси (SPEC v2 §2.2). <see cref="Profile"/> — смещение оси элемента
-/// от основной кромки проезжей части своей стороны, наружу — плюс.
+/// от основной кромки проезжей части своей стороны, наружу — плюс. У присоединённого элемента (<see cref="Attach"/>)
+/// профиль — его ширина по длине: внутренняя кромка — кромка проезжей части в этом месте, внешняя — на ширине.
 /// </summary>
 public sealed record StreetElement
 {
@@ -48,6 +61,22 @@ public sealed record StreetElement
     public Justification Justification { get; init; } = Justification.Center;
 
     public NeighborMode Neighbors { get; init; } = NeighborMode.Displace;
+
+    /// <summary>Присоединённый элемент (доп. полоса, карман); <c>null</c> — обычный продольный.</summary>
+    public AttachKind? Attach { get; init; }
+
+    public bool IsAttached => Attach is not null;
+
+    /// <summary>
+    /// Где ось присоединённого элемента в долях ширины от внутренней кромки: 0 — внутренняя кромка, ½ — центр,
+    /// 1 — внешняя (лево/право — по ходу основной оси).
+    /// </summary>
+    public double OutwardFraction => Justification switch
+    {
+        Justification.Center => 0.5,
+        Justification.Left => Side == Side.Left ? 1 : 0,
+        _ => Side == Side.Left ? 0 : 1,
+    };
 
     /// <summary>Handle полилинии вспомогательной оси.</summary>
     public string? AxisHandle { get; init; }

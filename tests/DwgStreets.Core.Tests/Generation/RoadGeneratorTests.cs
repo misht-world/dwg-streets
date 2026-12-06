@@ -90,7 +90,7 @@ public class RoadGeneratorTests
         Assert.Equal(new[] { -5.5, 5.5 }, lanes.Select(OffsetOf).OrderBy(o => o).Select(o => Math.Round(o, 6)));
 
         var bike = g.Curves.Where(c => c.Role == RoadGenerator.Roles.BikeCenter).Select(OffsetOf).OrderBy(o => o);
-        Assert.Equal(new[] { -13.25, 13.25 }, bike.Select(o => Math.Round(o, 6)));
+        Assert.Equal(new[] { -13.0, 13 }, bike.Select(o => Math.Round(o, 6)));
     }
 
     [Fact]

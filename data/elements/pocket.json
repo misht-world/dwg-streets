@@ -1,0 +1,12 @@
+{
+  "comment": "Остановочный карман. Умолчания — SPEC v2 §4 (заезд / площадка / выезд 20 / 20 / 10 м). Один щелчок — начало заезда.",
+  "id": "pocket",
+  "name": "Карман",
+  "kind": "Pocket",
+  "width": 2.75,
+  "taperIn": 20,
+  "length": 20,
+  "taperOut": 10,
+  "neighbors": "FillGreen",
+  "justification": "Center"
+}
