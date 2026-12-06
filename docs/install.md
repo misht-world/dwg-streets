@@ -68,7 +68,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 4. Пройти [manual-tests.md](manual-tests.md), «Этап 2» … «Этап 5» (и «Этап 1», если ещё не пройден). Замечания — туда же.
 5. Как должно выглядеть — `tests/snapshots/*.svg` в браузере: `street_extra_lane`, `street_pocket`,
    `street_stop_platform`, `street_side_road`, `street_driveways`, `street_cross_sidewalk`, `junction_x90`,
-   `junction_side_road`, `junction_drawn_crossings`, `junction_turn_lane`, `axis_fillet`.
+   `junction_side_road`, `junction_drawn_crossings`, `junction_turn_lane`, `axis_fillet`, `street_lane_into_side_road`.
 6. Автотесты (без AutoCAD): `dotnet test DwgStreets.sln`.
 
 Вернуть прежнюю версию: закрыть AutoCAD → `git switch --detach origin/main` → `scripts\install.ps1` →
