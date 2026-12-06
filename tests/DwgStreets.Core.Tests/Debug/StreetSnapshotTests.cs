@@ -135,7 +135,7 @@ public class StreetSnapshotTests
         street = AttachedTests.With(street, Crossings.FitToBoundary(Straight, street, skew, parcel, new List<string>()));
         street = AttachedTests.With(street, t.CreateCross(street, Side.Left, 100, 12));
         Snapshot.Match("street_driveways", RoadSnapshotTests.Render(
-            "Въезды 6 м: справа R 6 на 50 м и под 60° со срезами 3×3 до границы участка, слева R 6 на 12 м; газон вырезан, тротуар и велодорожка — пунктир, борт не прерывается",
+            "Въезды 6 м: справа R 6 на 50 м и под 60° со срезами 3×3 до границы участка, слева R 6 на 12 м; въезд режет газон, велодорожку и тротуар (их границы — пунктир), борт не прерывается",
             Straight, street, elementAxes: true, parcels: new Dictionary<string, Path2> { ["P1"] = parcel }));
     }
 

@@ -104,19 +104,18 @@ public class DrivewayTests
         Assert.All(dashes, d => Assert.True(Math.Abs(d.Path.End.X - d.Path.Start.X) >= 6 - 1e-6));
         Assert.Equal(6, Math.Abs(dashes[2].Path.End.X - dashes[2].Path.Start.X), 6);
 
-        // Кромки въезда внутри велодорожки и тротуара не рисуются.
-        var bikeInner = -(edge + 0.75);
-        foreach (var d in g.Curves.Where(c => c.Layer == OutputLayer.Driveway))
-        {
-            foreach (var x in new[] { 97.0, 103.0 })
-            {
-                var p = d.Path.PointAt(d.Path.ClosestParameter(new Vec2(x, bikeInner - 1)));
-                Assert.False(Near(p, new Vec2(x, bikeInner - 1), 1e-3), "кромка въезда идёт через велодорожку");
-            }
-        }
+        // Въезд режет велодорожку и тротуар: каждая кромка — одна сплошная линия от кромки проезжей части до конца.
+        var sides = g.Curves.Where(c => c.Role == RoadGenerator.Roles.Driveway).ToList();
+        Assert.Equal(2, sides.Count);
+        Assert.All(sides, d => Assert.Equal((-edge, -(edge + 25)), (Math.Round(d.Path.Start.Y, 6), Math.Round(d.Path.End.Y, 6))));
 
-        // Нет границ газона, велодорожки и тротуара поперёк въезда (кроме пунктира); осевая велодорожки идёт насквозь.
-        foreach (var c in g.Curves.Where(c => c.Role == RoadGenerator.Roles.Edge && c.Layer is OutputLayer.Green or OutputLayer.Sidewalk or OutputLayer.Bike && c.Path.Segments.All(s => s is LineSeg)))
+        // Покрытие въезда — контур проезжей части поверх полос улицы.
+        var surface = Assert.Single(g.Strips, s => s.Index == -1);
+        Assert.True(surface.Contour.IsClosed);
+        Assert.True(surface.Area > 6 * 25);
+
+        // Нет границ газона, велодорожки и тротуара поперёк въезда (кроме пунктира) и осевой велодорожки.
+        foreach (var c in g.Curves.Where(c => (c.Role == RoadGenerator.Roles.Edge || c.Role == RoadGenerator.Roles.BikeCenter) && c.Layer is OutputLayer.Green or OutputLayer.Sidewalk or OutputLayer.Bike && c.Path.Segments.All(s => s is LineSeg)))
         {
             if (Math.Abs(c.Path.Start.Y - c.Path.End.Y) < 1e-9 && c.Path.Start.Y < -edge - 0.1)
             {

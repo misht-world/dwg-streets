@@ -142,8 +142,9 @@ public static class Crossings
 
     /// <summary>
     /// Въезды улицы на плане: кромки (<see cref="OutputLayer.Driveway"/>), вырезы в линиях за кромкой проезжей части,
-    /// пунктир границ тротуара и велодорожки через въезд (<see cref="OutputLayer.Crossing"/>). Границы участков —
-    /// handle → путь (<paramref name="boundaries"/>); кромки въезда обрываются на границе.
+    /// пунктир границ тротуара и велодорожки через въезд (<see cref="OutputLayer.Crossing"/>), покрытие въезда —
+    /// в <paramref name="strips"/>. Границы участков — handle → путь (<paramref name="boundaries"/>); кромки въезда
+    /// обрываются на границе.
     /// </summary>
     internal static void Apply(
         Path2 main,
@@ -152,7 +153,8 @@ public static class Crossings
         List<RoadGenerator.Line> lines,
         List<OutputCurve> output,
         List<string> warnings,
-        IReadOnlyDictionary<string, Path2>? boundaries)
+        IReadOnlyDictionary<string, Path2>? boundaries,
+        List<Strip>? strips = null)
     {
         foreach (var e in street.Elements.Where(x => x.Attach == AttachKind.Driveway))
         {
@@ -241,16 +243,21 @@ public static class Crossings
                 continue;
             }
 
-            var crossed = lines.Where(l => l != edge && l.Role == RoadGenerator.Roles.Edge && l.Run.PieceAt(f.S) is { } p && p.Side == e.Side).ToList();
+            // Въезд режет газон, велодорожку и тротуар: его кромки идут сплошными до конца, линии улицы за кромкой
+            // проезжей части прерываются (осевая велодорожки — тоже).
+            var crossed = lines.Where(l => l != edge && (l.Role == RoadGenerator.Roles.Edge || l.Role == RoadGenerator.Roles.BikeCenter)
+                                           && l.Run.PieceAt(f.S) is { } p && p.Side == e.Side).ToList();
             foreach (var side in sides)
             {
-                foreach (var part in Clipped(main, cs, e.Side, f.S, side, crossed))
-                {
-                    output.Add(new OutputCurve(part, OutputLayer.Driveway, RoadGenerator.Roles.Driveway));
-                }
+                output.Add(new OutputCurve(side, OutputLayer.Driveway, RoadGenerator.Roles.Driveway));
             }
 
-            // Вырезы: газон — просто разрыв; границы тротуара и велодорожки — пунктир через въезд.
+            if (Surface(edge.Path, sides[0], sides[1]) is { } surface)
+            {
+                strips?.Add(new Strip(ElementType.Carriageway, e.Side, -1, 0, 0, edge.Path, surface, surface));
+            }
+
+            // Вырезы: газон и осевая велодорожки — просто разрыв; границы тротуара и велодорожки — пунктир через въезд.
             foreach (var line in crossed)
             {
                 var reference = line.Path.ClosestParameter(f.Origin);
@@ -263,7 +270,7 @@ public static class Crossings
                 var cut = (Math.Min(c0, c1), Math.Max(c0, c1));
                 line.Cuts.Add(cut);
                 var piece = line.Run.PieceAt(f.S)!;
-                if (IsPassable(piece.Lower) || IsPassable(piece.Upper))
+                if (line.Role == RoadGenerator.Roles.Edge && (IsPassable(piece.Lower) || IsPassable(piece.Upper)))
                 {
                     output.Add(new OutputCurve(line.Path.Sub(cut.Item1, cut.Item2), OutputLayer.Crossing, RoadGenerator.Roles.Crossing));
                 }
@@ -288,26 +295,30 @@ public static class Crossings
             .OrderByDescending(l => Math.Abs(l.Run.PieceAt(s)!.Offset.At(s)))
             .FirstOrDefault();
 
-    /// <summary>Кромка въезда без участков внутри тротуара и велодорожки.</summary>
-    private static IEnumerable<Path2> Clipped(Path2 main, CrossSection cs, Side side, double s, Path2 path, List<RoadGenerator.Line> crossed)
+    /// <summary>
+    /// Покрытие въезда (контур для заливки): кромка, торец, вторая кромка обратно, кромка проезжей части между ними.
+    /// </summary>
+    private static Path2? Surface(Path2 curb, Path2 a, Path2 b)
     {
-        var xs = new List<double> { 0, path.Length };
-        foreach (var line in crossed)
+        try
         {
-            xs.AddRange(Hits(path, line.Path));
-        }
-
-        xs = xs.Distinct().OrderBy(x => x).ToList();
-        var removed = new List<(double From, double To)>();
-        for (var i = 1; i < xs.Count; i++)
-        {
-            if (xs[i] - xs[i - 1] > Tolerance.Eps && IsPassable(SlotAt(main, cs, side, s, path.PointAt((xs[i] + xs[i - 1]) / 2))))
+            var (ta, tb) = (curb.ClosestParameter(a.Start), curb.ClosestParameter(b.Start));
+            var back = curb.Sub(Math.Min(ta, tb), Math.Max(ta, tb));
+            if (ta < tb)
             {
-                removed.Add((xs[i - 1], xs[i]));
+                back = back.Reversed();
             }
-        }
 
-        return removed.Count == 0 ? new[] { path } : path.Without(removed);
+            var segments = new List<Segment>(a.Segments);
+            Add(segments, a.End, b.End);
+            segments.AddRange(b.Reversed().Segments);
+            segments.AddRange(back.Segments);
+            return new Path2(segments);
+        }
+        catch (GeometryException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Слот стороны, в который попадает точка; снаружи улицы — <c>null</c>.</summary>
