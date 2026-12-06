@@ -117,7 +117,7 @@ public static class JunctionGenerator
             CrossSection cs;
             try
             {
-                cs = CrossSection.Build(road.Street, axis.Length);
+                cs = CrossSection.Build(ElementAxes.Rounded(axis, road.Street, new List<string>()), axis.Length);
             }
             catch (GeometryException ex)
             {

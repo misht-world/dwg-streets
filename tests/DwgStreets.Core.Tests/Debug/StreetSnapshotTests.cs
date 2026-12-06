@@ -101,4 +101,14 @@ public class StreetSnapshotTests
         street = AttachedTests.With(street, AttachedTests.Pocket().Create(street, Side.Left, 200, 160));
         Snapshot.Match("street_pocket", RoadSnapshotTests.Render("Карманы 20/20/10 по движению: съедают газон, тротуар на месте", Straight, street, elementAxes: true));
     }
+
+    [Fact]
+    public void AxisFillet()
+    {
+        var street = StreetTemplates.NewStreet("s", "", DefaultTemplate());
+        var bike = street.Elements.Single(e => e.Side == Side.Right && e.Type == ElementType.Bike).Id;
+        var sidewalk = street.Elements.Single(e => e.Side == Side.Right && e.Type == ElementType.Sidewalk).Id;
+        street = FilletTests.Jog(FilletTests.Jog(street, sidewalk, 40, 60, 2.5, 25), bike, 100, 115, 1.5, 8);
+        Snapshot.Match("axis_fillet", RoadSnapshotTests.Render("FILLET на осях: тротуар — уступ 2,5 м R 25, велодорожка — 1,5 м R 8 (явная дуга главнее R 10)", Straight, street, elementAxes: true));
+    }
 }

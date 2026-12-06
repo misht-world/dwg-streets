@@ -16,8 +16,15 @@ public static class ElementAxes
     public static double SignedEdge(Street street, Side side) =>
         (side == Side.Left ? 1 : -1) * StreetTemplates.EdgeOf(street.Template, side);
 
-    /// <summary>Ось элемента на плане; <c>null</c> — элемент за пределами основной оси.</summary>
-    public static Path2? Build(Path2 main, Street street, StreetElement element)
+    /// <summary>
+    /// Ось элемента на плане; <c>null</c> — элемент за пределами основной оси. Изломы с радиусом в профиле
+    /// скругляются дугой (FILLET пользователя); не помещается — излом остаётся, предупреждение в <paramref name="warnings"/>.
+    /// </summary>
+    public static Path2? Build(Path2 main, Street street, StreetElement element, ICollection<string>? warnings = null) =>
+        BuildRounded(main, street, element, warnings, null);
+
+    /// <summary>Ось элемента; дуги скруглений (участки основной оси под ними) — в <paramref name="arcs"/>.</summary>
+    private static Path2? BuildRounded(Path2 main, Street street, StreetElement element, ICollection<string>? warnings, ICollection<(double From, double To)>? arcs)
     {
         if (element.Profile.On(main.Length) is not { } span)
         {
@@ -26,8 +33,77 @@ public static class ElementAxes
 
         var sign = element.Side == Side.Left ? 1.0 : -1.0;
         var signed = (FromEdge(street, element, span, main.Length) * sign) + PiecewiseLinear.Constant(SignedEdge(street, element.Side));
-        return VariableOffset.Build(main, signed, span.From, span.To);
+        var path = VariableOffset.Build(main, signed, span.From, span.To);
+        if (path is null || !CanRound(element))
+        {
+            return path;
+        }
+
+        foreach (var p in element.Profile.Points.Where(p => p.Radius > Tolerance.Eps && p.S > span.From + Tolerance.Eps && p.S < span.To - Tolerance.Eps))
+        {
+            var corner = main.PointAt(p.S) + (main.TangentAt(p.S).PerpLeft * signed.At(p.S));
+            var joint = Fillets.JointAt(path, corner, CornerTolerance);
+            if (joint > 0 && Fillets.Round(path, joint, p.Radius) is { } rounded)
+            {
+                path = rounded;
+                var arc = path.Segments[joint];
+                arcs?.Add((OffsetProfile.Project(main, arc.Start, p.S).S, OffsetProfile.Project(main, arc.End, p.S).S));
+            }
+            else
+            {
+                warnings?.Add(FormattableString.Invariant($"Радиус {p.Radius:0.#} м на оси элемента {element.Id} около {p.S:0} м не помещается — излом без дуги."));
+            }
+        }
+
+        return path;
     }
+
+    /// <summary>Допуск поиска вершины излома на оси элемента, м.</summary>
+    private const double CornerTolerance = 0.05;
+
+    /// <summary>Скругление оси возможно: у присоединённого элемента ось по внутренней кромке не задаёт ширину.</summary>
+    private static bool CanRound(StreetElement e) => !e.IsAttached || e.OutwardFraction > 0;
+
+    private static OffsetProfile WithoutRadii(OffsetProfile p) =>
+        p.Points.All(x => x.Radius <= 0) ? p : new OffsetProfile(p.Points.Select(x => x with { Radius = 0 }), p.FromStart, p.ToEnd);
+
+    /// <summary>
+    /// Улица для построения плана: профили элементов со скруглёнными осями заменены выборками по дугам (шаг
+    /// <see cref="OffsetProfile.SampleStep"/>), чтобы кромки и соседи шли по дуге. Участки основной оси под дугами — в
+    /// <paramref name="arcs"/> (там не действует правило скругления шаблона).
+    /// </summary>
+    public static Street Rounded(Path2 main, Street street, ICollection<string> warnings, ICollection<(double From, double To)>? arcs = null)
+    {
+        var result = street;
+        foreach (var e in street.Elements.Where(e => CanRound(e) && e.Profile.Points.Any(p => p.Radius > Tolerance.Eps)))
+        {
+            var found = new List<(double From, double To)>();
+            if (BuildRounded(main, street, e, warnings, found) is not { } path || found.Count == 0)
+            {
+                continue;
+            }
+
+            foreach (var a in found)
+            {
+                arcs?.Add((Math.Min(a.From, a.To), Math.Max(a.From, a.To)));
+            }
+
+            try
+            {
+                var dense = ProfileOf(main, street, e, path, DenseTolerance);
+                result = WithProfile(result, e.Id, new OffsetProfile(dense.Points, e.Profile.FromStart, e.Profile.ToEnd));
+            }
+            catch (GeometryException)
+            {
+                // Ось не легла на основную — план строится по профилю без дуг.
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Допуск упрощения выборок по дуге скругления, м: точки дуги сохраняются.</summary>
+    private const double DenseTolerance = 1e-4;
 
     /// <summary>
     /// Смещение оси от основной кромки наружу: обычный элемент — профиль плюс сдвиг от доп. полос; присоединённый —
@@ -54,10 +130,85 @@ public static class ElementAxes
     }
 
     /// <summary>
-    /// Профиль элемента по его оси <paramref name="drawn"/>, отредактированной на чертеже.
-    /// Вырожденная ось — <see cref="GeometryException"/>.
+    /// Профиль элемента по его оси <paramref name="drawn"/>, отредактированной на чертеже. Дуги, которых нет в оси
+    /// по профилю (FILLET пользователя), становятся изломом с радиусом. Вырожденная ось — <see cref="GeometryException"/>.
     /// </summary>
     public static OffsetProfile ProfileFrom(Path2 main, Street street, StreetElement element, Path2 drawn)
+    {
+        if (!CanRound(element))
+        {
+            return ProfileOf(main, street, element, drawn, OffsetProfile.SimplifyTolerance);
+        }
+
+        var reference = BuildRounded(main, street, element with { Profile = WithoutRadii(element.Profile) }, null, null);
+        var (sharp, fillets) = Unfilleted(main, drawn, reference);
+        var profile = ProfileOf(main, street, element, sharp, OffsetProfile.SimplifyTolerance);
+        if (fillets.Count == 0)
+        {
+            return profile;
+        }
+
+        var points = profile.Points.ToList();
+        foreach (var (corner, radius) in fillets)
+        {
+            var s = OffsetProfile.Project(main, corner).S;
+            var k = Enumerable.Range(1, Math.Max(0, points.Count - 2)).OrderBy(i => Math.Abs(points[i].S - s)).Cast<int?>().FirstOrDefault();
+            if (k is { } i && Math.Abs(points[i].S - s) <= CornerTolerance)
+            {
+                points[i] = points[i] with { Radius = radius };
+            }
+        }
+
+        return new OffsetProfile(points, profile.FromStart, profile.ToEnd);
+    }
+
+    /// <summary>
+    /// Ось без скруглений пользователя: дуга, не концентричная основной оси и не совпадающая с дугой оси по профилю
+    /// (<paramref name="reference"/>), заменяется двумя отрезками до точки пересечения касательных. Возвращает
+    /// найденные изломы с радиусами.
+    /// </summary>
+    internal static (Path2 Sharp, List<(Vec2 Corner, double Radius)> Fillets) Unfilleted(Path2 main, Path2 drawn, Path2? reference)
+    {
+        var known = main.Segments.OfType<ArcSeg>().Select(a => (a.Center, Radius: -1.0))
+            .Concat((reference?.Segments ?? Array.Empty<Segment>()).OfType<ArcSeg>().Select(a => (a.Center, a.Radius)))
+            .ToList();
+        var fillets = new List<(Vec2 Corner, double Radius)>();
+        var segments = new List<Segment>();
+        for (var i = 0; i < drawn.Segments.Count; i++)
+        {
+            var seg = drawn.Segments[i];
+            if (seg is not ArcSeg arc || i == 0 || i == drawn.Segments.Count - 1 || Math.Abs(arc.Sweep) >= Math.PI - 1e-3
+                || known.Any(k => k.Center.DistanceTo(arc.Center) <= ConcentricTolerance && (k.Radius < 0 || Math.Abs(k.Radius - arc.Radius) <= ConcentricTolerance)))
+            {
+                segments.Add(seg);
+                continue;
+            }
+
+            // Пересечение касательных в концах дуги.
+            var t1 = arc.StartTangent;
+            var t2 = arc.EndTangent;
+            var denominator = t1.Cross(t2);
+            if (Math.Abs(denominator) < 1e-9)
+            {
+                segments.Add(seg);
+                continue;
+            }
+
+            var along = (arc.End - arc.Start).Cross(t2) / denominator;
+            var corner = arc.Start + (t1 * along);
+            segments.Add(new LineSeg(arc.Start, corner));
+            segments.Add(new LineSeg(corner, arc.End));
+            fillets.Add((corner, arc.Radius));
+        }
+
+        return (fillets.Count == 0 ? drawn : new Path2(segments), fillets);
+    }
+
+    /// <summary>Центры (и радиусы) дуг считаются совпадающими в пределах, м.</summary>
+    private const double ConcentricTolerance = 1e-3;
+
+    /// <summary>Профиль по оси без поиска скруглений; <paramref name="tolerance"/> — допуск упрощения на чертеже.</summary>
+    private static OffsetProfile ProfileOf(Path2 main, Street street, StreetElement element, Path2 drawn, double tolerance)
     {
         var sign = element.Side == Side.Left ? 1.0 : -1.0;
         var edge = SignedEdge(street, element.Side);
@@ -66,7 +217,7 @@ public static class ElementAxes
         if (!element.IsAttached)
         {
             var shift = Attached.Displacement(street, element.Side, length);
-            return OffsetProfile.FromSamples(samples.Select(p => new ProfilePoint(p.S, ((p.Offset - edge) * sign) - shift.At(p.S))), length);
+            return OffsetProfile.FromSamples(samples.Select(p => new ProfilePoint(p.S, ((p.Offset - edge) * sign) - shift.At(p.S))), length, tolerance);
         }
 
         var below = Attached.Below(street, element, length);
@@ -77,7 +228,7 @@ public static class ElementAxes
             return OffsetProfile.FromSamples(
                 samples.Select(p => new ProfilePoint(p.S, Math.Max(0, (((p.Offset - edge) * sign) - below.At(p.S)) / f))),
                 length,
-                OffsetProfile.SimplifyTolerance / f);
+                tolerance / f);
         }
 
         // Ось по внутренней кромке лежит на кромке проезжей части: ширину по ней не узнать. Берутся только концы оси —

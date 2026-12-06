@@ -70,18 +70,30 @@ public static class StreetSerializer
         {
             ["fromStart"] = new JsonBool(e.Profile.FromStart),
             ["toEnd"] = new JsonBool(e.Profile.ToEnd),
-            ["points"] = new JsonArray(e.Profile.Points.Select(p => (JsonNode)new JsonObject
-            {
-                ["s"] = new JsonNumber(p.S),
-                ["offset"] = new JsonNumber(p.Offset),
-            })),
+            ["points"] = new JsonArray(e.Profile.Points.Select(WritePoint)),
         },
     };
+
+    /// <summary>Точка профиля; радиус дуги — только если есть.</summary>
+    private static JsonNode WritePoint(ProfilePoint p)
+    {
+        var o = new JsonObject
+        {
+            ["s"] = new JsonNumber(p.S),
+            ["offset"] = new JsonNumber(p.Offset),
+        };
+        if (p.Radius > 0)
+        {
+            o["r"] = new JsonNumber(p.Radius);
+        }
+
+        return o;
+    }
 
     private static StreetElement ReadElement(JsonObject o)
     {
         var profile = o.Object("profile");
-        var points = profile.Array("points").Objects.Select(p => new ProfilePoint(p.Number("s"), p.Number("offset"))).ToArray();
+        var points = profile.Array("points").Objects.Select(p => new ProfilePoint(p.Number("s"), p.Number("offset"), Math.Max(0, p.OptNumber("r", 0)))).ToArray();
         if (points.Length < 2)
         {
             throw new JsonException($"Элемент {o.OptString("id")}: в профиле меньше двух точек.");

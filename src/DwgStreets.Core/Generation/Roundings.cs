@@ -149,9 +149,10 @@ internal static class Roundings
 
     /// <summary>
     /// Изломы кромок и оси велодорожки скругляются радиусом <see cref="DesignRadii.Bike"/>, если не помещается —
-    /// наибольшим до <see cref="DesignRadii.BikeMin"/>, иначе предупреждение.
+    /// наибольшим до <see cref="DesignRadii.BikeMin"/>, иначе предупреждение. На участках под явными дугами осей
+    /// (<paramref name="explicitArcs"/>, FILLET пользователя) правило не действует — дуга главнее.
     /// </summary>
-    public static void BikeCorners(Path2 axis, List<Line> lines, List<string> warnings)
+    public static void BikeCorners(Path2 axis, List<Line> lines, List<string> warnings, IReadOnlyList<(double From, double To)>? explicitArcs = null)
     {
         foreach (var line in lines.Where(l => (l.Layer == OutputLayer.Bike && l.Role == Roles.Edge) || l.Role == Roles.BikeCenter))
         {
@@ -162,7 +163,8 @@ internal static class Roundings
                 var (a, b) = (path.Segments[j - 1], path.Segments[j]);
                 var turn = Math.Abs(Math.Atan2(a.EndTangent.Cross(b.StartTangent), a.EndTangent.Dot(b.StartTangent)));
                 var x = axis.ClosestParameter(b.Start);
-                if (turn < DesignRadii.MinTurn || !a.End.AlmostEquals(b.Start))
+                if (turn < DesignRadii.MinTurn || !a.End.AlmostEquals(b.Start)
+                    || (explicitArcs?.Any(r => x >= r.From - ArcMargin && x <= r.To + ArcMargin) ?? false))
                 {
                     j++;
                     continue;
@@ -182,6 +184,9 @@ internal static class Roundings
             line.Path = path;
         }
     }
+
+    /// <summary>Запас вокруг явной дуги, в котором правило скругления велодорожки не действует, м.</summary>
+    private const double ArcMargin = 1;
 
     /// <summary>Скругление стыка радиусом <paramref name="radius"/>, если не помещается — наибольшим не меньше <paramref name="min"/>.</summary>
     private static Path2? Round(Path2 path, int joint, double radius, double min)

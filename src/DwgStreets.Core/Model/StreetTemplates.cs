@@ -123,7 +123,8 @@ public static class StreetTemplates
     /// <summary>Профили совпадают в пределах допуска геометрии.</summary>
     public static bool SameProfile(OffsetProfile a, OffsetProfile b) =>
         a.FromStart == b.FromStart && a.ToEnd == b.ToEnd && a.Points.Count == b.Points.Count
-        && a.Points.Zip(b.Points, (x, y) => Math.Abs(x.S - y.S) <= Tolerance.Eps && Math.Abs(x.Offset - y.Offset) <= Tolerance.Eps).All(v => v);
+        && a.Points.Zip(b.Points, (x, y) => Math.Abs(x.S - y.S) <= Tolerance.Eps && Math.Abs(x.Offset - y.Offset) <= Tolerance.Eps
+            && Math.Abs(x.Radius - y.Radius) <= Tolerance.Eps).All(v => v);
 
     /// <summary>Новый id элемента стороны, не занятый в <paramref name="existing"/>.</summary>
     public static string NextId(IEnumerable<StreetElement> existing, Side side)

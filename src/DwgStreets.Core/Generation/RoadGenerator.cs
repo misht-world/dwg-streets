@@ -29,8 +29,12 @@ public static class RoadGenerator
 
     public static RoadGeometry Generate(Path2 axis, Street road)
     {
+        // Явные дуги на осях элементов (FILLET) — до поперечника: кромки и соседи идут по дуге.
+        var arcWarnings = new List<string>();
+        var arcs = new List<(double From, double To)>();
+        road = ElementAxes.Rounded(axis, road, arcWarnings, arcs);
         var cs = CrossSection.Build(road, axis.Length);
-        var warnings = new List<string>(cs.Warnings);
+        var warnings = new List<string>(cs.Warnings.Concat(arcWarnings));
         var builder = new CurveBuilder(axis, warnings);
 
         var xs = new[] { 0.0, axis.Length }
@@ -57,7 +61,7 @@ public static class RoadGenerator
         }
 
         var extra = new List<OutputCurve>();
-        Roundings.BikeCorners(axis, lines, warnings);
+        Roundings.BikeCorners(axis, lines, warnings, arcs);
         Roundings.WedgeNoses(lines, extra);
 
         var curves = lines.SelectMany(l => l.Parts().Select(p => new OutputCurve(p, l.Layer, l.Role))).ToList();

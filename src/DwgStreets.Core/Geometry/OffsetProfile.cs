@@ -4,8 +4,11 @@ using System.Linq;
 
 namespace DwgStreets.Core.Geometry;
 
-/// <summary>Точка профиля: расстояние <see cref="S"/> вдоль основной оси и смещение.</summary>
-public readonly record struct ProfilePoint(double S, double Offset);
+/// <summary>
+/// Точка профиля: расстояние <see cref="S"/> вдоль основной оси и смещение. <see cref="Radius"/> &gt; 0 — излом оси
+/// элемента в этой точке скруглён дугой этого радиуса (FILLET пользователя, SPEC v2 §3.1); 0 — без дуги.
+/// </summary>
+public readonly record struct ProfilePoint(double S, double Offset, double Radius = 0);
 
 /// <summary>Профиль на основной оси длины L: участок [From, To] и смещение на нём.</summary>
 public sealed record ProfileSpan(double From, double To, PiecewiseLinear Offset);
