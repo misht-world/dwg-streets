@@ -4,7 +4,7 @@ namespace DwgStreets.Acad.Rebuild;
 
 /// <summary>
 /// Метка на вставке блока плана дороги: XData приложения <see cref="App"/> с handle оси.
-/// По ней ручки (<see cref="RoadGrips"/>) находят ось и модель дороги.
+/// По ней находятся ось и модель дороги.
 /// </summary>
 internal static class RoadTag
 {

@@ -74,7 +74,7 @@ public class AlignmentSnapshotTests
     {
         var list = string.Join(", ", Array.ConvertAll(offsets, d => d.ToString("+0.##;−0.##", CultureInfo.InvariantCulture)));
         var scene = new SvgScene(
-            $"Ось {StationFormat.Format(axis.StationStart)} — {StationFormat.Format(axis.StationEnd)}; эквидистанты {list} м (тёмные — слева)");
+            FormattableString.Invariant($"Ось {axis.StationStart:0.##} — {axis.StationEnd:0.##} м; эквидистанты {list} м (тёмные — слева)"));
         foreach (var d in offsets)
         {
             scene.Add(axis.Path.Offset(d), d > 0 ? SvgStyle.Edge : SvgStyle.Thin);
@@ -82,7 +82,7 @@ public class AlignmentSnapshotTests
 
         scene.Add(axis.Path, SvgStyle.Axis);
 
-        // Засечки пикетов справа от оси, подписи — за самой дальней правой эквидистантой.
+        // Засечки расстояний справа от оси, подписи — за самой дальней правой эквидистантой.
         var labelOffset = -(offsets.Max(Math.Abs) + 3);
         var first = Math.Ceiling(axis.StationStart / tickStep) * tickStep;
         for (var st = first; st <= axis.StationEnd + Tolerance.Eps; st += tickStep)
@@ -92,7 +92,7 @@ public class AlignmentSnapshotTests
             if (isMajor)
             {
                 scene.AddPoint(axis.PointAt(st), SvgStyle.Marker, 2);
-                scene.AddText(axis.PointAt(st, labelOffset), StationFormat.Format(st, 0), 10);
+                scene.AddText(axis.PointAt(st, labelOffset), st.ToString("0", CultureInfo.InvariantCulture) + " м", 10);
             }
         }
 

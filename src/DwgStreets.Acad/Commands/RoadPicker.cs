@@ -13,12 +13,8 @@ using CoreAlignment = DwgStreets.Core.Geometry.Alignment;
 
 namespace DwgStreets.Acad.Commands;
 
-/// <summary>Выбранная дорога: ось, модель, пикетаж и поперечник по длине.</summary>
-internal sealed record PickedRoad(ObjectId AxisId, Road Road, CoreAlignment Alignment, CrossSection Section, double Elevation)
-{
-    /// <summary>Расстояние от начала оси для пикета.</summary>
-    public double Distance(double station) => station - Road.StationStart;
-}
+/// <summary>Выбранная дорога: ось, модель и поперечник по длине.</summary>
+internal sealed record PickedRoad(ObjectId AxisId, Road Road, CoreAlignment Alignment, CrossSection Section, double Elevation);
 
 /// <summary>Выбор дороги: по оси или по её плану (блоку результата).</summary>
 internal static class RoadPicker
@@ -71,7 +67,7 @@ internal static class RoadPicker
             }
 
             var path = GeometryConvert.ToPath2(axis);
-            var result = new PickedRoad(axisId, road, new CoreAlignment(path, road.StationStart), CrossSection.Build(road, path.Length), axis.Elevation);
+            var result = new PickedRoad(axisId, road, new CoreAlignment(path), CrossSection.Build(road, path.Length), axis.Elevation);
             tr.Commit();
             return result;
         }

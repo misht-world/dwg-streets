@@ -15,12 +15,6 @@ public interface IPaletteHost
     /// <summary>Применить шаблон к текущей оси (создать дорогу, если её нет) и перестроить.</summary>
     void RequestApply(string roadName, RoadTemplate template);
 
-    /// <summary>Записать участки и события текущей дороги и перестроить (вкладка «Участки и события»).</summary>
-    void RequestApplyEvents(IReadOnlyList<Region> regions, IReadOnlyList<RoadEvent> events);
-
-    /// <summary>Показать на плане участок оси между пикетами.</summary>
-    void RequestShow(double fromStation, double toStation);
-
     /// <summary>Шаблоны библиотеки и ошибки чтения файлов.</summary>
     (IReadOnlyList<RoadTemplate> Templates, IReadOnlyList<string> Errors) LoadLibrary();
 

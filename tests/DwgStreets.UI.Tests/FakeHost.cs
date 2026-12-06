@@ -29,21 +29,7 @@ internal sealed class FakeHost : IPaletteHost
 
     public List<RoadTemplate> Saved { get; } = new();
 
-    public (IReadOnlyList<Region> Regions, IReadOnlyList<RoadEvent> Events)? AppliedEvents { get; private set; }
-
-    public int ApplyEventsCount { get; private set; }
-
-    public (double From, double To)? Shown { get; private set; }
-
     public void RequestPickRoad() => PickRequests++;
-
-    public void RequestApplyEvents(IReadOnlyList<Region> regions, IReadOnlyList<RoadEvent> events)
-    {
-        AppliedEvents = (regions, events);
-        ApplyEventsCount++;
-    }
-
-    public void RequestShow(double fromStation, double toStation) => Shown = (fromStation, toStation);
 
     public void RequestApply(string roadName, RoadTemplate template) => Applied = (roadName, template);
 

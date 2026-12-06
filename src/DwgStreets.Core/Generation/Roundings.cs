@@ -24,7 +24,7 @@ public static class DesignRadii
     internal const double MinTurn = 0.5 * Math.PI / 180;
 }
 
-/// <summary>Скругления готовых линий плана: носы разделительных, изломы и тупики велодорожек.</summary>
+/// <summary>Скругления готовых линий плана: носы разделительных, изломы велодорожек.</summary>
 internal static class Roundings
 {
     private sealed record End(Line Line, bool AtStart)
@@ -149,10 +149,9 @@ internal static class Roundings
 
     /// <summary>
     /// Изломы кромок и оси велодорожки скругляются радиусом <see cref="DesignRadii.Bike"/>, если не помещается —
-    /// наибольшим до <see cref="DesignRadii.BikeMin"/>, иначе предупреждение. Переходы у остановок
-    /// (<paramref name="skip"/>, расстояния от начала оси) скругляются при построении.
+    /// наибольшим до <see cref="DesignRadii.BikeMin"/>, иначе предупреждение.
     /// </summary>
-    public static void BikeCorners(Path2 axis, Road road, List<Line> lines, IReadOnlyList<(double A, double B)> skip, List<string> warnings)
+    public static void BikeCorners(Path2 axis, List<Line> lines, List<string> warnings)
     {
         foreach (var line in lines.Where(l => (l.Layer == OutputLayer.Bike && l.Role == Roles.Edge) || l.Role == Roles.BikeCenter))
         {
@@ -163,7 +162,7 @@ internal static class Roundings
                 var (a, b) = (path.Segments[j - 1], path.Segments[j]);
                 var turn = Math.Abs(Math.Atan2(a.EndTangent.Cross(b.StartTangent), a.EndTangent.Dot(b.StartTangent)));
                 var x = axis.ClosestParameter(b.Start);
-                if (turn < DesignRadii.MinTurn || !a.End.AlmostEquals(b.Start) || skip.Any(r => x > r.A - 0.01 && x < r.B + 0.01))
+                if (turn < DesignRadii.MinTurn || !a.End.AlmostEquals(b.Start))
                 {
                     j++;
                     continue;
@@ -176,7 +175,7 @@ internal static class Roundings
                     continue;
                 }
 
-                Warn(warnings, string.Format(CultureInfo.InvariantCulture, "Велодорожка: излом у {0} не скругляется радиусом {1:0.#} м и больше.", StationFormat.Format(road.StationStart + x), DesignRadii.BikeMin));
+                Warn(warnings, string.Format(CultureInfo.InvariantCulture, "Велодорожка: излом в {0:0.#} м от начала оси не скругляется радиусом {1:0.#} м и больше.", x, DesignRadii.BikeMin));
                 j++;
             }
 
@@ -212,71 +211,6 @@ internal static class Roundings
         }
 
         return best;
-    }
-
-    /// <summary>
-    /// Тупик велодорожки у тротуара: вместо поперечного торца свободная кромка (не со стороны тротуара) уходит дугой
-    /// к кромке тротуара; радиус <see cref="DesignRadii.Bike"/>, если не хватает длины — меньше (не меньше <see cref="DesignRadii.BikeMin"/>).
-    /// </summary>
-    public static void BikeEnds(CrossSection cs, Path2 axis, Road road, List<Line> lines, List<OutputCurve> extra, List<string> warnings)
-    {
-        foreach (var e in cs.BikeEnds)
-        {
-            var bike = e.Bike;
-            var sidewalkOuter = e.Sidewalk.Order > bike.Order;
-            var free = sidewalkOuter ? bike.InnerOffset : bike.OuterOffset;
-            var shared = sidewalkOuter ? bike.OuterOffset : bike.InnerOffset;
-            double V(PiecewiseLinear f) => e.Ahead ? f.Left(e.X) : f.Right(e.X);
-            var (oFree, oShared) = (V(free), V(shared));
-            var w = Math.Abs(oShared - oFree);
-            if (w <= Tolerance.Eps)
-            {
-                continue;
-            }
-
-            // Длина велодорожки полной ширины до тупика.
-            var dir = e.Ahead ? 1.0 : -1.0;
-            var xs = bike.Width.Points.Select(p => p.X).Concat(new[] { 0.0, cs.Length })
-                .Where(x => (e.X - x) * dir > Tolerance.Eps).ToList();
-            var available = xs.Count == 0 ? 0 : xs.Min(x => Math.Abs(e.X - x));
-            var radius = Math.Max(w, Math.Min(DesignRadii.Bike, ((available * available) + (w * w)) / (2 * w)));
-            if (radius < DesignRadii.BikeMin - Tolerance.Eps)
-            {
-                Warn(warnings, string.Format(CultureInfo.InvariantCulture, "Тупик велодорожки у {0}: радиус {1:0.##} м меньше {2:0.#} м.", StationFormat.Format(road.StationStart + e.X), radius, DesignRadii.BikeMin));
-            }
-
-            var dx = Math.Min(available, Math.Sqrt(Math.Max(0, (2 * radius * w) - (w * w))));
-            var start = e.X - (dir * dx);
-            var s = PointAt(axis, start, oFree);
-            var end = PointAt(axis, e.X, oShared);
-            var t = axis.TangentAt(Math.Max(0, Math.Min(axis.Length, start))) * dir;
-            var n = axis.TangentAt(Math.Max(0, Math.Min(axis.Length, start))).PerpLeft * Math.Sign(oShared - oFree);
-            var half = Math.Asin(Math.Min(1, dx / radius)) / 2;
-            var mid = s + (t * (radius * Math.Sin(half))) + (n * (radius * (1 - Math.Cos(half))));
-            extra.Add(new OutputCurve(new Path2(new[] { ArcSeg.Through(s, mid, end) ?? (Segment)new LineSeg(s, end) }), OutputLayers.EdgeOf(ElementType.Bike), Roles.Edge));
-
-            // Поперечный торец (скачок смещения) убирается.
-            var capA = PointAt(axis, e.X, oFree);
-            foreach (var line in lines)
-            {
-                for (var i = 0; i < line.Path.Segments.Count; i++)
-                {
-                    var seg = line.Path.Segments[i];
-                    var isCap = (seg.Start.DistanceTo(capA) < 1e-3 && seg.End.DistanceTo(end) < 1e-3)
-                                || (seg.Start.DistanceTo(end) < 1e-3 && seg.End.DistanceTo(capA) < 1e-3);
-                    if (isCap)
-                    {
-                        line.Cuts.Add((line.Path.SegmentStart(i), line.Path.SegmentStart(i) + seg.Length));
-                    }
-                }
-            }
-        }
-    }
-
-    private static Vec2 PointAt(Path2 axis, double x, double offset)
-    {
-        var s = Math.Max(0, Math.Min(axis.Length, x));
-        return axis.PointAt(s) + (axis.TangentAt(s).PerpLeft * offset);
     }
 
     private static void Warn(List<string> warnings, string message)

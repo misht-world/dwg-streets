@@ -20,14 +20,12 @@ public sealed class HelloCommand
         }
 
         // Вызов Core: если сборка DwgStreets.Core не нашлась, команда упадёт здесь.
-        var sample = StationFormat.Format(350);
         editor.WriteMessage(string.Format(
             CultureInfo.InvariantCulture,
-            "\nDwgStreets {0} ({1}) · AutoCAD {2} · Core: допуск {3} м, 350 м = {4}\n",
+            "\nDwgStreets {0} ({1}) · AutoCAD {2} · Core: допуск {3} м\n",
             PluginInfo.Version,
             PluginInfo.Runtime,
             AcApp.Version,
-            Tolerance.Eps,
-            sample));
+            Tolerance.Eps));
     }
 }

@@ -1,36 +1,17 @@
 namespace DwgStreets.Core.Serialization;
 
-/// <summary>Типовая остановка ОТ: карман (глубина, отгон въезда, площадка, отгон выезда) и ширина посадочной площадки, м.</summary>
-public sealed record BusStopPreset(double? PocketWidth, double? Approach, double? Platform, double? Exit, double? PlatformWidth);
-
-/// <summary>
-/// Типовая поворотная полоса: длина полосы полной ширины и отгона (сужения), радиус скругления изломов кромки, м.
-/// Ширина — как у соседней полосы.
-/// </summary>
-public sealed record TurnLanePreset(double? Length, double? Taper, double? Radius);
-
-/// <summary>Ось: радиус кривой, который <c>SF_AXIS</c> предлагает при самом первом вводе, м.</summary>
+/// <summary>Ось: радиус кривой, который предлагается при самом первом вводе оси, м.</summary>
 public sealed record AxisPreset(double? DefaultRadius);
 
 /// <summary>
-/// Типовой боковой проезд: ширина, отступ от велодорожки, полоса торможения/разгона (длина и сужение),
-/// угол косого заезда (°), радиус заезда и радиус торца островка, м.
+/// Умолчания команд (data/presets.json). Значения задаёт пользователь; <c>null</c> — не задано, команда спросит.
+/// Умолчания элементов SPEC v2 переедут в шаблоны элементов.
 /// </summary>
-public sealed record SideRoadPreset(double? Width, double? BikeGap, double? LaneLength, double? Taper, double? EntryAngle, double? EntryRadius, double? IslandRadius);
-
-/// <summary>
-/// Типовые элементы (data/presets.json): значения для быстрой постановки, дальше — правка ручками/палитрой.
-/// Значения задаёт пользователь; <c>null</c> — не задано, команда спросит.
-/// </summary>
-public sealed record Presets(BusStopPreset BusStop, TurnLanePreset TurnLane, SideRoadPreset SideRoad, AxisPreset Axis)
+public sealed record Presets(AxisPreset Axis)
 {
     public const int SchemaVersion = 1;
 
-    public static Presets Empty { get; } = new(
-        new BusStopPreset(null, null, null, null, null),
-        new TurnLanePreset(null, null, null),
-        new SideRoadPreset(null, null, null, null, null, null, null),
-        new AxisPreset(null));
+    public static Presets Empty { get; } = new(new AxisPreset(null));
 
     public static Presets Parse(string json)
     {
@@ -41,15 +22,8 @@ public sealed record Presets(BusStopPreset BusStop, TurnLanePreset TurnLane, Sid
             throw new JsonException($"presets.json: схема {version} новее поддерживаемой ({SchemaVersion}).");
         }
 
-        var stop = root["busStop"] as JsonObject ?? new JsonObject();
-        var turn = root["turnLane"] as JsonObject ?? new JsonObject();
-        var side = root["sideRoad"] as JsonObject ?? new JsonObject();
         var axis = root["axis"] as JsonObject ?? new JsonObject();
-        return new Presets(
-            new BusStopPreset(N(stop, "pocketWidth"), N(stop, "approach"), N(stop, "platform"), N(stop, "exit"), N(stop, "platformWidth")),
-            new TurnLanePreset(N(turn, "length"), N(turn, "taper"), N(turn, "radius")),
-            new SideRoadPreset(N(side, "width"), N(side, "bikeGap"), N(side, "laneLength"), N(side, "taper"), N(side, "entryAngle"), N(side, "entryRadius"), N(side, "islandRadius")),
-            new AxisPreset(N(axis, "defaultRadius")));
+        return new Presets(new AxisPreset(N(axis, "defaultRadius")));
     }
 
     private static double? N(JsonObject o, string key) => o[key] switch

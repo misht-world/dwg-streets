@@ -8,7 +8,7 @@ using DwgStreets.Core.Model;
 namespace DwgStreets.Core.Generation;
 
 /// <summary>
-/// Генерация плана дороги: поперечник по длине (<see cref="CrossSection"/>) → границы, разметка, контуры, примыкания.
+/// Генерация плана дороги: поперечник по длине (<see cref="CrossSection"/>) → границы, разметка, контуры.
 /// </summary>
 public static class RoadGenerator
 {
@@ -20,9 +20,6 @@ public static class RoadGenerator
         public const string LaneDivider = "lane";
         public const string TrackAxis = "track";
         public const string BikeCenter = "bike-center";
-        public const string Platform = "platform";
-        public const string Driveway = "driveway";
-        public const string DrivewayCurb = "driveway-curb";
         public const string Corner = "corner";
         public const string Cap = "cap";
     }
@@ -34,8 +31,7 @@ public static class RoadGenerator
     {
         var cs = CrossSection.Build(road, axis.Length);
         var warnings = new List<string>(cs.Warnings);
-        var builder = new CurveBuilder(axis, warnings, cs.RoundedTransitions);
-        WarnRoundedTransitions(cs, road, warnings);
+        var builder = new CurveBuilder(axis, warnings);
 
         var xs = new[] { 0.0, axis.Length }
             .Concat(cs.Left.Concat(cs.Right).SelectMany(s => s.Width.BreaksWithin(0, axis.Length)))
@@ -61,325 +57,12 @@ public static class RoadGenerator
         }
 
         var extra = new List<OutputCurve>();
-        RoundCorners(cs, axis, lines, warnings);
-        Roundings.BikeCorners(axis, road, lines, cs.BikeCrossings.Select(c => (c.A, c.B)).ToList(), warnings);
-        foreach (var nose in cs.Noses)
-        {
-            Nose(axis, nose, lines, extra);
-        }
-
+        Roundings.BikeCorners(axis, lines, warnings);
         Roundings.WedgeNoses(lines, extra);
-        foreach (var crossing in cs.BikeCrossings)
-        {
-            BikeCrossing(cs, axis, road, builder, crossing, lines, extra, warnings);
-        }
-
-        Roundings.BikeEnds(cs, axis, road, lines, extra, warnings);
-
-        foreach (var dw in cs.Driveways)
-        {
-            DrivewayBuilder.Apply(cs, axis, dw, lines, extra, warnings);
-        }
 
         var curves = lines.SelectMany(l => l.Parts().Select(p => new OutputCurve(p, l.Layer, l.Role))).ToList();
-        curves.AddRange(Platforms(cs, builder));
         curves.AddRange(extra);
         return new RoadGeometry(Strips(cs, intervals, builder), curves, warnings);
-    }
-
-    // ---------------- скругления и торцы островков ----------------
-
-    /// <summary>Предупреждение, если радиус скругления отгона перехода не вписывается в самый большой сдвиг линий.</summary>
-    private static void WarnRoundedTransitions(CrossSection cs, Road road, List<string> warnings)
-    {
-        foreach (var r in cs.RoundedTransitions)
-        {
-            var rise = cs.Left.Concat(cs.Right)
-                .Where(s => !s.OuterOffset.BreaksWithin(r.From, r.To).Any())
-                .Select(s => Math.Abs(s.OuterOffset.Left(r.To) - s.OuterOffset.Right(r.From)))
-                .DefaultIfEmpty(0).Max();
-            var length = r.To - r.From;
-            if (rise <= Tolerance.Eps || length < 2 * rise)
-            {
-                continue;
-            }
-
-            var max = VariableOffset.TwoArcsRadius(length, rise);
-            if (r.Radius > max + Tolerance.Eps)
-            {
-                warnings.Add(string.Format(
-                    CultureInfo.InvariantCulture,
-                    "Отгон {0} … {1}: радиус {2:0.##} м не вписывается (длина {3:0.##} м, сдвиг {4:0.##} м) — построены две дуги R {5:0.#} м; для R {2:0.##} м нужен отгон не короче {6:0.#} м.",
-                    StationFormat.Format(road.StationStart + r.From),
-                    StationFormat.Format(road.StationStart + r.To),
-                    r.Radius,
-                    length,
-                    rise,
-                    max,
-                    VariableOffset.RequiredLength(rise, r.Radius)));
-            }
-        }
-    }
-
-    private static Vec2 PointAt(Path2 axis, double x, double offset)
-    {
-        var s = Math.Max(0, Math.Min(axis.Length, x));
-        return axis.PointAt(s) + (axis.TangentAt(s).PerpLeft * offset);
-    }
-
-    /// <summary>Скругления изломов кромок: излом ищется среди вершин построенных линий.</summary>
-    private static void RoundCorners(CrossSection cs, Path2 axis, List<Line> lines, List<string> warnings)
-    {
-        foreach (var r in cs.Roundings)
-        {
-            var corner = PointAt(axis, r.X, (r.Inner ? r.Slot.InnerOffset : r.Slot.OuterOffset).At(r.X));
-            var done = false;
-            foreach (var line in lines.Where(l => l.Role == Roles.Edge))
-            {
-                var joint = Fillets.JointAt(line.Path, corner, 1e-4);
-                if (joint < 0)
-                {
-                    continue;
-                }
-
-                if (Fillets.Round(line.Path, joint, r.Radius) is { } rounded)
-                {
-                    line.Path = rounded;
-                    done = true;
-                }
-
-                break;
-            }
-
-            if (!done)
-            {
-                var message = string.Format(CultureInfo.InvariantCulture, "Скругление R {0:0.##} м на {1:0.##} м от начала оси не вписалось.", r.Radius, r.X);
-                if (!warnings.Contains(message))
-                {
-                    warnings.Add(message);
-                }
-            }
-        }
-    }
-
-    /// <summary>
-    /// Торец островка: поперечная линия со скруглёнными углами; кромки островка у торца подрезаются на радиус.
-    /// Скругление строится в касательной плоскости оси в точке торца (на кривой — с погрешностью r²/2R).
-    /// </summary>
-    private static void Nose(Path2 axis, IslandNose nose, List<Line> lines, List<OutputCurve> extra)
-    {
-        var x = nose.X;
-        var oi = nose.Direction > 0 ? nose.Island.InnerOffset.Right(x) : nose.Island.InnerOffset.Left(x);
-        var oo = nose.Direction > 0 ? nose.Island.OuterOffset.Right(x) : nose.Island.OuterOffset.Left(x);
-        var pi = PointAt(axis, x, oi);
-        var po = PointAt(axis, x, oo);
-        var width = pi.DistanceTo(po);
-        if (width <= Tolerance.Eps)
-        {
-            return;
-        }
-
-        var along = axis.TangentAt(Math.Max(0, Math.Min(axis.Length, x))) * nose.Direction;
-        var across = (po - pi).Normalized();
-        var r = Math.Min(nose.Radius, width / 2);
-        var layer = OutputLayers.EdgeOf(ElementType.Carriageway);
-        foreach (var corner in new[] { pi, po })
-        {
-            foreach (var line in lines.Where(l => l.Role == Roles.Edge))
-            {
-                var t0 = line.Path.ClosestParameter(corner);
-                if (line.Path.PointAt(t0).DistanceTo(corner) > 1e-3)
-                {
-                    continue;
-                }
-
-                layer = line.Layer;
-                if (r > Tolerance.Eps)
-                {
-                    var end = corner + (along * r);
-                    var t1 = line.Path.ClosestParameter(end);
-                    if (line.Path.PointAt(t1).DistanceTo(end) < 0.05 && Math.Abs(t1 - t0) > Tolerance.Eps)
-                    {
-                        line.Cuts.Add((Math.Min(t0, t1), Math.Max(t0, t1)));
-                    }
-                }
-            }
-        }
-
-        var segments = new List<Segment>();
-        if (r > Tolerance.Eps)
-        {
-            var c1 = pi + (along * r) + (across * r);
-            segments.Add(ArcSeg.Through(pi + (along * r), c1 + ((pi - c1).Normalized() * r), pi + (across * r)) ?? (Segment)new LineSeg(pi + (along * r), pi + (across * r)));
-            if (width - (2 * r) > Tolerance.Eps)
-            {
-                segments.Add(new LineSeg(pi + (across * r), po - (across * r)));
-            }
-
-            var c2 = po + (along * r) - (across * r);
-            segments.Add(ArcSeg.Through(po - (across * r), c2 + ((po - c2).Normalized() * r), po + (along * r)) ?? (Segment)new LineSeg(po - (across * r), po + (along * r)));
-        }
-        else
-        {
-            segments.Add(new LineSeg(pi, po));
-        }
-
-        extra.Add(new OutputCurve(new Path2(segments), layer, Roles.Cap));
-    }
-
-    // ---------------- переход велодорожки за тротуар ----------------
-
-    /// <summary>
-    /// Велодорожка на отгоне остановки идёт наискось через тротуар: кромки (и ось) велодорожки — прямыми от прежнего
-    /// положения до нового, линии стопки на месте велодорожки убираются, кромки тротуара прерываются там, где по ним идёт велодорожка.
-    /// </summary>
-    private static void BikeCrossing(CrossSection cs, Path2 axis, Road road, CurveBuilder builder, BikeCrossing c, List<Line> lines, List<OutputCurve> extra, List<string> warnings)
-    {
-        var (a, b) = (c.A, c.B);
-        var (from, to) = c.Outward ? (c.Before, c.Behind) : (c.Behind, c.Before);
-        PiecewiseLinear Diagonal(Func<Slot, PiecewiseLinear> edge) => new(new[] { (a, edge(from).At(a)), (b, edge(to).At(b)) });
-        var inner = Diagonal(s => s.InnerOffset);
-        var outer = Diagonal(s => s.OuterOffset);
-
-        // Без изломов: дуга — прямая — дуга радиуса велодорожки (касательные к прямым кускам до и после перехода).
-        var rise = Math.Max(Math.Abs(inner.At(b) - inner.At(a)), Math.Abs(outer.At(b) - outer.At(a)));
-        if (rise > Tolerance.Eps && VariableOffset.TwoArcsRadius(b - a, rise) < DesignRadii.BikeMin - Tolerance.Eps)
-        {
-            var message = string.Format(
-                CultureInfo.InvariantCulture,
-                "Велодорожка у остановки {0} … {1}: переход за тротуар короткий — радиус {2:0.#} м меньше {3:0.#} м.",
-                StationFormat.Format(road.StationStart + a),
-                StationFormat.Format(road.StationStart + b),
-                VariableOffset.TwoArcsRadius(b - a, rise),
-                DesignRadii.BikeMin);
-            if (!warnings.Contains(message))
-            {
-                warnings.Add(message);
-            }
-        }
-
-        var shapes = new List<(PiecewiseLinear Offset, OutputLayer Layer, string Role)>
-        {
-            (inner, OutputLayers.EdgeOf(ElementType.Bike), Roles.Edge),
-            (outer, OutputLayers.EdgeOf(ElementType.Bike), Roles.Edge),
-        };
-        if (cs.AttrAt(c.Before, (a + b) / 2).Element.Bidirectional)
-        {
-            shapes.Add(((inner + outer) * 0.5, OutputLayer.Bike, Roles.BikeCenter));
-        }
-
-        foreach (var (offset, layer, role) in shapes)
-        {
-            if (builder.Build(offset, a, b, DesignRadii.Bike) is { } path)
-            {
-                extra.Add(new OutputCurve(path, layer, role));
-            }
-        }
-
-        var moving = new HashSet<Slot>(c.Moving);
-        bool IsMoving(Slot? s) => s is not null && moving.Contains(s);
-        foreach (var line in lines)
-        {
-            var removed = new List<(double From, double To)>();
-            foreach (var piece in line.Run.Pieces.Where(p => p.A >= a - Tolerance.Eps && p.B <= b + Tolerance.Eps))
-            {
-                if (piece.Lower == piece.Upper)
-                {
-                    // Внутренние линии (ось велодорожки) переставляемых слотов.
-                    if (piece.Lower is { } slot && moving.Contains(slot))
-                    {
-                        removed.Add((piece.A, piece.B));
-                    }
-
-                    continue;
-                }
-
-                if (piece.Side != c.Before.Side || !(IsMoving(piece.Inner) || IsMoving(piece.Outer)))
-                {
-                    continue;
-                }
-
-                if (piece.Inner == c.Sidewalk || piece.Outer == c.Sidewalk)
-                {
-                    // Кромка тротуара: прерывается там, где по ней идёт велодорожка.
-                    if (Inside(piece, inner, outer) is { } range)
-                    {
-                        removed.Add(range);
-                    }
-                }
-                else
-                {
-                    // Прежние и будущие места велодорожки и газонов при ней.
-                    removed.Add((piece.A, piece.B));
-                }
-            }
-
-            foreach (var (x0, x1) in Merge(removed))
-            {
-                var p0 = line.Run.Pieces.FirstOrDefault(p => p.A <= x0 + Tolerance.Eps && p.B > x0 + Tolerance.Eps);
-                var p1 = line.Run.Pieces.LastOrDefault(p => p.A < x1 - Tolerance.Eps && p.B >= x1 - Tolerance.Eps);
-                if (p0 is null || p1 is null)
-                {
-                    continue;
-                }
-
-                var t0 = line.Path.ClosestParameter(PointAt(axis, x0, p0.Offset.Right(x0)));
-                var t1 = line.Path.ClosestParameter(PointAt(axis, x1, p1.Offset.Left(x1)));
-                if (Math.Abs(t1 - t0) > Tolerance.Eps)
-                {
-                    line.Cuts.Add((Math.Min(t0, t1), Math.Max(t0, t1)));
-                }
-            }
-        }
-    }
-
-    /// <summary>Часть куска, лежащая строго внутри полосы между <paramref name="inner"/> и <paramref name="outer"/> (по модулю смещения).</summary>
-    private static (double From, double To)? Inside(Piece piece, PiecewiseLinear inner, PiecewiseLinear outer)
-    {
-        double E(double x) => Math.Abs(piece.Offset.At(x));
-        var lo = piece.A;
-        var hi = piece.B;
-        foreach (var g in new Func<double, double>[] { x => E(x) - Math.Abs(inner.At(x)), x => Math.Abs(outer.At(x)) - E(x) })
-        {
-            var (u, v) = (g(piece.A), g(piece.B));
-            if (u <= Tolerance.Eps && v <= Tolerance.Eps)
-            {
-                return null;
-            }
-
-            if (u * v < 0)
-            {
-                var x = piece.A + ((piece.B - piece.A) * u / (u - v));
-                (lo, hi) = u < 0 ? (Math.Max(lo, x), hi) : (lo, Math.Min(hi, x));
-            }
-        }
-
-        return hi - lo > Tolerance.Eps ? (lo, hi) : null;
-    }
-
-    private static IEnumerable<(double From, double To)> Merge(List<(double From, double To)> ranges)
-    {
-        (double From, double To)? current = null;
-        foreach (var r in ranges.OrderBy(r => r.From))
-        {
-            if (current is { } c && r.From <= c.To + Tolerance.Eps)
-            {
-                current = (c.From, Math.Max(c.To, r.To));
-                continue;
-            }
-
-            if (current is { } done)
-            {
-                yield return done;
-            }
-
-            current = r;
-        }
-
-        if (current is { } last)
-        {
-            yield return last;
-        }
     }
 
     // ---------------- границы ----------------
@@ -473,7 +156,7 @@ public static class RoadGenerator
         // Полосы одной проезжей части.
         if (below is not null && above is not null && below.Group == above.Group && below.Side == above.Side)
         {
-            var bus = cs.AttrAt(below, d).Lane?.Usage == LaneUsage.BusDedicated || cs.AttrAt(above, d).Lane?.Usage == LaneUsage.BusDedicated;
+            var bus = below.Attr.Lane?.Usage == LaneUsage.BusDedicated || above.Attr.Lane?.Usage == LaneUsage.BusDedicated;
             return (bus ? OutputLayer.LaneBus : OutputLayer.Lane, Roles.LaneDivider);
         }
 
@@ -500,7 +183,7 @@ public static class RoadGenerator
                 var pieces = new List<Piece>();
                 if (!slot.Width.IsZeroOn(a, b))
                 {
-                    var attr = cs.AttrAt(slot, (a + b) / 2);
+                    var attr = slot.Attr;
                     var sign = slot.Side == Side.Left ? 1.0 : -1.0;
                     var center = slot.InnerOffset + (slot.Width * (sign / 2));
                     foreach (var (offset, layer, role) in InnerLines(slot, attr, center, sign))
@@ -544,7 +227,7 @@ public static class RoadGenerator
         }
     }
 
-    // ---------------- контуры и площадки ----------------
+    // ---------------- контуры ----------------
 
     private static List<Strip> Strips(CrossSection cs, List<(double A, double B)> intervals, CurveBuilder builder)
     {
@@ -566,27 +249,13 @@ public static class RoadGenerator
                         continue;
                     }
 
-                    var index = slots.Select(s => cs.AttrAt(s, (from + to) / 2).ElementIndex).FirstOrDefault(i => i >= 0);
+                    var index = slots.Select(s => s.Attr.ElementIndex).FirstOrDefault(i => i >= 0);
                     strips.Add(new Strip(first.Type, side, index, first.InnerOffset.At(from), last.OuterOffset.At(from), inner, outer, Contour(inner, outer)));
                 }
             }
         }
 
         return strips;
-    }
-
-    private static IEnumerable<OutputCurve> Platforms(CrossSection cs, CurveBuilder builder)
-    {
-        foreach (var p in cs.Platforms)
-        {
-            var sign = p.Side == Side.Left ? 1.0 : -1.0;
-            var inner = builder.Build(p.Anchor.OuterOffset, p.From, p.To);
-            var outer = builder.Build(p.Anchor.OuterOffset + PiecewiseLinear.Constant(sign * p.Width), p.From, p.To);
-            if (inner is not null && outer is not null)
-            {
-                yield return new OutputCurve(Contour(inner, outer), OutputLayer.Stop, Roles.Platform);
-            }
-        }
     }
 
     /// <summary>Непрерывные участки, где функция не тождественный ноль.</summary>
@@ -702,37 +371,17 @@ public static class RoadGenerator
         private readonly Path2 _axis;
         private readonly List<string> _warnings;
 
-        // Отгоны прямые: S-кривая «два радиуса» (TransitionShape.TwoArcs) — будущая опция события, не умолчание.
-        private readonly TransitionShape _shape = TransitionShape.Linear;
-
-        private readonly IReadOnlyList<RoundedRamp> _rounded;
-
-        public CurveBuilder(Path2 axis, List<string> warnings, IReadOnlyList<RoundedRamp>? rounded = null)
+        public CurveBuilder(Path2 axis, List<string> warnings)
         {
             _axis = axis;
             _warnings = warnings;
-            _rounded = rounded ?? Array.Empty<RoundedRamp>();
         }
 
         public Path2? Build(PiecewiseLinear offset, double from, double to)
         {
             try
             {
-                return VariableOffset.Build(_axis, offset, from, to, _shape, _rounded);
-            }
-            catch (GeometryException ex)
-            {
-                Warn(ex);
-                return null;
-            }
-        }
-
-        /// <summary>Кривая смещения, линейный отгон на [<paramref name="from"/>, <paramref name="to"/>] которой скругляется радиусом <paramref name="radius"/>.</summary>
-        public Path2? Build(PiecewiseLinear offset, double from, double to, double radius)
-        {
-            try
-            {
-                return VariableOffset.Build(_axis, offset, from, to, _shape, new[] { new RoundedRamp(from, to, radius) });
+                return VariableOffset.Build(_axis, offset, from, to);
             }
             catch (GeometryException ex)
             {

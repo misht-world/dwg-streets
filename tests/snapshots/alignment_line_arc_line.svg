@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="627.246" height="540" viewBox="0 0 627.246 540">
-<title>Ось ПК 0+00.00 — ПК 1+42.83; эквидистанты +3.5, +7, −3.5, −7 м (тёмные — слева)</title>
+<title>Ось 0 — 142.83 м; эквидистанты +3.5, +7, −3.5, −7 м (тёмные — слева)</title>
 <rect width="100%" height="100%" fill="#ffffff"/>
-<text x="8" y="16" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#7f8c8d">Ось ПК 0+00.00 — ПК 1+42.83; эквидистанты +3.5, +7, −3.5, −7 м (тёмные — слева) · 1 м = 5 px</text>
+<text x="8" y="16" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#7f8c8d">Ось 0 — 142.83 м; эквидистанты +3.5, +7, −3.5, −7 м (тёмные — слева) · 1 м = 5 px</text>
 <path d="M 70 402.5 L 320 402.5 A 182.5 182.5 0 0 0 502.5 220 L 502.5 70" fill="none" stroke="#2c3e50" stroke-width="1"/>
 <path d="M 70 385 L 320 385 A 165 165 0 0 0 485 220 L 485 70" fill="none" stroke="#2c3e50" stroke-width="1"/>
 <path d="M 70 437.5 L 320 437.5 A 217.5 217.5 0 0 0 537.5 220 L 537.5 70" fill="none" stroke="#7f8c8d" stroke-width="0.75"/>
@@ -9,21 +9,21 @@
 <path d="M 70 420 L 320 420 A 200 200 0 0 0 520 220 L 520 70" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
 <path d="M 70 415 L 70 435" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
 <circle cx="70" cy="420" r="2" fill="#2980b9" stroke="#2980b9" stroke-width="1"/>
-<text x="70" y="470" font-size="10" font-family="Segoe UI, Arial, sans-serif" fill="#34495e">ПК 0+00</text>
+<text x="70" y="470" font-size="10" font-family="Segoe UI, Arial, sans-serif" fill="#34495e">0 м</text>
 <path d="M 120 415 L 120 427.5" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
 <path d="M 170 415 L 170 427.5" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
 <path d="M 220 415 L 220 427.5" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
 <path d="M 270 415 L 270 427.5" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
 <path d="M 320 415 L 320 435" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
 <circle cx="320" cy="420" r="2" fill="#2980b9" stroke="#2980b9" stroke-width="1"/>
-<text x="320" y="470" font-size="10" font-family="Segoe UI, Arial, sans-serif" fill="#34495e">ПК 0+50</text>
+<text x="320" y="470" font-size="10" font-family="Segoe UI, Arial, sans-serif" fill="#34495e">50 м</text>
 <path d="M 368.244 408.938 L 371.336 421.049" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
 <path d="M 413.488 391.129 L 419.481 402.098" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
 <path d="M 452.92 362.679 L 461.44 371.825" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
 <path d="M 484.087 325.359 L 494.605 332.113" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
 <path d="M 505.052 281.488 L 524.032 287.794" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
 <circle cx="509.797" cy="283.064" r="2" fill="#2980b9" stroke="#2980b9" stroke-width="1"/>
-<text x="557.246" y="298.831" font-size="10" font-family="Segoe UI, Arial, sans-serif" fill="#34495e">ПК 1+00</text>
+<text x="557.246" y="298.831" font-size="10" font-family="Segoe UI, Arial, sans-serif" fill="#34495e">100 м</text>
 <path d="M 514.512 233.794 L 526.98 234.678" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
 <path d="M 515 184.159 L 527.5 184.159" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
 <path d="M 515 134.159 L 527.5 134.159" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
