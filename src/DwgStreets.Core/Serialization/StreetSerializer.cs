@@ -1,56 +1,50 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using DwgStreets.Core.Geometry;
 using DwgStreets.Core.Model;
 
 namespace DwgStreets.Core.Serialization;
 
 /// <summary>
-/// Модель дороги в DWG — версионированный JSON. Схемы прототипа v1 (до 5-й) не мигрируются: чтение отклоняется
-/// с сообщением, дорога пропускается. Участки и события схемы 5 игнорируются (в SPEC v2 их нет).
-/// Новые изменения схемы — через цепочку миграций (каждая — функция JsonObject vN → vN+1).
+/// Модель улицы в DWG — версионированный JSON (SPEC v2). Модели прототипа v1 хранились под другим ключом и не
+/// читаются. Изменения схемы — через цепочку миграций (каждая — функция JsonObject vN → vN+1).
 /// </summary>
 public static class StreetSerializer
 {
-    public const int CurrentVersion = 5;
-
-    /// <summary>Первая версия схемы, которая читается (более старые — прототип v1).</summary>
-    public const int MinVersion = 5;
+    public const int CurrentVersion = 1;
 
     /// <summary>Миграции: ключ — версия, ИЗ которой мигрируем.</summary>
     private static readonly Dictionary<int, Func<JsonObject, JsonObject>> Migrations = new();
 
-    public static string Serialize(Street road)
+    public static string Serialize(Street street)
     {
         var o = new JsonObject
         {
             ["schemaVersion"] = new JsonNumber(CurrentVersion),
-            ["id"] = new JsonString(road.Id),
-            ["name"] = new JsonString(road.Name),
-            ["categoryId"] = ModelJson.Str(road.CategoryId),
-            ["axisHandle"] = ModelJson.Str(road.AxisHandle),
-            ["template"] = ModelJson.Write(road.Template),
-            ["outputBlockHandle"] = ModelJson.Str(road.OutputBlockHandle),
+            ["id"] = new JsonString(street.Id),
+            ["name"] = new JsonString(street.Name),
+            ["categoryId"] = ModelJson.Str(street.CategoryId),
+            ["axisHandle"] = ModelJson.Str(street.AxisHandle),
+            ["template"] = ModelJson.Write(street.Template),
+            ["elements"] = new JsonArray(street.Elements.Select(e => (JsonNode)Write(e))),
+            ["outputBlockHandle"] = ModelJson.Str(street.OutputBlockHandle),
         };
         return o.ToJson(indented: false);
     }
 
     public static Street Deserialize(string json)
     {
-        var o = JsonNode.Parse(json) as JsonObject ?? throw new JsonException("Модель дороги: ожидается объект.");
+        var o = JsonNode.Parse(json) as JsonObject ?? throw new JsonException("Модель улицы: ожидается объект.");
         var version = (int)o.OptNumber("schemaVersion", 0);
         if (version < 1)
         {
-            throw new JsonException("Модель дороги: нет schemaVersion.");
+            throw new JsonException("Модель улицы: нет schemaVersion.");
         }
 
         if (version > CurrentVersion)
         {
-            throw new JsonException($"Модель дороги версии {version} создана более новой версией DwgStreets (поддерживается до {CurrentVersion}). Обновите плагин.");
-        }
-
-        if (version < MinVersion)
-        {
-            throw new JsonException($"Модель дороги версии {version} — из старого прототипа DwgStreets, не поддерживается: дорога пропущена.");
+            throw new JsonException($"Модель улицы версии {version} создана более новой версией DwgStreets (поддерживается до {CurrentVersion}). Обновите плагин.");
         }
 
         o = Migrate(o, version, CurrentVersion, Migrations);
@@ -58,7 +52,49 @@ public static class StreetSerializer
         {
             CategoryId = o.OptString("categoryId"),
             AxisHandle = o.OptString("axisHandle"),
+            Elements = o.OptArray("elements").Objects.Select(ReadElement).ToArray(),
             OutputBlockHandle = o.OptString("outputBlockHandle"),
+        };
+    }
+
+    private static JsonObject Write(StreetElement e) => new()
+    {
+        ["id"] = new JsonString(e.Id),
+        ["side"] = new JsonString(e.Side.ToString()),
+        ["element"] = ModelJson.Write(e.Element),
+        ["justification"] = new JsonString(e.Justification.ToString()),
+        ["neighbors"] = new JsonString(e.Neighbors.ToString()),
+        ["axisHandle"] = ModelJson.Str(e.AxisHandle),
+        ["profile"] = new JsonObject
+        {
+            ["fromStart"] = new JsonBool(e.Profile.FromStart),
+            ["toEnd"] = new JsonBool(e.Profile.ToEnd),
+            ["points"] = new JsonArray(e.Profile.Points.Select(p => (JsonNode)new JsonObject
+            {
+                ["s"] = new JsonNumber(p.S),
+                ["offset"] = new JsonNumber(p.Offset),
+            })),
+        },
+    };
+
+    private static StreetElement ReadElement(JsonObject o)
+    {
+        var profile = o.Object("profile");
+        var points = profile.Array("points").Objects.Select(p => new ProfilePoint(p.Number("s"), p.Number("offset"))).ToArray();
+        if (points.Length < 2)
+        {
+            throw new JsonException($"Элемент {o.OptString("id")}: в профиле меньше двух точек.");
+        }
+
+        return new StreetElement(
+            o.String("id"),
+            ModelJson.ParseEnum<Side>(o.String("side"), "side"),
+            ModelJson.ReadElement(o.Object("element")),
+            new OffsetProfile(points, profile.OptBool("fromStart", true), profile.OptBool("toEnd", true)))
+        {
+            Justification = ModelJson.ParseEnum<Justification>(o.OptString("justification") ?? "Center", "justification"),
+            Neighbors = ModelJson.ParseEnum<NeighborMode>(o.OptString("neighbors") ?? "Displace", "neighbors"),
+            AxisHandle = o.OptString("axisHandle"),
         };
     }
 

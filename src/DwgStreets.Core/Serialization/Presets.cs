@@ -1,19 +1,56 @@
+using System.Collections.Generic;
+using System.Linq;
+using DwgStreets.Core.Model;
+
 namespace DwgStreets.Core.Serialization;
 
 /// <summary>Ось: радиус кривой, который предлагается при самом первом вводе оси, м.</summary>
 public sealed record AxisPreset(double? DefaultRadius);
 
+/// <summary>Улица: шаблон, с которым DS_STREET строит новую улицу без вопросов.</summary>
+public sealed record StreetPreset(string? DefaultTemplate);
+
 /// <summary>
 /// Умолчания команд (data/presets.json). Значения задаёт пользователь; <c>null</c> — не задано, команда спросит.
-/// Умолчания элементов SPEC v2 переедут в шаблоны элементов.
 /// </summary>
-public sealed record Presets(AxisPreset Axis)
+public sealed record Presets(AxisPreset Axis, StreetPreset Street)
 {
     public const int SchemaVersion = 1;
 
-    public static Presets Empty { get; } = new(new AxisPreset(null));
+    public static Presets Empty { get; } = new(new AxisPreset(null), new StreetPreset(null));
 
     public static Presets Parse(string json)
+    {
+        var root = Root(json);
+        var axis = root["axis"] as JsonObject ?? new JsonObject();
+        var street = root["street"] as JsonObject ?? new JsonObject();
+        return new Presets(new AxisPreset(N(axis, "defaultRadius")), new StreetPreset(S(street, "defaultTemplate")));
+    }
+
+    /// <summary>
+    /// presets.json с другим шаблоном улицы по умолчанию; остальное содержимое файла сохраняется.
+    /// <paramref name="json"/> <c>null</c> — файла ещё нет.
+    /// </summary>
+    public static string WithDefaultTemplate(string? json, string templateId)
+    {
+        var root = json is null ? new JsonObject { ["schemaVersion"] = new JsonNumber(SchemaVersion) } : Root(json);
+        if (root["street"] is not JsonObject street)
+        {
+            street = new JsonObject();
+            root["street"] = street;
+        }
+
+        street["defaultTemplate"] = new JsonString(templateId);
+        return root.ToJson(indented: true);
+    }
+
+    /// <summary>
+    /// Шаблон по умолчанию из списка: заданный в умолчаниях, иначе первый. <c>null</c> — список пуст.
+    /// </summary>
+    public RoadTemplate? DefaultTemplate(IReadOnlyList<RoadTemplate> templates) =>
+        templates.FirstOrDefault(t => t.Id == Street.DefaultTemplate) ?? templates.FirstOrDefault();
+
+    private static JsonObject Root(string json)
     {
         var root = JsonNode.Parse(json) as JsonObject ?? throw new JsonException("presets.json: ожидается объект.");
         var version = root.OptNumber("schemaVersion", SchemaVersion);
@@ -22,8 +59,7 @@ public sealed record Presets(AxisPreset Axis)
             throw new JsonException($"presets.json: схема {version} новее поддерживаемой ({SchemaVersion}).");
         }
 
-        var axis = root["axis"] as JsonObject ?? new JsonObject();
-        return new Presets(new AxisPreset(N(axis, "defaultRadius")));
+        return root;
     }
 
     private static double? N(JsonObject o, string key) => o[key] switch
@@ -31,5 +67,12 @@ public sealed record Presets(AxisPreset Axis)
         JsonNumber n => n.Value,
         null or JsonNull => null,
         _ => throw new JsonException($"presets.json: «{key}» — ожидается число или null."),
+    };
+
+    private static string? S(JsonObject o, string key) => o[key] switch
+    {
+        JsonString s => s.Value,
+        null or JsonNull => null,
+        _ => throw new JsonException($"presets.json: «{key}» — ожидается строка или null."),
     };
 }

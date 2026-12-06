@@ -60,26 +60,43 @@ public class ModelJsonTests
     }
 
     [Fact]
-    public void OldPrototypeSchemaIsRejected()
+    public void ElementsRoundTripWithProfiles()
     {
-        // Схемы прототипа v1 до 5-й не мигрируются: дорога пропускается с сообщением.
-        var v4 = "{\"schemaVersion\":4,\"id\":\"r1\",\"name\":\"ул. Старая\","
-                 + "\"template\":{\"id\":\"t\",\"name\":\"t\",\"symmetric\":true,\"left\":[{\"type\":\"Sidewalk\",\"width\":3}],\"right\":[]}}";
-        var ex = Assert.Throws<JsonException>(() => StreetSerializer.Deserialize(v4));
-        Assert.Contains("прототипа", ex.Message);
+        var street = StreetTemplates.NewStreet("s1", "ул. Новая", SampleTemplates.FourLane());
+        var moved = street.Elements[1] with
+        {
+            Profile = new OffsetProfile(new[] { new ProfilePoint(0, 7), new ProfilePoint(40, 7), new ProfilePoint(60, 9.125) }, true, false),
+            Justification = Justification.Left,
+            Neighbors = NeighborMode.FillGreen,
+            AxisHandle = "3C1",
+        };
+        street = street with { Elements = new[] { street.Elements[0], moved }.Concat(street.Elements.Skip(2)).ToList() };
+
+        var again = StreetSerializer.Deserialize(StreetSerializer.Serialize(street));
+        Assert.Equal(street.Elements.Select(e => e.Id), again.Elements.Select(e => e.Id));
+        for (var i = 0; i < street.Elements.Count; i++)
+        {
+            var (x, y) = (street.Elements[i], again.Elements[i]);
+            Assert.Equal(x.Side, y.Side);
+            Assert.Equal(x.Justification, y.Justification);
+            Assert.Equal(x.Neighbors, y.Neighbors);
+            Assert.Equal(x.AxisHandle, y.AxisHandle);
+            Assert.True(x.Element.SameAs(y.Element));
+            Assert.Equal(x.Profile.FromStart, y.Profile.FromStart);
+            Assert.Equal(x.Profile.ToEnd, y.Profile.ToEnd);
+            Assert.Equal(x.Profile.Points, y.Profile.Points);
+        }
     }
 
     [Fact]
-    public void Version5RegionsAndEventsAreIgnored()
+    public void ElementWithoutProfilePointsIsRejected()
     {
-        var v5 = "{\"schemaVersion\":5,\"id\":\"r1\",\"name\":\"ул. Старая\",\"stationStart\":100,"
-                 + "\"template\":{\"id\":\"t\",\"name\":\"t\",\"symmetric\":true,\"left\":[{\"type\":\"Sidewalk\",\"width\":3}],\"right\":[]},"
-                 + "\"regions\":[{\"from\":1}],\"events\":[{\"kind\":\"widening\"}]}";
-        var road = StreetSerializer.Deserialize(v5);
-        Assert.Equal("ул. Старая", road.Name);
-        var json = StreetSerializer.Serialize(road);
-        Assert.DoesNotContain("events", json);
-        Assert.DoesNotContain("stationStart", json);
+        var json = StreetSerializer.Serialize(StreetTemplates.NewStreet("s", "", SampleTemplates.TwoLane()));
+        var o = (JsonObject)JsonNode.Parse(json);
+        var profile = o.Array("elements").Objects.First().Object("profile");
+        profile["points"] = new JsonArray(new JsonNode[] { new JsonObject { ["s"] = new JsonNumber(0), ["offset"] = new JsonNumber(1) } });
+        var ex = Assert.Throws<JsonException>(() => StreetSerializer.Deserialize(o.ToJson(indented: false)));
+        Assert.Contains("двух точек", ex.Message);
     }
 
     [Fact]

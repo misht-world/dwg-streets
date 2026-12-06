@@ -12,6 +12,24 @@ public class PresetsTests
         var file = Path.Combine(Snapshot.RepoRoot(), "data", "presets.json");
         var presets = Presets.Parse(File.ReadAllText(file));
         Assert.Equal(new AxisPreset(40), presets.Axis);
+        Assert.Equal("street_2x2_bike", presets.Street.DefaultTemplate);
+    }
+
+    [Fact]
+    public void DefaultTemplateIsChosenAndRewritten()
+    {
+        var templates = new[] { Generation.SampleTemplates.TwoLane(), Generation.SampleTemplates.FourLane() };
+        Assert.Same(templates[0], Presets.Empty.DefaultTemplate(templates));
+        Assert.Null(Presets.Empty.DefaultTemplate(System.Array.Empty<Model.RoadTemplate>()));
+
+        // Файла пользователя нет — создаётся; есть — прочие ключи сохраняются.
+        var created = Presets.Parse(Presets.WithDefaultTemplate(null, templates[1].Id));
+        Assert.Same(templates[1], created.DefaultTemplate(templates));
+        var json = Presets.WithDefaultTemplate("{ \"schemaVersion\": 1, \"axis\": { \"defaultRadius\": 60 } }", "nope");
+        var kept = Presets.Parse(json);
+        Assert.Equal(60, kept.Axis.DefaultRadius);
+        Assert.Same(templates[0], kept.DefaultTemplate(templates)); // нет такого шаблона — первый
+        Assert.Throws<JsonException>(() => Presets.Parse("{ \"street\": { \"defaultTemplate\": 5 } }"));
     }
 
     [Fact]
