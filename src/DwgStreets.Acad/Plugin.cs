@@ -11,11 +11,12 @@ public sealed class Plugin : IExtensionApplication
     public void Initialize()
     {
         Rebuild.RoadWatcher.Attach();
+        Display.GripTips.Attach();
         Ribbon.RibbonMenu.Attach();
 
         // При автозагрузке документа может ещё не быть — тогда просто молчим.
         AcApp.DocumentManager.MdiActiveDocument?.Editor.WriteMessage(
-            $"\nDwgStreets {PluginInfo.Version} ({PluginInfo.Runtime}){(PluginInfo.IsPreview ? ", бета-версия" : string.Empty)} загружен. Вкладка ленты «DwgStreets» (DS_MENU). Команды: DS_STREET, DS_PALETTE, DS_REBUILD, DS_RADII, DS_JUNCTION.\n");
+            $"\nDwgStreets {PluginInfo.Version} ({PluginInfo.Runtime}){(PluginInfo.IsPreview ? ", бета-версия" : string.Empty)} загружен. Вкладка ленты «DwgStreets» (DS_MENU). Команды: DS_STREET, DS_PALETTE, DS_ADD, DS_REBUILD, DS_RADII, DS_JUNCTION.\n");
     }
 
     public void Terminate()
