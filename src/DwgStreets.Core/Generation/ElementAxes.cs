@@ -59,4 +59,39 @@ public static class ElementAxes
     /// <summary>Улица с новым профилем элемента <paramref name="id"/>.</summary>
     public static Street WithProfile(Street street, string id, OffsetProfile profile) =>
         street with { Elements = street.Elements.Select(e => e.Id == id ? e with { Profile = profile } : e).ToList() };
+
+    /// <summary>
+    /// Улица после правки осей элементов на чертеже: id элемента → ось. Ось, которую нельзя спроецировать
+    /// на основную, не меняет профиль — в <paramref name="warnings"/> сообщение.
+    /// </summary>
+    public static Street ApplyEdits(Path2 main, Street street, IReadOnlyDictionary<string, Path2> drawn, ICollection<string> warnings)
+    {
+        var result = street;
+        foreach (var e in street.Elements)
+        {
+            if (!drawn.TryGetValue(e.Id, out var path))
+            {
+                continue;
+            }
+
+            try
+            {
+                result = WithProfile(result, e.Id, ProfileFrom(main, street, e, path));
+            }
+            catch (GeometryException ex)
+            {
+                warnings.Add($"ось элемента {e.Id} не легла на основную ось ({ex.Message}) — элемент не изменён");
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Улица без элементов <paramref name="ids"/>.</summary>
+    public static Street Without(Street street, ICollection<string> ids) =>
+        street with { Elements = street.Elements.Where(e => !ids.Contains(e.Id)).ToList() };
+
+    /// <summary>Элементы без связи с осями на чертеже (копия улицы получает свои оси).</summary>
+    public static Street Unlinked(Street street) =>
+        street with { Elements = street.Elements.Select(e => e with { AxisHandle = null }).ToList() };
 }

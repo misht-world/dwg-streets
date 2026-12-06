@@ -65,6 +65,64 @@ public static class StreetTemplates
     public static Street NewStreet(string id, string name, RoadTemplate template) =>
         new(id, name, template) { Elements = ElementsOf(template) };
 
+    /// <summary>
+    /// Улица с другим шаблоном. Элементы сопоставляются по стороне и типу по порядку от оси: сопоставленный сохраняет
+    /// id, ось на чертеже, выравнивание и режим соседей; профиль, изменённый пользователем, сохраняется, нетронутый —
+    /// берётся из нового шаблона. Несопоставленные элементы старого шаблона удаляются, нового — добавляются.
+    /// </summary>
+    public static Street Reapply(Street street, RoadTemplate template)
+    {
+        var oldDefaults = Match(street.Elements, ElementsOf(street.Template));
+        var fresh = ElementsOf(template);
+        var pool = street.Elements.ToList();
+        var result = new List<StreetElement>();
+        foreach (var e in fresh)
+        {
+            var match = pool.FirstOrDefault(o => o.Side == e.Side && o.Type == e.Type);
+            if (match is null)
+            {
+                result.Add(e with { Id = string.Empty });
+                continue;
+            }
+
+            pool.Remove(match);
+            var untouched = oldDefaults.TryGetValue(match, out var d) && SameProfile(d.Profile, match.Profile);
+            result.Add(match with { Element = e.Element, Profile = untouched ? e.Profile : match.Profile });
+        }
+
+        for (var i = 0; i < result.Count; i++)
+        {
+            if (result[i].Id.Length == 0)
+            {
+                result[i] = result[i] with { Id = NextId(result, result[i].Side) };
+            }
+        }
+
+        return street with { Template = template, Elements = result };
+    }
+
+    /// <summary>Элемент улицы → элемент шаблона той же стороны и типа (по порядку от оси).</summary>
+    private static Dictionary<StreetElement, StreetElement> Match(IEnumerable<StreetElement> elements, IEnumerable<StreetElement> defaults)
+    {
+        var pool = defaults.ToList();
+        var result = new Dictionary<StreetElement, StreetElement>();
+        foreach (var e in elements)
+        {
+            if (pool.FirstOrDefault(d => d.Side == e.Side && d.Type == e.Type) is { } d)
+            {
+                pool.Remove(d);
+                result[e] = d;
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Профили совпадают в пределах допуска геометрии.</summary>
+    public static bool SameProfile(OffsetProfile a, OffsetProfile b) =>
+        a.FromStart == b.FromStart && a.ToEnd == b.ToEnd && a.Points.Count == b.Points.Count
+        && a.Points.Zip(b.Points, (x, y) => Math.Abs(x.S - y.S) <= Tolerance.Eps && Math.Abs(x.Offset - y.Offset) <= Tolerance.Eps).All(v => v);
+
     /// <summary>Новый id элемента стороны, не занятый в <paramref name="existing"/>.</summary>
     public static string NextId(IEnumerable<StreetElement> existing, Side side)
     {
