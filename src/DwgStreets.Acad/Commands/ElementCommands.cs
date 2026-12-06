@@ -54,6 +54,7 @@ public sealed class ElementCommands
             AttachKind.Platform => $"\n{template.Name}: начало площадки у кромки (в кармане — щёлкните в нём): ",
             AttachKind.SideRoad => $"\n{template.Name}: начало съезда у кромки проезжей части: ",
             AttachKind.Driveway => $"\n{template.Name}: место у кромки проезжей части (ось въезда): ",
+            AttachKind.CrossSidewalk => $"\n{template.Name}: начало оси (по одну сторону улицы): ",
             _ => $"\n{template.Name}: начало заезда у кромки проезжей части: ",
         };
         if (Point(ed, first, null) is not { } p0)
@@ -74,11 +75,14 @@ public sealed class ElementCommands
         }
 
         Vec2? p1 = null;
-        if (template.Kind is AttachKind.ExtraLane or AttachKind.SideRoad)
+        if (template.Kind is AttachKind.ExtraLane or AttachKind.SideRoad or AttachKind.CrossSidewalk)
         {
-            var second = template.Kind == AttachKind.SideRoad
-                ? $"\n{template.Name}: конец въезда (у конца улицы — до конца): "
-                : $"\n{template.Name}: конец возврата (у конца улицы — до конца без отгона): ";
+            var second = template.Kind switch
+            {
+                AttachKind.SideRoad => $"\n{template.Name}: конец въезда (у конца улицы — до конца): ",
+                AttachKind.CrossSidewalk => $"\n{template.Name}: конец оси (по другую сторону): ",
+                _ => $"\n{template.Name}: конец возврата (у конца улицы — до конца без отгона): ",
+            };
             if (Point(ed, second, p0) is not { } end)
             {
                 return;
@@ -177,7 +181,7 @@ public sealed class ElementCommands
         PaletteCommands.ShowElement(target.Id, added);
     }
 
-    /// <summary>DS_CROSS — поперечный элемент (SPEC v2 §9): сразу въезд (если шаблонов въезда несколько — вопрос).</summary>
+    /// <summary>DS_CROSS — поперечный элемент (SPEC v2 §9): въезд или поперечный тротуар (вопрос, по умолчанию — первый).</summary>
     [CommandMethod("DWGSTREETS", "DS_CROSS", CommandFlags.Modal)]
     public void Cross()
     {
@@ -189,17 +193,17 @@ public sealed class ElementCommands
 
         var ed = doc.Editor;
         var errors = new List<string>();
-        var templates = ElementTemplates.Load(errors).Where(t => t.Kind == AttachKind.Driveway).ToList();
+        var templates = ElementTemplates.Load(errors).Where(t => t.Kind is AttachKind.Driveway or AttachKind.CrossSidewalk).ToList();
         if (templates.Count == 0)
         {
-            ed.WriteMessage("\nНет шаблона въезда (data\\elements, kind = Driveway).");
+            ed.WriteMessage("\nНет шаблонов въезда и поперечного тротуара (data\\elements).");
             return;
         }
 
         if (templates.Count > 1)
         {
             var keywords = templates.Select(t => (Global: Keyword(t.Id), Local: Keyword(t.Name))).ToArray();
-            var chosen = Prompts.Keyword(ed, "Какой въезд", keywords[0].Global, keywords);
+            var chosen = Prompts.Keyword(ed, "Что добавить", keywords[0].Global, keywords);
             if (chosen is null)
             {
                 return;

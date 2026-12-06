@@ -12,7 +12,9 @@ public sealed record ElementTile(ElementTemplate Template)
 {
     public string Name => Template.Name;
 
-    public string Tip => Template.Kind == AttachKind.Driveway
+    public string Tip => Template.Kind == AttachKind.CrossSidewalk
+        ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, фаски {2:0.#} м у тротуара; через проезжую часть — переход пунктиром\nЩелчок — начало и конец оси поперёк улицы", Template.Name, Template.Width, Template.Cut)
+        : Template.Kind == AttachKind.Driveway
         ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, {2}\nЩелчок — точка у кромки (место), затем конец или «Граница» — контур участка", Template.Name, Template.Width, Template.Corners == CornerKind.Cut ? string.Format(CultureInfo.InvariantCulture, "срезы {0:0.#} × {0:0.#} м", Template.Cut) : string.Format(CultureInfo.InvariantCulture, "R {0:0.#} м", Template.CornerRadius))
         : Template.Kind == AttachKind.SideRoad
         ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, островок {2:0.##} м, отворот {3:0}°\nЩелчок — две точки у кромки: начало съезда и конец въезда; тротуар и велодорожка огибают", Template.Name, Template.Width, Template.Island, 180 - Template.TurnoutAngle)
@@ -64,6 +66,7 @@ public sealed class ElementPropertiesViewModel : Observable
             AttachKind.Platform => "Площадка",
             AttachKind.SideRoad => "Боковой проезд",
             AttachKind.Driveway => "Въезд",
+            AttachKind.CrossSidewalk => "Поперечный тротуар",
             _ => Labels.Of(_element.Type),
         },
         _element.Id,
@@ -76,13 +79,16 @@ public sealed class ElementPropertiesViewModel : Observable
 
     public bool IsLongitudinal => !IsCross;
 
+    /// <summary>Въезд: выбор закруглений / срезов.</summary>
+    public bool IsDriveway => _element.Attach == AttachKind.Driveway;
+
     /// <summary>0 — закругления, 1 — срезы (порядок <see cref="CornerKind"/>).</summary>
     public int CornerIndex
     {
         get => (int)(_element.Cross?.Corners ?? CornerKind.Radius);
         set
         {
-            if (value == CornerIndex || value is < 0 or > 1 || !IsCross)
+            if (value == CornerIndex || value is < 0 or > 1 || !IsDriveway)
             {
                 return;
             }

@@ -129,7 +129,8 @@ public class PaletteViewModelTests
     {
         var host = new FakeHost();
         var vm = new PaletteViewModel(host);
-        Assert.Equal(new[] { "Доп. полоса", "Карман", "Площадка", "Боковой проезд", "Въезд" }, vm.ElementTiles.Select(t => t.Name));
+        Assert.Equal(new[] { "Доп. полоса", "Карман", "Площадка", "Боковой проезд", "Въезд", "Поперечный тротуар" }, vm.ElementTiles.Select(t => t.Name));
+        Assert.Contains("фаски 1 м", vm.ElementTiles[5].Tip);
         Assert.Contains("R 6 м", vm.ElementTiles[4].Tip);
         Assert.Contains("огибают", vm.ElementTiles[2].Tip);
         Assert.Contains("островок 3 м, отворот 35°", vm.ElementTiles[3].Tip);
@@ -158,6 +159,14 @@ public class PaletteViewModelTests
         vm.Element.HasBoundary = false;
         Assert.Null(host.Edits[^1].Change(withDw).Elements.Single(e => e.Id == dw.Id).Cross!.Boundary);
         Assert.False(vm.Element.HasBoundary);
+
+        // Поперечный тротуар: ни оси, ни углов.
+        var path = new DwgStreets.Core.Geometry.Path2(new DwgStreets.Core.Geometry.Segment[] { new DwgStreets.Core.Geometry.LineSeg(new(0, 0), new(200, 0)) });
+        var cross = host.Elements[5].CreateCrossSidewalk(street, path, new(100, -15), new(100, 15));
+        vm.LoadRoad("Ось", street with { Elements = street.Elements.Append(cross).ToList() }, cross.Id);
+        Assert.StartsWith("Поперечный тротуар", vm.Element!.Title);
+        Assert.False(vm.Element.IsDriveway);
+        Assert.False(vm.Element.IsLongitudinal);
     }
 
     [Fact]

@@ -73,6 +73,7 @@ internal sealed class FakeHost : IPaletteHost
         new ElementTemplate("stop_platform", "Площадка", AttachKind.Platform, 4, 0, 0, 20, NeighborMode.Wrap, Justification.Center),
         new ElementTemplate("side_road", "Боковой проезд", AttachKind.SideRoad, 7, 0, 0, null, NeighborMode.Wrap, Justification.Center) { Island = 3, TurnoutAngle = 145 },
         new ElementTemplate("driveway", "Въезд", AttachKind.Driveway, 6, 0, 0, null, NeighborMode.Displace, Justification.Center) { CornerRadius = 6, Cut = 3 },
+        new ElementTemplate("cross_sidewalk", "Поперечный тротуар", AttachKind.CrossSidewalk, 3, 0, 0, null, NeighborMode.Displace, Justification.Center) { Cut = 1 },
     };
 
     public ElementTemplate? Adding { get; private set; }

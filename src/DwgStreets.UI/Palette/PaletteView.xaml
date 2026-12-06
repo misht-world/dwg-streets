@@ -71,7 +71,7 @@
                         <ComboBox ItemsSource="{Binding NeighborOptions}" SelectedIndex="{Binding NeighborIndex}"
                                   ToolTip="Сдвигать — тротуар и др. отъезжают на ширину; газон — элемент занимает газон" />
                     </DockPanel>
-                    <DockPanel Margin="0,4,0,0" Visibility="{Binding IsCross, Converter={StaticResource Visible}}">
+                    <DockPanel Margin="0,4,0,0" Visibility="{Binding IsDriveway, Converter={StaticResource Visible}}">
                         <TextBlock Text="Углы" Width="70" VerticalAlignment="Center" />
                         <ComboBox ItemsSource="{Binding CornerOptions}" SelectedIndex="{Binding CornerIndex}"
                                   ToolTip="Сопряжение кромок въезда с кромкой проезжей части: закругления R или срезы" />
