@@ -134,7 +134,10 @@ public class ModelJsonTests
         var dir = Path.Combine(Snapshot.RepoRoot(), "data", "templates");
         var library = TemplateLibrary.Load(dir);
         Assert.Empty(library.Errors);
-        Assert.True(library.Templates.Count >= 4);
+        Assert.Equal(
+            new[] { "Магистральные улицы городского значения", "Магистральные улицы районного значения", "Улицы местного значения", "Проезды" },
+            library.Sections.Select(s => s.Name));
+        Assert.Equal("Магистральные улицы районного значения", library.SectionOf("street_2x2_bike"));
         var axis = new Path2(new Segment[] { new LineSeg(new Vec2(0, 0), new Vec2(50, 0)) });
         foreach (var t in library.Templates)
         {
@@ -163,6 +166,43 @@ public class ModelJsonTests
             Directory.Delete(root, recursive: true);
         }
     }
+
+    [Fact]
+    public void SectionsAreFoldersMergedAcrossRoots()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "dwgstreets-test-" + Guid.NewGuid().ToString("N"));
+        var shipped = Path.Combine(root, "a");
+        var user = Path.Combine(root, "b");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(shipped, "1 Магистральные"));
+            Directory.CreateDirectory(Path.Combine(shipped, "2 Местные", "старые"));
+            Directory.CreateDirectory(Path.Combine(user, "2 Местные"));
+            Directory.CreateDirectory(Path.Combine(user, "Мои"));
+            File.WriteAllText(Path.Combine(shipped, "2 Местные", "старые", "t.json"), TemplateLibrary.ToJson(SampleTemplates.TwoLane()));
+            File.WriteAllText(Path.Combine(user, "2 Местные", "f.json"), TemplateLibrary.ToJson(SampleTemplates.FourLane()));
+            File.WriteAllText(Path.Combine(user, "Мои", "a.json"), TemplateLibrary.ToJson(SampleTemplates.Asymmetric()));
+            File.WriteAllText(Path.Combine(user, "loose.json"), TemplateLibrary.ToJson(SampleTemplates.TwoLane() with { Id = "loose" }));
+
+            var library = TemplateLibrary.Load(shipped, user);
+            Assert.Empty(library.Errors);
+            Assert.Equal(new[] { "Магистральные", "Местные", "Мои", TemplateLibrary.OtherSection }, library.Sections.Select(s => s.Name));
+            Assert.Empty(library.Sections[0].Templates); // пустая папка — пустой раздел
+            Assert.Equal(new[] { "2 полосы", "4 полосы" }, library.Sections[1].Templates.Select(t => t.Name));
+            Assert.Equal("2 Местные", library.Sections[1].Folder);
+            Assert.Equal("Мои", library.SectionOf("asym"));
+            Assert.Equal(new[] { "2lane", "4lane", "asym", "loose" }, library.Templates.Select(t => t.Id));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("2+2 полосы, велодорожка", "2_2_полосы_велодорожка")]
+    [InlineData("  ", "template")]
+    public void IdFromName(string name, string id) => Assert.Equal(id, TemplateLibrary.IdFromName(name));
 
     [Fact]
     public void LayerConfigDefaultsAndOverrides()

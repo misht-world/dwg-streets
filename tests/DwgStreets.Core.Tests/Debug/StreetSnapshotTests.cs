@@ -19,7 +19,7 @@ public class StreetSnapshotTests
         new double[] { 0, 90, 70, 0 }).ToPath();
 
     internal static RoadTemplate DefaultTemplate() =>
-        TemplateLibrary.Parse(File.ReadAllText(Path.Combine(Snapshot.RepoRoot(), "data", "templates", "street_2x2_bike.json")));
+        TemplateLibrary.Parse(File.ReadAllText(Path.Combine(Snapshot.RepoRoot(), "data", "templates", "2 Магистральные улицы районного значения", "street_2x2_bike.json")));
 
     /// <summary>Пользователь сдвинул ось тротуара справа: с 60 м отгон 20 м на 2 м наружу, дальше параллельно.</summary>
     private static Street JoggedSidewalk(Path2 main)
