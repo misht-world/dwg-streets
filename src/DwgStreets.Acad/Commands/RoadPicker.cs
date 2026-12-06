@@ -14,7 +14,7 @@ using CoreAlignment = DwgStreets.Core.Geometry.Alignment;
 namespace DwgStreets.Acad.Commands;
 
 /// <summary>Выбранная дорога: ось, модель и поперечник по длине.</summary>
-internal sealed record PickedRoad(ObjectId AxisId, Road Road, CoreAlignment Alignment, CrossSection Section, double Elevation);
+internal sealed record PickedRoad(ObjectId AxisId, Street Street, CoreAlignment Alignment, CrossSection Section, double Elevation);
 
 /// <summary>Выбор дороги: по оси или по её плану (блоку результата).</summary>
 internal static class RoadPicker

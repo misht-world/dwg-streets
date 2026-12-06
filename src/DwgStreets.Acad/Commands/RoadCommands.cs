@@ -17,7 +17,7 @@ namespace DwgStreets.Acad.Commands;
 public sealed class RoadCommands
 {
     [CommandMethod("DWGSTREETS", "DS_STREET", CommandFlags.Modal)]
-    public void Road()
+    public void Street()
     {
         var doc = AcApp.DocumentManager.MdiActiveDocument;
         if (doc is null)
@@ -46,11 +46,11 @@ public sealed class RoadCommands
 
         var name = string.IsNullOrWhiteSpace(nameResult.StringResult) ? "Улица" : nameResult.StringResult.Trim();
         var result = RoadService.Assign(doc, picked.Id, existing => existing is null
-            ? new Road(Guid.NewGuid().ToString("D"), name, template)
+            ? new Street(Guid.NewGuid().ToString("D"), name, template)
             : existing with { Name = name, Template = template });
         if (result is not null)
         {
-            ed.WriteMessage($"\nДорога «{result.Road.Name}»: шаблон «{template.Name}». Правка оси перестраивает план автоматически.");
+            ed.WriteMessage($"\nДорога «{result.Street.Name}»: шаблон «{template.Name}». Правка оси перестраивает план автоматически.");
         }
     }
 

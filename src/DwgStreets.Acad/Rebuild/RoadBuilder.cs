@@ -11,7 +11,7 @@ using DwgStreets.Core.Serialization;
 namespace DwgStreets.Acad.Rebuild;
 
 /// <summary>Результат перестроения одной дороги.</summary>
-internal sealed record BuildResult(Road Road, IReadOnlyList<string> Warnings, bool IsCopy);
+internal sealed record BuildResult(Street Street, IReadOnlyList<string> Warnings, bool IsCopy);
 
 /// <summary>
 /// Перестроение дороги: геометрия из Core (с обрезкой узлами) → содержимое анонимного блока (одна вставка на дорогу).
@@ -20,13 +20,13 @@ internal sealed record BuildResult(Road Road, IReadOnlyList<string> Warnings, bo
 internal static class RoadBuilder
 {
     /// <summary>Копия оси (COPY): handle оси не совпадает с записанным в модели.</summary>
-    public static bool IsCopy(Polyline axis, Road road) => road.AxisHandle is not null && road.AxisHandle != axis.Handle.ToString();
+    public static bool IsCopy(Polyline axis, Street road) => road.AxisHandle is not null && road.AxisHandle != axis.Handle.ToString();
 
     /// <summary>
     /// Перестраивает дорогу по оси <paramref name="axis"/> (открыта на чтение или запись) и сохраняет модель.
     /// Если handle оси не совпадает с записанным — это копия оси (COPY): новая дорога со своим блоком (в узлы она не входит).
     /// </summary>
-    public static BuildResult Build(Transaction tr, Polyline axis, Road road, LayerConfig config, IEnumerable<JunctionGeometry>? junctions = null)
+    public static BuildResult Build(Transaction tr, Polyline axis, Street road, LayerConfig config, IEnumerable<JunctionGeometry>? junctions = null)
     {
         var db = axis.Database;
         var isCopy = IsCopy(axis, road);
@@ -49,5 +49,5 @@ internal static class RoadBuilder
     }
 
     /// <summary>Удаляет вставку и содержимое блока дороги (при стирании оси).</summary>
-    public static void RemoveOutput(Transaction tr, Database db, Road road) => OutputBlock.Remove(tr, db, road.OutputBlockHandle);
+    public static void RemoveOutput(Transaction tr, Database db, Street road) => OutputBlock.Remove(tr, db, road.OutputBlockHandle);
 }

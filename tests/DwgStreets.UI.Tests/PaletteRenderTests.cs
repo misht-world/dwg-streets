@@ -26,7 +26,7 @@ public class PaletteRenderTests
             {
                 var host = new FakeHost();
                 var vm = new TemplateEditorViewModel(host);
-                vm.LoadRoad("Ось 2A3F · 142.83 м", new Core.Model.Road("id", "ул. Новая", host.Templates[1]));
+                vm.LoadRoad("Ось 2A3F · 142.83 м", new Core.Model.Street("id", "ул. Новая", host.Templates[1]));
                 vm.Selected = vm.Left[1];
                 Render(vm, "palette.png");
             }

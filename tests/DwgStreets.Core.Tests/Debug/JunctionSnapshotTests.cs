@@ -65,7 +65,7 @@ public class JunctionSnapshotTests
     internal static Path2 Line(double x1, double y1, double x2, double y2) => new(new Segment[] { new LineSeg(new Vec2(x1, y1), new Vec2(x2, y2)) });
 
     internal static Dictionary<string, JunctionRoad> Roads(params (string Id, Path2 Axis, RoadTemplate Template)[] roads) =>
-        roads.ToDictionary(r => r.Id, r => new JunctionRoad(r.Axis, new Road(r.Id, r.Id, r.Template)));
+        roads.ToDictionary(r => r.Id, r => new JunctionRoad(r.Axis, StreetTemplates.NewStreet(r.Id, r.Id, r.Template)));
 
     internal static string Render(string title, Dictionary<string, JunctionRoad> roads, Junction junction)
     {
@@ -74,7 +74,7 @@ public class JunctionSnapshotTests
         var drawn = new List<OutputCurve>();
         foreach (var pair in roads)
         {
-            var g = RoadGenerator.Generate(pair.Value.Axis, pair.Value.Road);
+            var g = RoadGenerator.Generate(pair.Value.Axis, pair.Value.Street);
             warnings.AddRange(g.Warnings);
             drawn.AddRange(JunctionGeometry.TrimRoad(pair.Key, g.Curves, new[] { j }));
         }

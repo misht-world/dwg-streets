@@ -8,7 +8,7 @@ using DwgStreets.Core.Model;
 namespace DwgStreets.Core.Generation;
 
 /// <summary>Дорога, входящая в узел: ось и модель.</summary>
-public sealed record JunctionRoad(Path2 Axis, Road Road);
+public sealed record JunctionRoad(Path2 Axis, Street Street);
 
 /// <summary>Угол узла между двумя соседними ветвями (против часовой).</summary>
 /// <param name="Key">Ключ ветви, слева от которой угол (<see cref="Junction.CornerKey"/>).</param>
@@ -81,7 +81,7 @@ public static class JunctionGenerator
         var warnings = new List<string>();
         var curves = new List<OutputCurve>();
         var corners = new List<JunctionCorner>();
-        var found = new List<(int Index, string Id, JunctionRoad Road)>();
+        var found = new List<(int Index, string Id, JunctionRoad Street)>();
         for (var i = 0; i < junction.RoadIds.Count; i++)
         {
             if (roads.TryGetValue(junction.RoadIds[i], out var r))
@@ -101,7 +101,7 @@ public static class JunctionGenerator
             return new JunctionGeometry(junction.Point, curves, empty, corners, warnings);
         }
 
-        var point = FindPoint(junction.Point, found[0].Road.Axis, found[1].Road.Axis);
+        var point = FindPoint(junction.Point, found[0].Street.Axis, found[1].Street.Axis);
         var arms = new List<Arm>();
         var trims = new Dictionary<string, RoadTrim>();
         foreach (var (index, id, road) in found)
@@ -117,7 +117,7 @@ public static class JunctionGenerator
             CrossSection cs;
             try
             {
-                cs = CrossSection.Build(road.Road, axis.Length);
+                cs = CrossSection.Build(road.Street, axis.Length);
             }
             catch (GeometryException ex)
             {
@@ -370,8 +370,8 @@ public static class JunctionGenerator
         Path2 ca, cb;
         try
         {
-            ca = a.Road.Axis.Offset(oa + (Math.Sign(oa) * r));
-            cb = b.Road.Axis.Offset(ob + (Math.Sign(ob) * r));
+            ca = a.Street.Axis.Offset(oa + (Math.Sign(oa) * r));
+            cb = b.Street.Axis.Offset(ob + (Math.Sign(ob) * r));
         }
         catch (GeometryException)
         {
@@ -559,7 +559,7 @@ public static class JunctionGenerator
         public Arm(int roadIndex, JunctionRoad road, CrossSection cs, double d0, int dir, RoadTrim trim)
         {
             RoadIndex = roadIndex;
-            Road = road;
+            Street = road;
             Cs = cs;
             D0 = d0;
             Dir = dir;
@@ -571,7 +571,7 @@ public static class JunctionGenerator
 
         public int RoadIndex { get; }
 
-        public JunctionRoad Road { get; }
+        public JunctionRoad Street { get; }
 
         public CrossSection Cs { get; }
 

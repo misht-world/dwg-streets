@@ -75,7 +75,7 @@ public sealed class JunctionCommands
                 break;
             }
 
-            if (picked.Any(p => p.Road.Id == road.Road.Id))
+            if (picked.Any(p => p.Street.Id == road.Street.Id))
             {
                 ed.WriteMessage("\nЭта улица уже выбрана.");
                 continue;
@@ -108,7 +108,7 @@ public sealed class JunctionCommands
         {
             if (other.Alignment.Path.PointAt(other.Alignment.Path.ClosestParameter(point)).DistanceTo(point) > JunctionGenerator.PointTolerance)
             {
-                ed.WriteMessage($"\nОсь улицы «{other.Road.Name}» не проходит через точку пересечения первых двух. Узел не создан.");
+                ed.WriteMessage($"\nОсь улицы «{other.Street.Name}» не проходит через точку пересечения первых двух. Узел не создан.");
                 return;
             }
         }
@@ -119,7 +119,7 @@ public sealed class JunctionCommands
             return;
         }
 
-        var junction = new Junction(Guid.NewGuid().ToString("D"), point, picked.Select(p => p.Road.Id).ToArray(), radius.Value);
+        var junction = new Junction(Guid.NewGuid().ToString("D"), point, picked.Select(p => p.Street.Id).ToArray(), radius.Value);
         Apply(doc, tr =>
         {
             var existing = JunctionStorage.ReadAll(tr, doc.Database)
@@ -192,7 +192,7 @@ public sealed class JunctionCommands
         JunctionGeometry geometry;
         using (var tr = doc.Database.TransactionManager.StartOpenCloseTransaction())
         {
-            var roads = Network.Index(tr, doc.Database).ToDictionary(p => p.Key, p => new JunctionRoad(p.Value.Path, p.Value.Road));
+            var roads = Network.Index(tr, doc.Database).ToDictionary(p => p.Key, p => new JunctionRoad(p.Value.Path, p.Value.Street));
             geometry = JunctionGenerator.Generate(junction, roads);
             tr.Commit();
         }

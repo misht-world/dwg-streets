@@ -47,12 +47,16 @@ public sealed class Slot
     public override string ToString() => $"{Side} #{Order} {Type} g{Group}";
 }
 
-/// <summary>Свойства слота: элемент шаблона и (для проезжей части) полоса.</summary>
-public sealed record SlotAttr(TemplateElement Element, Lane? Lane, int ElementIndex);
+/// <summary>
+/// Свойства слота: элемент (шаблона или улицы) и (для проезжей части) полоса. <see cref="ElementIndex"/> — индекс
+/// в основной части стороны шаблона или в <see cref="Street.Elements"/>; −1 — заполнение промежутка.
+/// <see cref="ElementId"/> — id элемента улицы.
+/// </summary>
+public sealed record SlotAttr(TemplateElement Element, Lane? Lane, int ElementIndex, string? ElementId = null);
 
 /// <summary>
-/// Поперечник по всей длине оси по шаблону дороги. Все расстояния — от начала оси.
-/// Переходная форма прототипа: в SPEC v2 смещения слотов будут строиться из профилей осей элементов.
+/// Поперечник улицы по всей длине основной оси (все расстояния — от её начала): основная часть по шаблону
+/// (от оси до основной кромки проезжей части), элементы по профилям своих осей и заполнение промежутков между ними.
 /// </summary>
 public sealed class CrossSection
 {
@@ -75,14 +79,15 @@ public sealed class CrossSection
 
     public IReadOnlyList<string> Warnings => _warnings;
 
-    public static CrossSection Build(Road road, double length)
+    public static CrossSection Build(Street street, double length)
     {
         var cs = new CrossSection(length);
-        cs._warnings.AddRange(road.Template.Validate());
+        cs._warnings.AddRange(street.Template.Validate());
         foreach (var side in new[] { Side.Left, Side.Right })
         {
-            cs.BuildSlots(road.Template, side);
+            cs.BuildCore(street.Template, side);
             cs.Finish(side);
+            cs.AddElements(street, side);
         }
 
         return cs;
@@ -115,9 +120,10 @@ public sealed class CrossSection
         return last is null ? Array.Empty<Slot>() : On(side).Where(s => s.Group == last.Group).ToList();
     }
 
-    private void BuildSlots(RoadTemplate template, Side side)
+    /// <summary>Основная часть стороны по шаблону: от оси до крайней проезжей части.</summary>
+    private void BuildCore(RoadTemplate template, Side side)
     {
-        var elements = template.On(side);
+        var elements = StreetTemplates.CoreOf(template, side);
         for (var i = 0; i < elements.Count; i++)
         {
             var element = elements[i];
@@ -135,6 +141,176 @@ public sealed class CrossSection
             }
         }
     }
+
+    /// <summary>Элемент стороны на своём участке: кромки от оси наружу (без знака).</summary>
+    private sealed record Placed(StreetElement Element, int Index, ProfileSpan Span, PiecewiseLinear Inner, PiecewiseLinear Outer)
+    {
+        public bool Covers(double a, double b) => a >= Span.From - Tolerance.Eps && b <= Span.To + Tolerance.Eps;
+    }
+
+    /// <summary>
+    /// Элементы стороны по профилям осей и заполнение промежутков между ними. Слоты идут по порядку от оси:
+    /// для каждого элемента — сначала промежутки до него от всех ближних соседей (на любом участке длины ширина
+    /// не нулевая только у промежутка от фактического соседа), затем сам элемент.
+    /// </summary>
+    private void AddElements(Street street, Side side)
+    {
+        var sign = side == Side.Left ? 1.0 : -1.0;
+        var core = _slots[side];
+        var edge = core.Count == 0 ? PiecewiseLinear.Zero : core[core.Count - 1].OuterOffset * sign;
+        var coreType = core.Count == 0 ? (ElementType?)null : core[core.Count - 1].Type;
+
+        var placed = new List<Placed>();
+        for (var i = 0; i < street.Elements.Count; i++)
+        {
+            var e = street.Elements[i];
+            if (e.Side != side || StreetTemplates.IsFill(e.Type))
+            {
+                continue;
+            }
+
+            if (e.Profile.On(Length) is not { } span)
+            {
+                _warnings.Add(Invariant($"Элемент {e.Id} ({e.Type}) за пределами основной оси — не построен."));
+                continue;
+            }
+
+            var (inner, outer) = e.Extent(0);
+            var axis = edge + span.Offset;
+            placed.Add(new Placed(e, i, span, axis + PiecewiseLinear.Constant(inner), axis + PiecewiseLinear.Constant(outer)));
+        }
+
+        placed = placed.OrderBy(p => p.Inner.At((p.Span.From + p.Span.To) / 2)).ThenBy(p => p.Index).ToList();
+
+        var xs = new[] { 0.0, Length }
+            .Concat(placed.SelectMany(p => new[] { p.Span.From, p.Span.To }.Concat(p.Inner.BreaksWithin(0, Length))))
+            .Where(x => x >= 0 && x <= Length)
+            .OrderBy(x => x).ToList();
+        var intervals = new List<(double A, double B)>();
+        for (var k = 1; k < xs.Count; k++)
+        {
+            if (xs[k] - xs[k - 1] > Tolerance.Eps)
+            {
+                intervals.Add((xs[k - 1], xs[k]));
+            }
+        }
+
+        // Ширины промежутков (сосед ближе к оси → элемент) по участкам.
+        var gaps = new Dictionary<(int From, int To), List<(double X, double W)>>();
+        var overlaps = new HashSet<(int, int)>();
+        foreach (var (a, b) in intervals)
+        {
+            var present = Enumerable.Range(0, placed.Count).Where(k => placed[k].Covers(a, b)).ToList();
+            var previous = -1;
+            foreach (var k in present)
+            {
+                var outerPrev = previous < 0 ? edge : placed[previous].Outer;
+                var typePrev = previous < 0 ? coreType : placed[previous].Element.Type;
+                var gapA = placed[k].Inner.Right(a) - outerPrev.Right(a);
+                var gapB = placed[k].Inner.Left(b) - outerPrev.Left(b);
+                var type = placed[k].Element.Type;
+                if (Math.Min(gapA, gapB) < -GapFill.MinGap && overlaps.Add((previous, k)))
+                {
+                    var name = previous < 0 ? "проезжей частью" : Invariant($"{placed[previous].Element.Id} ({typePrev})");
+                    _warnings.Add(Invariant($"Элемент {placed[k].Element.Id} ({type}) заходит на {name} около {Math.Max(a, 0):0} м от начала оси."));
+                }
+
+                if (GapFill.IsNarrowIsland(typePrev, type, Math.Max(gapA, gapB)))
+                {
+                    _warnings.Add(Invariant($"Островок у элемента {placed[k].Element.Id} уже {GapFill.MinIsland} м — не построен."));
+                }
+
+                if (!gaps.TryGetValue((previous, k), out var points))
+                {
+                    gaps[(previous, k)] = points = new List<(double X, double W)>();
+                }
+
+                foreach (var (x0, x1, w0, w1) in Filled(a, b, gapA, gapB, w => GapFill.Fill(typePrev, type, w) is not null))
+                {
+                    points.Add((x0, w0));
+                    points.Add((x1, w1));
+                }
+
+                previous = k;
+            }
+        }
+
+        for (var k = 0; k < placed.Count; k++)
+        {
+            var p = placed[k];
+            foreach (var pair in gaps.Where(g => g.Key.To == k).OrderBy(g => g.Key.From))
+            {
+                var typePrev = pair.Key.From < 0 ? coreType : placed[pair.Key.From].Element.Type;
+                var fill = GapFill.Fill(typePrev, p.Element.Type, double.MaxValue) ?? ElementType.Gap;
+                var outerPrev = pair.Key.From < 0 ? edge : placed[pair.Key.From].Outer;
+                var gap = new Slot(side, fill, _nextGroup++, WithZeros(pair.Value), new SlotAttr(TemplateElement.Of(fill, 0), null, -1))
+                {
+                    InnerOffset = outerPrev * sign,
+                    OuterOffset = p.Inner * sign,
+                };
+                _slots[side].Add(gap);
+            }
+
+            var width = PiecewiseLinear.Trapezoid(p.Span.From, p.Span.From, p.Span.To, p.Span.To, p.Element.Width);
+            var slot = new Slot(side, p.Element.Type, _nextGroup++, width, new SlotAttr(p.Element.Element, null, p.Index, p.Element.Id))
+            {
+                InnerOffset = p.Inner * sign,
+                OuterOffset = p.Outer * sign,
+            };
+            _slots[side].Add(slot);
+        }
+
+        for (var i = 0; i < _slots[side].Count; i++)
+        {
+            _slots[side][i].Order = i;
+        }
+    }
+
+    /// <summary>
+    /// Части участка [a, b], где промежуток (линейный от <paramref name="ga"/> до <paramref name="gb"/>) заполняется:
+    /// (начало, конец, ширина в начале, в конце).
+    /// </summary>
+    private static IEnumerable<(double X0, double X1, double W0, double W1)> Filled(double a, double b, double ga, double gb, Func<double, bool> fills)
+    {
+        double G(double x) => ga + ((gb - ga) * (x - a) / (b - a));
+        var cuts = new List<double> { a, b };
+        foreach (var level in new[] { GapFill.MinGap, GapFill.MinIsland })
+        {
+            if ((ga - level) * (gb - level) < 0)
+            {
+                cuts.Add(a + ((b - a) * (level - ga) / (gb - ga)));
+            }
+        }
+
+        cuts.Sort();
+        for (var i = 1; i < cuts.Count; i++)
+        {
+            var (x0, x1) = (cuts[i - 1], cuts[i]);
+            if (x1 - x0 > Tolerance.Eps && fills(G((x0 + x1) / 2)))
+            {
+                yield return (x0, x1, G(x0), G(x1));
+            }
+        }
+    }
+
+    /// <summary>Функция из кусков (пары точек), ноль между ними; на стыках — скачки.</summary>
+    private static PiecewiseLinear WithZeros(List<(double X, double W)> pieces)
+    {
+        var points = new List<(double X, double Y)>();
+        for (var i = 0; i < pieces.Count; i += 2)
+        {
+            var (x0, w0) = pieces[i];
+            var (x1, w1) = pieces[i + 1];
+            points.Add((x0, 0));
+            points.Add((x0, w0));
+            points.Add((x1, w1));
+            points.Add((x1, 0));
+        }
+
+        return new PiecewiseLinear(points);
+    }
+
+    private static string Invariant(FormattableString s) => s.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private void Finish(Side side)
     {

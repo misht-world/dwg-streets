@@ -23,7 +23,7 @@ public class JunctionTests
         ("b", JunctionSnapshotTests.Line(0, 100, 0, 0), SampleTemplates.TwoLane()));
 
     private static IReadOnlyList<OutputCurve> Trimmed(Dictionary<string, JunctionRoad> roads, string id, JunctionGeometry j) =>
-        JunctionGeometry.TrimRoad(id, RoadGenerator.Generate(roads[id].Axis, roads[id].Road).Curves, new[] { j });
+        JunctionGeometry.TrimRoad(id, RoadGenerator.Generate(roads[id].Axis, roads[id].Street).Curves, new[] { j });
 
     private static OutputCurve[] AtY(IEnumerable<OutputCurve> curves, double y, string role = RoadGenerator.Roles.Edge) =>
         curves.Where(c => c.Role == role && Tolerance.AreEqual(c.Path.Start.Y, y) && Tolerance.AreEqual(c.Path.End.Y, y))

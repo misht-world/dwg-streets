@@ -27,22 +27,22 @@ public class ModelJsonTests
     public void UnknownEnumIsReported()
     {
         var ex = Assert.Throws<JsonException>(() => TemplateLibrary.Parse(
-            "{\"id\":\"x\",\"left\":[{\"type\":\"Road\",\"width\":3}]}"));
+            "{\"id\":\"x\",\"left\":[{\"type\":\"Street\",\"width\":3}]}"));
         Assert.Contains("Carriageway", ex.Message);
     }
 
     [Fact]
     public void RoadRoundTrip()
     {
-        var road = new Road("8f1c", "ул. Новая", SampleTemplates.Asymmetric())
+        var road = new Street("8f1c", "ул. Новая", SampleTemplates.Asymmetric())
         {
             AxisHandle = "2A3F",
             OutputBlockHandle = "2B10",
         };
-        var json = RoadSerializer.Serialize(road);
-        Assert.Contains($"\"schemaVersion\":{RoadSerializer.CurrentVersion}", json);
+        var json = StreetSerializer.Serialize(road);
+        Assert.Contains($"\"schemaVersion\":{StreetSerializer.CurrentVersion}", json);
 
-        var again = RoadSerializer.Deserialize(json);
+        var again = StreetSerializer.Deserialize(json);
         Assert.Equal(road.Id, again.Id);
         Assert.Equal(road.Name, again.Name);
         Assert.Null(again.CategoryId);
@@ -54,8 +54,8 @@ public class ModelJsonTests
     [Fact]
     public void NewerSchemaIsRejected()
     {
-        var json = RoadSerializer.Serialize(new Road("x", "", SampleTemplates.TwoLane())).Replace($"\"schemaVersion\":{RoadSerializer.CurrentVersion}", "\"schemaVersion\":99");
-        var ex = Assert.Throws<JsonException>(() => RoadSerializer.Deserialize(json));
+        var json = StreetSerializer.Serialize(new Street("x", "", SampleTemplates.TwoLane())).Replace($"\"schemaVersion\":{StreetSerializer.CurrentVersion}", "\"schemaVersion\":99");
+        var ex = Assert.Throws<JsonException>(() => StreetSerializer.Deserialize(json));
         Assert.Contains("новой версией", ex.Message);
     }
 
@@ -65,7 +65,7 @@ public class ModelJsonTests
         // Схемы прототипа v1 до 5-й не мигрируются: дорога пропускается с сообщением.
         var v4 = "{\"schemaVersion\":4,\"id\":\"r1\",\"name\":\"ул. Старая\","
                  + "\"template\":{\"id\":\"t\",\"name\":\"t\",\"symmetric\":true,\"left\":[{\"type\":\"Sidewalk\",\"width\":3}],\"right\":[]}}";
-        var ex = Assert.Throws<JsonException>(() => RoadSerializer.Deserialize(v4));
+        var ex = Assert.Throws<JsonException>(() => StreetSerializer.Deserialize(v4));
         Assert.Contains("прототипа", ex.Message);
     }
 
@@ -75,9 +75,9 @@ public class ModelJsonTests
         var v5 = "{\"schemaVersion\":5,\"id\":\"r1\",\"name\":\"ул. Старая\",\"stationStart\":100,"
                  + "\"template\":{\"id\":\"t\",\"name\":\"t\",\"symmetric\":true,\"left\":[{\"type\":\"Sidewalk\",\"width\":3}],\"right\":[]},"
                  + "\"regions\":[{\"from\":1}],\"events\":[{\"kind\":\"widening\"}]}";
-        var road = RoadSerializer.Deserialize(v5);
+        var road = StreetSerializer.Deserialize(v5);
         Assert.Equal("ул. Старая", road.Name);
-        var json = RoadSerializer.Serialize(road);
+        var json = StreetSerializer.Serialize(road);
         Assert.DoesNotContain("events", json);
         Assert.DoesNotContain("stationStart", json);
     }
@@ -86,7 +86,7 @@ public class ModelJsonTests
     public void MinAxisRadiusRoundTripsAndIsValidated()
     {
         var template = SampleTemplates.TwoLane() with { MinAxisRadius = 250 };
-        var road = RoadSerializer.Deserialize(RoadSerializer.Serialize(new Road("r", "", template)));
+        var road = StreetSerializer.Deserialize(StreetSerializer.Serialize(new Street("r", "", template)));
         Assert.Equal(250, road.Template.MinAxisRadius);
         Assert.True(road.Template.SameAs(template));
         Assert.False(road.Template.SameAs(SampleTemplates.TwoLane()));
@@ -95,7 +95,7 @@ public class ModelJsonTests
 
     [Fact]
     public void MissingSchemaIsRejected() =>
-        Assert.Throws<JsonException>(() => RoadSerializer.Deserialize("{\"id\":\"x\"}"));
+        Assert.Throws<JsonException>(() => StreetSerializer.Deserialize("{\"id\":\"x\"}"));
 
     [Fact]
     public void MigrationChainRunsInOrder()
@@ -105,10 +105,10 @@ public class ModelJsonTests
             [1] = o => { o["a"] = new JsonNumber(1); return o; },
             [2] = o => { o["b"] = new JsonNumber(o.Number("a") + 1); return o; },
         };
-        var result = RoadSerializer.Migrate(new JsonObject(), 1, 3, steps);
+        var result = StreetSerializer.Migrate(new JsonObject(), 1, 3, steps);
         Assert.Equal(2, result.Number("b"));
         Assert.Equal(3, result.Number("schemaVersion"));
-        Assert.Throws<JsonException>(() => RoadSerializer.Migrate(new JsonObject(), 1, 4, steps));
+        Assert.Throws<JsonException>(() => StreetSerializer.Migrate(new JsonObject(), 1, 4, steps));
     }
 
     [Fact]

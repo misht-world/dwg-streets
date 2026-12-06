@@ -49,9 +49,9 @@ public sealed class OffsetProfile
     /// <summary>Конец привязан к концу основной оси.</summary>
     public bool ToEnd { get; }
 
-    /// <summary>Постоянное смещение по всей основной оси длины <paramref name="length"/>.</summary>
-    public static OffsetProfile Constant(double offset, double length) =>
-        new(new[] { new ProfilePoint(0, offset), new ProfilePoint(Math.Max(length, 1), offset) }, true, true);
+    /// <summary>Постоянное смещение по всей основной оси (оба конца привязаны к её концам).</summary>
+    public static OffsetProfile Constant(double offset) =>
+        new(new[] { new ProfilePoint(0, offset), new ProfilePoint(1, offset) }, true, true);
 
     /// <summary>Профиль со смещением, изменённым на <paramref name="delta"/> во всех точках.</summary>
     public OffsetProfile Shifted(double delta) => new(_points.Select(p => p with { Offset = p.Offset + delta }), FromStart, ToEnd);

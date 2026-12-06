@@ -31,10 +31,10 @@ internal static class RoadStorage
     }
 
     /// <summary>Модель дороги или <c>null</c>, если её нет. Ошибки разбора — <see cref="JsonException"/>.</summary>
-    public static Road? Read(Transaction tr, DBObject obj)
+    public static Street? Read(Transaction tr, DBObject obj)
     {
         var json = ReadJson(tr, obj);
-        return json is null ? null : RoadSerializer.Deserialize(json);
+        return json is null ? null : StreetSerializer.Deserialize(json);
     }
 
     public static string? ReadJson(Transaction tr, DBObject obj)
@@ -61,7 +61,7 @@ internal static class RoadStorage
         return sb.ToString();
     }
 
-    public static void Write(Transaction tr, DBObject obj, Road road)
+    public static void Write(Transaction tr, DBObject obj, Street road)
     {
         if (obj.ExtensionDictionary.IsNull)
         {
@@ -86,7 +86,7 @@ internal static class RoadStorage
             tr.AddNewlyCreatedDBObject(xrec, true);
         }
 
-        var json = RoadSerializer.Serialize(road);
+        var json = StreetSerializer.Serialize(road);
         var buffer = new ResultBuffer();
         for (var i = 0; i < json.Length; i += ChunkLength)
         {

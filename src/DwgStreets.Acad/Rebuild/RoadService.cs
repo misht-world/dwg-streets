@@ -25,7 +25,7 @@ internal static class RoadService
         var config = LayerManager.LoadConfig(m => ed.WriteMessage(m));
         using var pause = RoadWatcher.Pause();
         using var tr = doc.Database.TransactionManager.StartTransaction();
-        var targets = new List<(Polyline Axis, Road Road)>();
+        var targets = new List<(Polyline Axis, Street Street)>();
         foreach (var id in axisIds.Distinct())
         {
             if (id.IsNull || id.IsErased || tr.GetObject(id, OpenMode.ForRead) is not Polyline axis)
@@ -57,14 +57,14 @@ internal static class RoadService
     }
 
     /// <summary>Создать дорогу на оси или заменить её модель (шаблон, участки, события); узлы дороги перестраиваются.</summary>
-    public static BuildResult? Assign(Document doc, ObjectId axisId, Func<Road?, Road> make)
+    public static BuildResult? Assign(Document doc, ObjectId axisId, Func<Street?, Street> make)
     {
         var ed = doc.Editor;
         var config = LayerManager.LoadConfig(m => ed.WriteMessage(m));
         using var pause = RoadWatcher.Pause();
         using var tr = doc.Database.TransactionManager.StartTransaction();
         var axis = (Polyline)tr.GetObject(axisId, OpenMode.ForWrite);
-        Road? existing = null;
+        Street? existing = null;
         try
         {
             existing = RoadStorage.Read(tr, axis);
@@ -78,7 +78,7 @@ internal static class RoadService
         {
             var results = Network.Rebuild(tr, doc.Database, ed, config, new[] { (axis, make(existing)) }, rethrow: true);
             tr.Commit();
-            return results.FirstOrDefault(r => r.Road.AxisHandle == axis.Handle.ToString());
+            return results.FirstOrDefault(r => r.Street.AxisHandle == axis.Handle.ToString());
         }
         catch (GeometryException ex)
         {
@@ -150,12 +150,12 @@ internal static class RoadService
     {
         if (result.IsCopy)
         {
-            ed.WriteMessage($"\nDwgStreets: копия оси — создана новая дорога «{result.Road.Name}».");
+            ed.WriteMessage($"\nDwgStreets: копия оси — создана новая дорога «{result.Street.Name}».");
         }
 
         foreach (var w in result.Warnings)
         {
-            ed.WriteMessage($"\nDwgStreets: «{result.Road.Name}»: {w}");
+            ed.WriteMessage($"\nDwgStreets: «{result.Street.Name}»: {w}");
         }
     }
 }

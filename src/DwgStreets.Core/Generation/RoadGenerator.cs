@@ -25,9 +25,9 @@ public static class RoadGenerator
     }
 
     /// <summary>Один шаблон на всю ось (этап 1).</summary>
-    public static RoadGeometry Generate(Path2 axis, RoadTemplate template) => Generate(axis, new Road(string.Empty, string.Empty, template));
+    public static RoadGeometry Generate(Path2 axis, RoadTemplate template) => Generate(axis, StreetTemplates.NewStreet(string.Empty, string.Empty, template));
 
-    public static RoadGeometry Generate(Path2 axis, Road road)
+    public static RoadGeometry Generate(Path2 axis, Street road)
     {
         var cs = CrossSection.Build(road, axis.Length);
         var warnings = new List<string>(cs.Warnings);

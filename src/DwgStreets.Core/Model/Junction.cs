@@ -23,7 +23,7 @@ public sealed record Junction
     /// <summary>Точка пересечения осей (приближённая: уточняется при перестроении, выбирает пересечение, если их несколько).</summary>
     public Vec2 Point { get; init; }
 
-    /// <summary>Id дорог (<see cref="Road.Id"/>), сходящихся в узле.</summary>
+    /// <summary>Id дорог (<see cref="Street.Id"/>), сходящихся в узле.</summary>
     public IReadOnlyList<string> RoadIds { get; init; }
 
     /// <summary>Радиус сопряжения кромок проезжей части на углах, м (вводит пользователь, норм в коде нет).</summary>

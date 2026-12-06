@@ -68,12 +68,12 @@ public sealed class PaletteCommands : IPaletteHost
         }
 
         var result = RoadService.Assign(doc, _axis, existing => existing is null
-            ? new Road(Guid.NewGuid().ToString("D"), pending.Name, pending.Template)
+            ? new Street(Guid.NewGuid().ToString("D"), pending.Name, pending.Template)
             : existing with { Name = pending.Name, Template = pending.Template });
         if (result is not null)
         {
             _vm.MarkApplied(result.Warnings.Count == 0
-                ? $"Применено к «{result.Road.Name}»."
+                ? $"Применено к «{result.Street.Name}»."
                 : "Применено с предупреждениями: " + string.Join("; ", result.Warnings));
         }
     }
@@ -145,7 +145,7 @@ public sealed class PaletteCommands : IPaletteHost
 
         using var tr = doc.Database.TransactionManager.StartOpenCloseTransaction();
         var axis = (Polyline)tr.GetObject(id, OpenMode.ForRead);
-        Road? road = null;
+        Street? road = null;
         try
         {
             road = RoadStorage.Read(tr, axis);

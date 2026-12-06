@@ -46,7 +46,7 @@ public class TemplateEditorViewModelTests
     public void LoadRoadAndApply()
     {
         var (vm, host) = Create();
-        var road = new Road("id", "ул. Новая", host.Templates[1]);
+        var road = new Street("id", "ул. Новая", host.Templates[1]);
         vm.LoadRoad("Ось 2A3F, 120 м", road);
         Assert.True(vm.HasAxis);
         Assert.Equal("ул. Новая", vm.RoadName);

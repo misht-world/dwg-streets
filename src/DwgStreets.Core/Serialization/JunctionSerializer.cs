@@ -50,7 +50,7 @@ public static class JunctionSerializer
             throw new JsonException($"Узел версии {version} создан более новой версией DwgStreets (поддерживается до {CurrentVersion}). Обновите плагин.");
         }
 
-        o = RoadSerializer.Migrate(o, version, CurrentVersion, Migrations);
+        o = StreetSerializer.Migrate(o, version, CurrentVersion, Migrations);
         var kind = o.OptString("kind") ?? "atGrade";
         if (kind != "atGrade")
         {

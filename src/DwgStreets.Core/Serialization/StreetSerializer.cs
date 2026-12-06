@@ -9,7 +9,7 @@ namespace DwgStreets.Core.Serialization;
 /// с сообщением, дорога пропускается. Участки и события схемы 5 игнорируются (в SPEC v2 их нет).
 /// Новые изменения схемы — через цепочку миграций (каждая — функция JsonObject vN → vN+1).
 /// </summary>
-public static class RoadSerializer
+public static class StreetSerializer
 {
     public const int CurrentVersion = 5;
 
@@ -19,7 +19,7 @@ public static class RoadSerializer
     /// <summary>Миграции: ключ — версия, ИЗ которой мигрируем.</summary>
     private static readonly Dictionary<int, Func<JsonObject, JsonObject>> Migrations = new();
 
-    public static string Serialize(Road road)
+    public static string Serialize(Street road)
     {
         var o = new JsonObject
         {
@@ -34,7 +34,7 @@ public static class RoadSerializer
         return o.ToJson(indented: false);
     }
 
-    public static Road Deserialize(string json)
+    public static Street Deserialize(string json)
     {
         var o = JsonNode.Parse(json) as JsonObject ?? throw new JsonException("Модель дороги: ожидается объект.");
         var version = (int)o.OptNumber("schemaVersion", 0);
@@ -54,7 +54,7 @@ public static class RoadSerializer
         }
 
         o = Migrate(o, version, CurrentVersion, Migrations);
-        return new Road(o.String("id"), o.OptString("name") ?? string.Empty, ModelJson.ReadTemplate(o.Object("template")))
+        return new Street(o.String("id"), o.OptString("name") ?? string.Empty, ModelJson.ReadTemplate(o.Object("template")))
         {
             CategoryId = o.OptString("categoryId"),
             AxisHandle = o.OptString("axisHandle"),

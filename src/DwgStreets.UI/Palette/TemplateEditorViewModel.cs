@@ -248,7 +248,7 @@ public sealed class TemplateEditorViewModel : Observable
     };
 
     /// <summary>Ось выбрана в чертеже: дорога (или <c>null</c>, если на оси ещё нет модели).</summary>
-    public void LoadRoad(string axisInfo, Road? road)
+    public void LoadRoad(string axisInfo, Street? road)
     {
         HasAxis = true;
         AxisInfo = axisInfo;

@@ -1,0 +1,87 @@
+using System.IO;
+using System.Linq;
+using DwgStreets.Core.Generation;
+using DwgStreets.Core.Geometry;
+using DwgStreets.Core.Model;
+using DwgStreets.Core.Serialization;
+using DwgStreets.Core.Tests.Generation;
+using Xunit;
+
+namespace DwgStreets.Core.Tests.Debug;
+
+/// <summary>SVG-снапшоты улиц SPEC v2: элементы на своих осях (пунктир) и газоны в промежутках.</summary>
+public class StreetSnapshotTests
+{
+    private static readonly Path2 Straight = new(new Segment[] { new LineSeg(new Vec2(0, 0), new Vec2(200, 0)) });
+
+    private static Path2 Curved() => new PiPolyline(
+        new[] { new Vec2(0, 0), new Vec2(120, 0), new Vec2(200, 80), new Vec2(200, 160) },
+        new double[] { 0, 90, 70, 0 }).ToPath();
+
+    internal static RoadTemplate DefaultTemplate() =>
+        TemplateLibrary.Parse(File.ReadAllText(Path.Combine(Snapshot.RepoRoot(), "data", "templates", "street_2x2_bike.json")));
+
+    /// <summary>Пользователь сдвинул ось тротуара справа: с 60 м отгон 20 м на 2 м наружу, дальше параллельно.</summary>
+    private static Street JoggedSidewalk(Path2 main)
+    {
+        var street = StreetTemplates.NewStreet("s", "", SampleTemplates.FourLane());
+        var sidewalk = street.Elements.Single(e => e.Id == "R2");
+        var axis = ElementAxes.Build(main, street, sidewalk)!;
+        var o = axis.Start.Y; // −16
+        var drawn = new Path2(new Segment[]
+        {
+            new LineSeg(new Vec2(0, o), new Vec2(60, o)),
+            new LineSeg(new Vec2(60, o), new Vec2(80, o - 2)),
+            new LineSeg(new Vec2(80, o - 2), new Vec2(200, o - 2)),
+        });
+        return ElementAxes.WithProfile(street, "R2", ElementAxes.ProfileFrom(main, street, sidewalk, drawn));
+    }
+
+    [Fact]
+    public void DefaultStreet()
+    {
+        var street = StreetTemplates.NewStreet("s", "", DefaultTemplate());
+        Snapshot.Match("street_default", RoadSnapshotTests.Render("Улица по умолчанию (DS_STREET): 2+2, велодорожка 2,5 в 0,75 м от кромки, тротуар 3", Curved(), street, elementAxes: true));
+    }
+
+    [Fact]
+    public void SidewalkMovedByItsAxis()
+    {
+        var street = JoggedSidewalk(Straight);
+        Assert.Equal(4, street.Elements.Single(e => e.Id == "R2").Profile.Points.Count);
+        Snapshot.Match("street_sidewalk_jog", RoadSnapshotTests.Render("Тротуар справа сдвинут своей осью на 2 м: газон заполняет промежуток", Straight, street, elementAxes: true));
+    }
+
+    [Fact]
+    public void MainAxisEditedEverythingFollows()
+    {
+        // Профили остались от прямой оси, основную ось изогнули — сдвиг тротуара сохраняется.
+        var street = JoggedSidewalk(Straight);
+        Snapshot.Match("street_main_axis_edited", RoadSnapshotTests.Render("Основная ось изогнута: оси элементов и сдвиг тротуара следуют за ней", Curved(), street, elementAxes: true));
+    }
+
+    [Fact]
+    public void LanesAddedOuterElementsShift()
+    {
+        var street = StreetTemplates.NewStreet("s", "", SampleTemplates.TwoLane());
+        var wider = street with
+        {
+            Template = street.Template with
+            {
+                Symmetric = false,
+                Right = street.Template.Left,
+                Left = new[] { TemplateElement.Carriageway(new Lane(3.5), new Lane(3.5)) }.Concat(street.Template.Left.Skip(1)).ToList(),
+            },
+        };
+        Snapshot.Match("street_lanes_changed", RoadSnapshotTests.Render("Слева +1 полоса: газон и тротуар отъехали, отступы те же", Straight, wider, elementAxes: true));
+    }
+
+    [Fact]
+    public void ShortBikePathAndOverlap()
+    {
+        var street = StreetTemplates.NewStreet("s", "", SampleTemplates.FourLane());
+        street = ElementAxes.WithProfile(street, "L1", new OffsetProfile(new[] { new ProfilePoint(50, 4.25), new ProfilePoint(150, 4.25) }, false, false));
+        street = ElementAxes.WithProfile(street, "R1", new OffsetProfile(new[] { new ProfilePoint(0, 4.25), new ProfilePoint(90, 4.25), new ProfilePoint(110, 1.25), new ProfilePoint(200, 1.25) }, true, true));
+        Snapshot.Match("street_gap_cases", RoadSnapshotTests.Render("Слева велодорожка 50…150 м (вне её газон до тротуара); справа велодорожка прижата к проезжей части", Straight, street, elementAxes: true));
+    }
+}

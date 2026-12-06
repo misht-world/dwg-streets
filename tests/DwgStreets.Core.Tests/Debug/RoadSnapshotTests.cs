@@ -40,9 +40,9 @@ public class RoadSnapshotTests
         Snapshot.Match("road_asym_tram", Render("Несимметричный: трамвай обособленный слева, на полосе справа", axis, SampleTemplates.Asymmetric()));
     }
 
-    internal static string Render(string title, Path2 axis, RoadTemplate template) => Render(title, axis, new Road("", "", template));
+    internal static string Render(string title, Path2 axis, RoadTemplate template) => Render(title, axis, StreetTemplates.NewStreet("", "", template));
 
-    internal static string Render(string title, Path2 axis, Road road)
+    internal static string Render(string title, Path2 axis, Street road, bool elementAxes = false)
     {
         var g = RoadGenerator.Generate(axis, road);
         var scene = new SvgScene(title + (g.Warnings.Count > 0 ? " — ПРЕДУПРЕЖДЕНИЯ: " + string.Join("; ", g.Warnings) : string.Empty));
@@ -56,9 +56,20 @@ public class RoadSnapshotTests
             scene.Add(c.Path, Styles[c.Layer]);
         }
 
+        if (elementAxes)
+        {
+            foreach (var path in ElementAxes.BuildAll(axis, road).Values)
+            {
+                scene.Add(path, ElementAxis);
+            }
+        }
+
         scene.Add(axis, SvgStyle.Axis);
         return scene.ToSvg(pixelsPerMeter: 4, marginPx: 40);
     }
+
+    /// <summary>Вспомогательная ось элемента.</summary>
+    private static readonly SvgStyle ElementAxis = new("#2980b9", 0.8, "2 3");
 
     private static readonly Dictionary<ElementType, string> Fills = new()
     {

@@ -52,7 +52,7 @@ public class OffsetProfileTests
     public void ConstantOffsetOnCurvedAxisCollapsesToTwoPoints(double offset)
     {
         var main = Path2Tests.LineArcLine();
-        var again = RoundTrip(main, OffsetProfile.Constant(offset, main.Length));
+        var again = RoundTrip(main, OffsetProfile.Constant(offset));
         Assert.Equal(2, again.Points.Count);
         Near.Equal(offset, again.Points[0].Offset, 1e-6);
         Near.Equal(offset, again.Points[1].Offset, 1e-6);

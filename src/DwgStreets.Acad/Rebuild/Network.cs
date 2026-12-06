@@ -13,7 +13,7 @@ using DwgStreets.Core.Serialization;
 namespace DwgStreets.Acad.Rebuild;
 
 /// <summary>Дорога чертежа: ось, модель, геометрия оси.</summary>
-internal sealed record RoadEntry(ObjectId AxisId, ObjectId SpaceId, Road Road, Path2 Path, double Elevation);
+internal sealed record RoadEntry(ObjectId AxisId, ObjectId SpaceId, Street Street, Path2 Path, double Elevation);
 
 /// <summary>
 /// Улицы и узлы вместе: перестроение дорог с обрезкой узлами и блоков узлов. Всё — в транзакции вызывающего, пакетно.
@@ -27,7 +27,7 @@ internal static class Network
     /// <paramref name="rethrow"/> — ошибки геометрии самих <paramref name="targets"/> пробрасываются (для команд).
     /// </summary>
     public static List<BuildResult> Rebuild(
-        Transaction tr, Database db, Editor ed, LayerConfig config, IEnumerable<(Polyline Axis, Road Road)> targets, bool rethrow = false)
+        Transaction tr, Database db, Editor ed, LayerConfig config, IEnumerable<(Polyline Axis, Street Street)> targets, bool rethrow = false)
     {
         var list = targets.ToList();
         var ownCount = list.Count;
@@ -67,12 +67,12 @@ internal static class Network
             {
                 if (ids.Add(rid) && index.TryGetValue(rid, out var entry))
                 {
-                    list.Add(((Polyline)tr.GetObject(entry.AxisId, OpenMode.ForRead), entry.Road));
+                    list.Add(((Polyline)tr.GetObject(entry.AxisId, OpenMode.ForRead), entry.Street));
                 }
             }
         }
 
-        var roads = index.ToDictionary(p => p.Key, p => new JunctionRoad(p.Value.Path, p.Value.Road));
+        var roads = index.ToDictionary(p => p.Key, p => new JunctionRoad(p.Value.Path, p.Value.Street));
         var cache = new Dictionary<string, JunctionGeometry>();
         JunctionGeometry Geometry(Junction j)
         {
@@ -130,12 +130,12 @@ internal static class Network
         }
 
         var index = Index(tr, db);
-        var targets = new List<(Polyline, Road)>();
+        var targets = new List<(Polyline, Street)>();
         foreach (var rid in junctions.SelectMany(j => j.RoadIds).Distinct())
         {
             if (index.TryGetValue(rid, out var entry))
             {
-                targets.Add(((Polyline)tr.GetObject(entry.AxisId, OpenMode.ForRead), entry.Road));
+                targets.Add(((Polyline)tr.GetObject(entry.AxisId, OpenMode.ForRead), entry.Street));
             }
         }
 
@@ -154,7 +154,7 @@ internal static class Network
         var index = Index(tr, db);
         var targets = junction.RoadIds
             .Where(index.ContainsKey)
-            .Select(rid => ((Polyline)tr.GetObject(index[rid].AxisId, OpenMode.ForRead), index[rid].Road))
+            .Select(rid => ((Polyline)tr.GetObject(index[rid].AxisId, OpenMode.ForRead), index[rid].Street))
             .ToList();
         Rebuild(tr, db, ed, config, targets);
     }
@@ -209,5 +209,5 @@ internal static class Network
 
     /// <summary>«Узел ул. А × ул. Б» для сообщений.</summary>
     public static string Describe(Junction junction, IReadOnlyDictionary<string, RoadEntry> index) =>
-        "узел " + string.Join(" × ", junction.RoadIds.Select(rid => index.TryGetValue(rid, out var e) && !string.IsNullOrEmpty(e.Road.Name) ? "«" + e.Road.Name + "»" : "?"));
+        "узел " + string.Join(" × ", junction.RoadIds.Select(rid => index.TryGetValue(rid, out var e) && !string.IsNullOrEmpty(e.Street.Name) ? "«" + e.Street.Name + "»" : "?"));
 }
