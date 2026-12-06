@@ -54,7 +54,7 @@ public sealed class ElementCommands
             AttachKind.ExtraLane => $"\n{template.Name}: начало отгона у кромки проезжей части: ",
             AttachKind.Platform => $"\n{template.Name}: начало площадки у кромки (в кармане — щёлкните в нём): ",
             AttachKind.SideRoad => $"\n{template.Name}: начало съезда у кромки проезжей части: ",
-            AttachKind.Driveway => $"\n{template.Name}: место у кромки проезжей части (ось въезда): ",
+            AttachKind.Driveway => $"\n{template.Name}: первая точка оси въезда: ",
             AttachKind.CrossSidewalk or AttachKind.BikeCrossing => $"\n{template.Name}: начало оси (по одну сторону улицы): ",
             _ => $"\n{template.Name}: начало заезда у кромки проезжей части: ",
         };
@@ -64,6 +64,12 @@ public sealed class ElementCommands
         }
 
         var strip = template.Kind is AttachKind.CrossSidewalk or AttachKind.BikeCrossing;
+        if (template.Kind == AttachKind.Driveway)
+        {
+            AddDriveway(doc, template, p0);
+            return;
+        }
+
         (ObjectId Id, Path2 Path) target = (ObjectId.Null, null!); // поперечные полосы — улица по оси, ниже
         if (!strip)
         {
@@ -74,12 +80,6 @@ public sealed class ElementCommands
             }
 
             target = near;
-        }
-
-        if (template.Kind == AttachKind.Driveway)
-        {
-            AddDriveway(doc, template, target, p0);
-            return;
         }
 
         Vec2? p1 = null;
@@ -133,13 +133,14 @@ public sealed class ElementCommands
     }
 
     /// <summary>
-    /// Въезд: второй щелчок — конец (длина по перпендикуляру к кромке; наклон — потом ручкой конца оси) или опция
-    /// «Граница» — полилиния контура участка, до которой въезд дотягивается и при её правке обновляется.
+    /// Въезд: две точки оси в любом порядке — одна со стороны дороги (ось продлевается до кромки), другая — конец; или
+    /// после первой (у кромки) опция «Граница» — полилиния контура участка, до которой въезд дотягивается и при её
+    /// правке обновляется.
     /// </summary>
-    private static void AddDriveway(Document doc, ElementTemplate template, (ObjectId Id, Path2 Path) target, Vec2 p0)
+    private static void AddDriveway(Document doc, ElementTemplate template, Vec2 p0)
     {
         var ed = doc.Editor;
-        var options = new PromptPointOptions($"\n{template.Name}: конец въезда или [Граница]: ", "Boundary Граница")
+        var options = new PromptPointOptions($"\n{template.Name}: вторая точка оси или [Граница]: ", "Boundary")
         {
             UseBasePoint = true,
             BasePoint = p0.ToPoint3d().TransformBy(ed.CurrentUserCoordinateSystem.Inverse()),
@@ -175,6 +176,20 @@ public sealed class ElementCommands
         }
         else
         {
+            return;
+        }
+
+        // Улица — у кромки которой ближняя к дороге точка (порядок щелчков любой).
+        var found = Nearest(doc.Database, p0);
+        if (p1 is { } q && Nearest(doc.Database, q) is { } other
+            && (found is null || DistanceToEdge(doc.Database, other, q) < DistanceToEdge(doc.Database, found.Value, p0)))
+        {
+            found = other;
+        }
+
+        if (found is not { } target)
+        {
+            ed.WriteMessage($"\nРядом с точками нет улицы (дальше {PickDistance:0} м от кромки) — одна из точек должна быть у дороги.");
             return;
         }
 
@@ -347,6 +362,21 @@ public sealed class ElementCommands
 
         tr.Commit();
         return best is { } b ? (b.Id, b.Path) : null;
+    }
+
+    /// <summary>Расстояние от точки до кромки проезжей части улицы (своей стороны), м.</summary>
+    private static double DistanceToEdge(Database db, (ObjectId Id, Path2 Path) road, Vec2 p)
+    {
+        using var tr = db.TransactionManager.StartOpenCloseTransaction();
+        var street = StreetStorage.Read(tr, (Polyline)tr.GetObject(road.Id, OpenMode.ForRead));
+        tr.Commit();
+        if (street is null)
+        {
+            return double.MaxValue;
+        }
+
+        var (_, offset, _) = OffsetProfile.Project(road.Path, p);
+        return Math.Abs(Math.Abs(offset) - StreetTemplates.EdgeOf(street.Template, offset > 0 ? Side.Left : Side.Right));
     }
 
     /// <summary>Улица, у кромки проезжей части которой щёлкнули: ближайшая по расстоянию до кромки своей стороны.</summary>

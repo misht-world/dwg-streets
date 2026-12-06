@@ -110,6 +110,68 @@ public static class Crossings
         return e with { Cross = c with { S = f.S, Angle = angle, Length = v.Length } };
     }
 
+    /// <summary>
+    /// Ось въезда по двум точкам в любом порядке (пользователь, 2026-12-06): ближняя к улице — со стороны дороги, дальняя —
+    /// конец. Прямая через точки продлевается до крайней кромки проезжей части стороны дальней точки — там начало
+    /// (место и угол); длина — до дальней точки. Возвращает путь «кромка → конец» для <see cref="FromAxis"/>.
+    /// </summary>
+    public static Path2 AxisFromPoints(Path2 main, Street street, Vec2 p0, Vec2 p1)
+    {
+        if (p0.DistanceTo(p1) <= Tolerance.Eps)
+        {
+            throw new GeometryException("точки оси въезда совпадают");
+        }
+
+        var cs = CrossSection.Build(street, main.Length);
+        var (o0, o1) = (OffsetProfile.Project(main, p0).Offset, OffsetProfile.Project(main, p1).Offset);
+        var (inner, outer) = Math.Abs(o0) <= Math.Abs(o1) ? (p0, p1) : (p1, p0);
+        var side = (Math.Abs(o0) <= Math.Abs(o1) ? o1 : o0) > 0 ? Side.Left : Side.Right;
+        var dir = (outer - inner) / outer.DistanceTo(inner);
+
+        // Снаружи от кромки (> 0) или внутри (< 0); нет проезжей части — null.
+        double? Beyond(double u)
+        {
+            var p = outer - (dir * u);
+            var (s, offset, _) = OffsetProfile.Project(main, p);
+            return EdgeOffset(cs, side, s) is { } edge ? (offset * (side == Side.Left ? 1 : -1)) - Math.Abs(edge) : null;
+        }
+
+        // От дальней точки к дороге: первая смена знака — кромка.
+        const double Step = 0.25;
+        var limit = outer.DistanceTo(inner) + 100;
+        if (Beyond(0) is not { } start || start <= Tolerance.Eps)
+        {
+            throw new GeometryException("дальняя точка оси въезда должна быть снаружи от кромки проезжей части");
+        }
+
+        for (var u = Step; u <= limit; u += Step)
+        {
+            if (Beyond(u) is not { } b || b > 0)
+            {
+                continue;
+            }
+
+            double lo = u - Step, hi = u;
+            for (var i = 0; i < 60 && hi - lo > 1e-9; i++)
+            {
+                var mid = (lo + hi) / 2;
+                if (Beyond(mid) is { } m && m > 0)
+                {
+                    lo = mid;
+                }
+                else
+                {
+                    hi = mid;
+                }
+            }
+
+            var edgePoint = outer - (dir * ((lo + hi) / 2));
+            return new Path2(new Segment[] { new LineSeg(edgePoint, outer) });
+        }
+
+        throw new GeometryException("ось въезда не доходит до кромки проезжей части — направьте её к дороге");
+    }
+
     /// <summary>Длина въезда до границы <paramref name="boundary"/> по его оси; граница не пересечена — <c>null</c>.</summary>
     public static double? LengthTo(Path2 main, Street street, StreetElement e, Path2 boundary)
     {

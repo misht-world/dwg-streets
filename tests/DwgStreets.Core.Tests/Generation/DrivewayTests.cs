@@ -31,27 +31,37 @@ public class DrivewayTests
     }
 
     [Fact]
-    public void ByClicksAxisFromTheCurbOutwards()
+    public void ByTwoAxisPointsInAnyOrderExtendedToTheCurb()
     {
         var street = Default();
         var edge = StreetTemplates.EdgeOf(street.Template, Side.Right);
-        var (withDw, dw) = ElementEdits.Add(Straight, street, Driveway(), new Vec2(80, -edge - 1), new Vec2(83, -edge - 20));
+
+        // Перпендикулярно: точки внутри газона и снаружи, порядок — от дальней к ближней.
+        var (withDw, dw) = ElementEdits.Add(Straight, street, Driveway(), new Vec2(80, -edge - 20), new Vec2(80, -edge - 1));
         Assert.Equal(Side.Right, dw.Side);
         Assert.False(dw.IsAttached);
         Assert.True(dw.IsCross);
-        Assert.Equal((80.0, 90.0, 20.0), (dw.Cross!.S, dw.Cross.Angle, dw.Cross.Length));
+        Assert.Equal(80.0, dw.Cross!.S, 6);
+        Assert.Equal(90.0, dw.Cross.Angle, 6);
+        Assert.Equal(20.0, dw.Cross.Length, 6);
 
         var axis = ElementAxes.Build(Straight, withDw, dw)!;
         Assert.True(Near(new Vec2(80, -edge), axis.Start));
         Assert.True(Near(new Vec2(80, -edge - 20), axis.End));
+
+        // Наклонно: ось продлевается до кромки, угол и длина — по ней.
+        var (_, skew) = ElementEdits.Add(Straight, street, Driveway(), new Vec2(100, -edge - 3), new Vec2(110, -edge - 20));
+        Assert.Equal(100 - (30.0 / 17), skew.Cross!.S, 6);
+        Assert.Equal(Math.Atan2(17, 10) * 180 / Math.PI, skew.Cross.Angle, 6);
+        Assert.Equal(new Vec2(100 - (30.0 / 17), -edge).DistanceTo(new Vec2(110, -edge - 20)), skew.Cross.Length, 6);
 
         // Поперечник не меняется: въезд — не продольный элемент.
         var before = CrossSection.Build(street, 200);
         var after = CrossSection.Build(withDw, 200);
         Assert.Equal(before.Right.Count, after.Right.Count);
 
-        // Конец внутри проезжей части — сообщение.
-        Assert.Throws<GeometryException>(() => ElementEdits.Add(Straight, street, Driveway(), new Vec2(80, -edge - 1), new Vec2(80, -1)));
+        // Обе точки внутри проезжей части — сообщение.
+        Assert.Throws<GeometryException>(() => ElementEdits.Add(Straight, street, Driveway(), new Vec2(80, -edge + 1), new Vec2(80, -1)));
     }
 
     [Fact]

@@ -46,6 +46,17 @@ public static class ElementEdits
     /// </summary>
     public static (Street Street, StreetElement Element) AddCross(Path2 main, Street street, ElementTemplate template, Vec2 p0, Vec2? p1, (string Handle, Path2 Path)? boundary)
     {
+        // Две точки оси (в любом порядке) — ось продлевается до кромки, угол и длина по ней.
+        if (boundary is null && p1 is { } end)
+        {
+            var drawn = Crossings.AxisFromPoints(main, street, p0, end);
+            var (es, eo, _) = OffsetProfile.Project(main, drawn.Start);
+            var placed = template.CreateCross(street, eo > 0 ? Side.Left : Side.Right, es, 1, null);
+            var withPlaced = street with { Elements = street.Elements.Append(placed).ToList() };
+            placed = Crossings.FromAxis(main, withPlaced, placed, drawn);
+            return (street with { Elements = street.Elements.Append(placed).ToList() }, placed);
+        }
+
         var (s, offset, _) = OffsetProfile.Project(main, p0);
         if (Math.Abs(offset) <= Tolerance.Eps)
         {
