@@ -61,7 +61,7 @@
                 <Button DockPanel.Dock="Right" Content="⟳" Command="{Binding RefreshLibraryCommand}" ToolTip="Перечитать библиотеку" />
                 <TextBlock Text="Библиотека" FontWeight="SemiBold" Foreground="#34495E" VerticalAlignment="Center" />
             </DockPanel>
-            <TextBlock Text="Щелчок по шаблону — выбрать линии, они станут улицами. ☆ — шаблон для DS_STREET."
+            <TextBlock Text="Щелчок по шаблону — выбрать линии, они станут улицами. ⧉ — копия для изменения. ☆ — шаблон для DS_STREET."
                        Foreground="#888" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,2" />
             <ItemsControl ItemsSource="{Binding Sections}">
                 <ItemsControl.ItemTemplate>
@@ -86,6 +86,9 @@
                                                     <ContextMenu>
                                                         <MenuItem Header="Применить к линиям…"
                                                                   Command="{Binding PlacementTarget.Tag.ApplyTileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                  CommandParameter="{Binding}" />
+                                                        <MenuItem Header="Дублировать и изменить…"
+                                                                  Command="{Binding PlacementTarget.Tag.DuplicateTileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                                                   CommandParameter="{Binding}" />
                                                         <MenuItem Header="Изменить…"
                                                                   Command="{Binding PlacementTarget.Tag.EditTileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
@@ -122,10 +125,15 @@
                                                                 Command="{Binding DataContext.SetDefaultCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                                 CommandParameter="{Binding}">
                                                             <Grid>
-                                                                <TextBlock Text="☆" Foreground="#999" />
-                                                                <TextBlock Text="★" Foreground="#D4AC0D"
+                                                                <TextBlock Text="☆" Foreground="#999" FontSize="13" />
+                                                                <TextBlock Text="★" Foreground="#D4AC0D" FontSize="13"
                                                                            Visibility="{Binding IsDefault, Converter={StaticResource Visible}}" />
                                                             </Grid>
+                                                        </Button>
+                                                        <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" ToolTip="Дублировать и изменить" Margin="4,0,0,0"
+                                                                Command="{Binding DataContext.DuplicateTileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                CommandParameter="{Binding}">
+                                                            <TextBlock Text="⧉" Foreground="#777" FontSize="13" />
                                                         </Button>
                                                         <Button Style="{StaticResource Flat}" ToolTip="{Binding Tip}" HorizontalContentAlignment="Left"
                                                                 Command="{Binding DataContext.ApplyTileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"

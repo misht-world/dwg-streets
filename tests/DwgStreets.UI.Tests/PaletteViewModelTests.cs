@@ -100,4 +100,27 @@ public class PaletteViewModelTests
         editor.SaveTemplateCommand.Execute(null);
         Assert.Equal(new[] { "Две полосы", "Мой" }, vm.Sections[1].Tiles.Select(t => t.Name));
     }
+
+    [Fact]
+    public void DuplicateGoesToSameSectionAndOpensEditor()
+    {
+        var host = new FakeHost();
+        var vm = new PaletteViewModel(host);
+        vm.DuplicateTileCommand.Execute(vm.Sections[1].Tiles[0]);
+        var (copy, folder) = Assert.Single(host.Saved);
+        Assert.Equal("Две полосы (копия)", copy.Name);
+        Assert.NotEqual("two", copy.Id);
+        Assert.Equal("2 Местные", folder);
+        Assert.True(copy.SameAs(host.Templates[0] with { Id = copy.Id, Name = copy.Name }));
+        Assert.Equal(new[] { "Две полосы", "Две полосы (копия)" }, vm.Sections[1].Tiles.Select(t => t.Name));
+
+        // Окно копии: сохранение перезаписывает копию, а не оригинал.
+        var editor = Assert.Single(host.Editors);
+        Assert.Equal(copy.Id, editor.TemplateId);
+        Assert.Equal("Местные", editor.Section!.Name);
+
+        // Вторая копия — со своим именем.
+        vm.DuplicateTileCommand.Execute(vm.Sections[1].Tiles[0]);
+        Assert.Equal("Две полосы (копия 2)", host.Saved[1].Template.Name);
+    }
 }

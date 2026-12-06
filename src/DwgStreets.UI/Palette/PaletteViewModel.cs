@@ -52,6 +52,7 @@ public sealed class PaletteViewModel : Observable
         ApplyTileCommand = new RelayCommand(p => ApplyTile(p as TemplateTile), p => p is TemplateTile);
         SetDefaultCommand = new RelayCommand(p => SetDefault(p as TemplateTile), p => p is TemplateTile { IsDefault: false });
         EditTileCommand = new RelayCommand(p => EditTile(p as TemplateTile), p => p is TemplateTile);
+        DuplicateTileCommand = new RelayCommand(p => DuplicateTile(p as TemplateTile), p => p is TemplateTile);
         EditStreetCommand = new RelayCommand(_ => EditStreet(), _ => _street is not null);
         RefreshLibraryCommand = new RelayCommand(_ => RefreshLibrary());
 
@@ -70,6 +71,8 @@ public sealed class PaletteViewModel : Observable
     public RelayCommand SetDefaultCommand { get; }
 
     public RelayCommand EditTileCommand { get; }
+
+    public RelayCommand DuplicateTileCommand { get; }
 
     public RelayCommand EditStreetCommand { get; }
 
@@ -184,6 +187,50 @@ public sealed class PaletteViewModel : Observable
         if (tile is not null)
         {
             _host.ShowEditor(new TemplateEditorViewModel(_host, tile.Template, _library, tile.Section, onSaved: RefreshLibrary));
+        }
+    }
+
+    /// <summary>
+    /// Копия шаблона в том же разделе (сразу сохраняется в пользовательскую библиотеку) и окно её изменения.
+    /// </summary>
+    private void DuplicateTile(TemplateTile? tile)
+    {
+        var section = _library.FirstOrDefault(s => s.Name == tile?.Section && s.Folder.Length > 0);
+        if (tile is null || section is null)
+        {
+            return;
+        }
+
+        var all = _library.SelectMany(s => s.Templates).ToList();
+        var copy = Copy(tile.Template, all);
+        try
+        {
+            _host.SaveToLibrary(copy, section.Folder);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            Status = "Не удалось сохранить копию: " + ex.Message;
+            return;
+        }
+
+        RefreshLibrary();
+        Status = $"Создан «{copy.Name}» в разделе «{section.Name}».";
+        _host.ShowEditor(new TemplateEditorViewModel(_host, copy, _library, section.Name, onSaved: RefreshLibrary));
+    }
+
+    /// <summary>Копия шаблона с незанятыми именем («… (копия)», «… (копия 2)») и id.</summary>
+    public static RoadTemplate Copy(RoadTemplate template, IReadOnlyCollection<RoadTemplate> existing)
+    {
+        var names = new HashSet<string>(existing.Select(t => t.Name), StringComparer.CurrentCultureIgnoreCase);
+        var ids = new HashSet<string>(existing.Select(t => t.Id), StringComparer.Ordinal);
+        for (var n = 1; ; n++)
+        {
+            var name = n == 1 ? $"{template.Name} (копия)" : $"{template.Name} (копия {n})";
+            var id = TemplateLibrary.IdFromName(name);
+            if (!names.Contains(name) && !ids.Contains(id))
+            {
+                return template with { Id = id, Name = name };
+            }
         }
     }
 
