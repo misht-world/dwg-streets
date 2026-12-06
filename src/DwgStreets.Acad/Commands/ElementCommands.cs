@@ -47,9 +47,12 @@ public sealed class ElementCommands
             return;
         }
 
-        var first = template.Kind == AttachKind.ExtraLane
-            ? $"\n{template.Name}: начало отгона у кромки проезжей части: "
-            : $"\n{template.Name}: начало заезда у кромки проезжей части: ";
+        var first = template.Kind switch
+        {
+            AttachKind.ExtraLane => $"\n{template.Name}: начало отгона у кромки проезжей части: ",
+            AttachKind.Platform => $"\n{template.Name}: начало площадки у кромки (в кармане — щёлкните в нём): ",
+            _ => $"\n{template.Name}: начало заезда у кромки проезжей части: ",
+        };
         if (Point(ed, first, null) is not { } p0)
         {
             return;

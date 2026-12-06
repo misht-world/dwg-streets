@@ -180,6 +180,7 @@ public sealed class CrossSection
 
         // Присоединённые элементы: от кромки проезжей части наружу, друг за другом; полосы той же проезжей части.
         var edge = baseEdge;
+        var stack = new List<Slot>();
         var group = coreType == ElementType.Carriageway ? core[core.Count - 1].Group : _nextGroup++;
         for (var i = 0; i < street.Elements.Count; i++)
         {
@@ -196,15 +197,26 @@ public sealed class CrossSection
                 continue;
             }
 
+            // Полосы и карманы — полосы той же проезжей части; площадка — отдельный элемент своего типа.
             var lane = e.Element.Lanes.FirstOrDefault();
-            _slots[side].Add(new Slot(side, ElementType.Carriageway, group, width, new SlotAttr(e.Element, lane, i, e.Id))
+            var slotGroup = e.Type == ElementType.Carriageway ? group : _nextGroup++;
+            var slot = new Slot(side, e.Type, slotGroup, width, new SlotAttr(e.Element, lane, i, e.Id))
             {
                 InnerOffset = edge * sign,
                 OuterOffset = (edge + width) * sign,
-            });
+            };
+            _slots[side].Add(slot);
+            stack.Add(slot);
             edge += width;
-            coreType = ElementType.Carriageway;
+            if (e.Type == ElementType.Carriageway)
+            {
+                coreType = ElementType.Carriageway;
+            }
         }
+
+        // Тип того, что лежит у кромки на участке: внешний из присоединённых, если он там есть, иначе основная часть.
+        ElementType? EdgeType(double a, double b) =>
+            stack.LastOrDefault(x => !x.Width.IsZeroOn(a, b))?.Type ?? coreType;
 
         var displacement = Attached.Displacement(street, side, Length);
         var placed = new List<Placed>();
@@ -254,13 +266,15 @@ public sealed class CrossSection
             foreach (var k in present)
             {
                 var outerPrev = previous < 0 ? edge : placed[previous].Outer;
-                var typePrev = previous < 0 ? coreType : placed[previous].Element.Type;
+                var typePrev = previous < 0 ? EdgeType(a, b) : placed[previous].Element.Type;
                 var gapA = placed[k].Inner.Right(a) - outerPrev.Right(a);
                 var gapB = placed[k].Inner.Left(b) - outerPrev.Left(b);
                 var type = placed[k].Element.Type;
                 if (Math.Min(gapA, gapB) < -GapFill.MinGap && overlaps.Add((previous, k)))
                 {
-                    var name = previous < 0 || placed[previous].Element.IsAttached ? "проезжую часть" : Invariant($"{placed[previous].Element.Id} ({typePrev})");
+                    var name = previous < 0
+                        ? (typePrev == ElementType.Carriageway ? "проезжую часть" : "площадку остановки")
+                        : Invariant($"{placed[previous].Element.Id} ({typePrev})");
                     _warnings.Add(Invariant($"Элемент {placed[k].Element.Id} ({type}) заходит на {name} около {Math.Max(a, 0):0} м от начала оси."));
                 }
 

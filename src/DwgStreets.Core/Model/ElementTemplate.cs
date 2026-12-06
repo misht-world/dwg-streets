@@ -25,6 +25,15 @@ public sealed record ElementTemplate(
     /// <summary>Щелчок ближе этого к концу основной оси — элемент идёт до конца без отгона, м.</summary>
     public const double EndClickSnap = 1.0;
 
+    /// <summary>
+    /// Длина перехода внешних элементов при огибании, м, если в шаблоне не задана. ⚠ Предложено, не проверено
+    /// (в data/elements/stop_platform.json — "verified": false).
+    /// </summary>
+    public const double DefaultBendLength = 15;
+
+    /// <summary>Длина перехода внешних элементов при огибании (<see cref="NeighborMode.Wrap"/>), м.</summary>
+    public double BendLength { get; init; } = DefaultBendLength;
+
     public static ElementTemplate Parse(string json)
     {
         var o = JsonNode.Parse(json) as JsonObject ?? throw new JsonException("Шаблон элемента: ожидается объект.");
@@ -37,15 +46,23 @@ public sealed record ElementTemplate(
             o.OptNumber("taperOut", 0),
             o.Has("length") ? o.Number("length") : null,
             ModelJson.ParseEnum<NeighborMode>(o.OptString("neighbors") ?? "Displace", "neighbors"),
-            ModelJson.ParseEnum<Justification>(o.OptString("justification") ?? "Center", "justification"));
+            ModelJson.ParseEnum<Justification>(o.OptString("justification") ?? "Center", "justification"))
+        {
+            BendLength = o.OptNumber("bendLength", DefaultBendLength),
+        };
         if (t.Width <= 0 || t.TaperIn < 0 || t.TaperOut < 0 || t.Length is <= 0)
         {
             throw new JsonException($"Шаблон элемента {t.Id}: ширина и длины должны быть больше 0.");
         }
 
-        if (t.Kind == AttachKind.Pocket && t.Length is null)
+        if (t.Kind is AttachKind.Pocket or AttachKind.Platform && t.Length is null)
         {
-            throw new JsonException($"Шаблон элемента {t.Id}: у кармана нужна длина площадки (length).");
+            throw new JsonException($"Шаблон элемента {t.Id}: нужна длина (length).");
+        }
+
+        if (t.BendLength < 0)
+        {
+            throw new JsonException($"Шаблон элемента {t.Id}: длина перехода (bendLength) не может быть меньше 0.");
         }
 
         return t;
@@ -101,6 +118,19 @@ public sealed record ElementTemplate(
 
             points = new List<ProfilePoint> { new(a, tin > 0 ? 0 : w), new(a + tin, w), new(b - tout, w), new(b, tout > 0 ? 0 : w) };
         }
+        else if (Kind == AttachKind.Platform)
+        {
+            // В кармане — на его стоянку (участок полной ширины); иначе от щелчка по движению своей стороны.
+            var dir = side == Side.Right ? 1.0 : -1.0;
+            var full = Length ?? 0;
+            var (a, b) = PocketStop(street, side, length, s0) ?? (dir > 0 ? (s0, s0 + full) : (s0 - full, s0));
+            if (a < -Tolerance.Eps || b > length + Tolerance.Eps)
+            {
+                throw new GeometryException($"{Name} длиной {full:0.#} м не помещается до конца улицы.");
+            }
+
+            points = new List<ProfilePoint> { new(a, w), new(b, w) };
+        }
         else
         {
             var dir = side == Side.Right ? 1.0 : -1.0;
@@ -115,11 +145,34 @@ public sealed record ElementTemplate(
         }
 
         var distinct = points.GroupBy(p => Math.Round(p.S, 9)).Select(g => g.First()).ToList();
-        return new StreetElement(StreetTemplates.NextId(street.Elements, side), side, TemplateElement.Carriageway(new Lane(w)), new OffsetProfile(distinct, fromStart, toEnd))
+        var element = Kind == AttachKind.Platform ? TemplateElement.Of(ElementType.Sidewalk, w) : TemplateElement.Carriageway(new Lane(w));
+        return new StreetElement(StreetTemplates.NextId(street.Elements, side), side, element, new OffsetProfile(distinct, fromStart, toEnd))
         {
             Attach = Kind,
             Neighbors = Neighbors,
             Justification = Justification,
+            BendLength = BendLength,
         };
+    }
+
+    /// <summary>Стоянка (участок полной ширины) кармана своей стороны, в который попал щелчок; нет — <c>null</c>.</summary>
+    private static (double From, double To)? PocketStop(Street street, Side side, double length, double s)
+    {
+        foreach (var pocket in street.Elements.Where(e => e.Side == side && e.Attach == AttachKind.Pocket))
+        {
+            if (pocket.Profile.On(length) is not { } span || s < span.From - Tolerance.Eps || s > span.To + Tolerance.Eps)
+            {
+                continue;
+            }
+
+            var max = pocket.Profile.Points.Max(p => p.Offset);
+            var flat = pocket.Profile.Points.Where(p => p.Offset >= max - Tolerance.Eps).Select(p => p.S).ToList();
+            if (flat.Count >= 2 && flat.Max() - flat.Min() > Tolerance.Eps)
+            {
+                return (flat.Min(), flat.Max());
+            }
+        }
+
+        return null;
     }
 }

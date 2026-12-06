@@ -18,6 +18,12 @@ public enum NeighborMode
 
     /// <summary>Занимать газон, внешние элементы на месте.</summary>
     FillGreen,
+
+    /// <summary>
+    /// Огибать: внешние элементы отходят ровно настолько, чтобы обойти элемент, с плавными переходами
+    /// длиной <see cref="StreetElement.BendLength"/> (площадка остановки).
+    /// </summary>
+    Wrap,
 }
 
 /// <summary>
@@ -30,6 +36,9 @@ public enum AttachKind
 
     /// <summary>Остановочный карман: заезд — площадка — выезд.</summary>
     Pocket,
+
+    /// <summary>Посадочная площадка остановки у кромки (за карманом, если он есть): прямоугольник, соседи огибают.</summary>
+    Platform,
 }
 
 /// <summary>
@@ -61,6 +70,9 @@ public sealed record StreetElement
     public Justification Justification { get; init; } = Justification.Center;
 
     public NeighborMode Neighbors { get; init; } = NeighborMode.Displace;
+
+    /// <summary>Длина перехода внешних элементов при огибании (<see cref="NeighborMode.Wrap"/>), м.</summary>
+    public double BendLength { get; init; } = ElementTemplate.DefaultBendLength;
 
     /// <summary>Присоединённый элемент (доп. полоса, карман); <c>null</c> — обычный продольный.</summary>
     public AttachKind? Attach { get; init; }

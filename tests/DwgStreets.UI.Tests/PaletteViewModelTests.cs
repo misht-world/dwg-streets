@@ -129,7 +129,8 @@ public class PaletteViewModelTests
     {
         var host = new FakeHost();
         var vm = new PaletteViewModel(host);
-        Assert.Equal(new[] { "Доп. полоса", "Карман" }, vm.ElementTiles.Select(t => t.Name));
+        Assert.Equal(new[] { "Доп. полоса", "Карман", "Площадка" }, vm.ElementTiles.Select(t => t.Name));
+        Assert.Contains("огибают", vm.ElementTiles[2].Tip);
         vm.AddElementCommand.Execute(vm.ElementTiles[1]);
         Assert.Equal("pocket", host.Adding!.Id);
         Assert.Contains("начало заезда", vm.Status);
@@ -167,6 +168,14 @@ public class PaletteViewModelTests
         e.Width = "abc";
         Assert.Equal(3, host.Edits.Count);
         Assert.Equal("3.25", e.Width);
+
+        // Площадка: соседи «огибать», заголовок.
+        var platform = host.Elements[2].Create(street, Side.Right, 200, 60);
+        var withPlatform = street with { Elements = street.Elements.Append(platform).ToList() };
+        vm.LoadRoad("Ось", withPlatform, platform.Id);
+        Assert.Equal((2, "Площадка R4 · справа"), (vm.Element!.NeighborIndex, vm.Element.Title));
+        vm.Element.NeighborIndex = 0;
+        Assert.Equal(NeighborMode.Displace, host.Edits[^1].Change(withPlatform).Elements.Single(x => x.Id == platform.Id).Neighbors);
 
         // Обычный элемент: соседей нет.
         vm.LoadRoad("Ось", street, "L2");

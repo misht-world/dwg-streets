@@ -111,4 +111,14 @@ public class StreetSnapshotTests
         street = FilletTests.Jog(FilletTests.Jog(street, sidewalk, 40, 60, 2.5, 25), bike, 100, 115, 1.5, 8);
         Snapshot.Match("axis_fillet", RoadSnapshotTests.Render("FILLET на осях: тротуар — уступ 2,5 м R 25, велодорожка — 1,5 м R 8 (явная дуга главнее R 10)", Straight, street, elementAxes: true));
     }
+
+    [Fact]
+    public void StopPlatforms()
+    {
+        var street = StreetTemplates.NewStreet("s", "", DefaultTemplate());
+        street = AttachedTests.With(street, AttachedTests.Pocket().Create(street, Side.Right, 200, 40));
+        street = AttachedTests.With(street, PlatformTests.Platform().Create(street, Side.Right, 200, 70));
+        street = AttachedTests.With(street, PlatformTests.Platform().Create(street, Side.Left, 200, 160));
+        Snapshot.Match("street_stop_platform", RoadSnapshotTests.Render("Площадки 4 м: справа на стоянке кармана, слева у кромки; велодорожка и тротуар огибают (переход 15 м)", Straight, street, elementAxes: true));
+    }
 }

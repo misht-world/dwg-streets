@@ -66,6 +66,7 @@ public static class StreetSerializer
         ["neighbors"] = new JsonString(e.Neighbors.ToString()),
         ["axisHandle"] = ModelJson.Str(e.AxisHandle),
         ["attach"] = ModelJson.Str(e.Attach?.ToString()),
+        ["bend"] = new JsonNumber(e.BendLength),
         ["profile"] = new JsonObject
         {
             ["fromStart"] = new JsonBool(e.Profile.FromStart),
@@ -109,6 +110,7 @@ public static class StreetSerializer
             Neighbors = ModelJson.ParseEnum<NeighborMode>(o.OptString("neighbors") ?? "Displace", "neighbors"),
             AxisHandle = o.OptString("axisHandle"),
             Attach = o.OptString("attach") is { } attach ? ModelJson.ParseEnum<AttachKind>(attach, "attach") : null,
+            BendLength = Math.Max(0, o.OptNumber("bend", ElementTemplate.DefaultBendLength)),
         };
     }
 

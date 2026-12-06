@@ -60,13 +60,49 @@ public static class RoadGenerator
             }
         }
 
-        var extra = new List<OutputCurve>();
+        var extra = new List<OutputCurve>(Caps(axis, cs));
         Roundings.BikeCorners(axis, lines, warnings, arcs);
         Roundings.WedgeNoses(lines, extra);
 
         var curves = lines.SelectMany(l => l.Parts().Select(p => new OutputCurve(p, l.Layer, l.Role))).ToList();
         curves.AddRange(extra);
         return new RoadGeometry(Strips(cs, intervals, builder), curves, warnings);
+    }
+
+    // ---------------- торцы ----------------
+
+    /// <summary>
+    /// Поперечные торцы элементов, которые начинаются или обрываются посреди улицы прямым торцом (площадка остановки,
+    /// элемент без отгона, SPEC v2 §3.6). Заполнения (газон, отступ) торцов не имеют.
+    /// </summary>
+    private static IEnumerable<OutputCurve> Caps(Path2 axis, CrossSection cs)
+    {
+        foreach (var slot in cs.Left.Concat(cs.Right).Where(s => !StreetTemplates.IsFill(s.Type) && s.Type != ElementType.Gap))
+        {
+            foreach (var x in slot.Width.BreaksWithin(0, axis.Length).Distinct())
+            {
+                if (x <= Tolerance.Eps || x >= axis.Length - Tolerance.Eps || !slot.Width.HasJumpAt(x))
+                {
+                    continue;
+                }
+
+                var (wl, wr) = (slot.Width.Left(x), slot.Width.Right(x));
+                if (wl > Tolerance.Eps && wr > Tolerance.Eps)
+                {
+                    continue;
+                }
+
+                var left = wl > Tolerance.Eps;
+                var inner = left ? slot.InnerOffset.Left(x) : slot.InnerOffset.Right(x);
+                var outer = left ? slot.OuterOffset.Left(x) : slot.OuterOffset.Right(x);
+                var p = axis.PointAt(x);
+                var n = axis.TangentAt(x).PerpLeft;
+                yield return new OutputCurve(
+                    new Path2(new Segment[] { new LineSeg(p + (n * inner), p + (n * outer)) }),
+                    OutputLayers.EdgeOf(slot.Type),
+                    Roles.Cap);
+            }
+        }
     }
 
     // ---------------- границы ----------------

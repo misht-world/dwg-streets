@@ -14,6 +14,8 @@ public sealed record ElementTile(ElementTemplate Template)
 
     public string Tip => Template.Kind == AttachKind.ExtraLane
         ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, отгоны {2:0.#} / {3:0.#} м\nЩелчок — две точки у кромки: начало отгона и конец возврата", Template.Name, Template.Width, Template.TaperIn, Template.TaperOut)
+        : Template.Kind == AttachKind.Platform
+        ? string.Format(CultureInfo.InvariantCulture, "{0} остановки: {1:0.##} × {2:0.#} м, тротуар и велодорожка огибают\nЩелчок — точка у кромки: начало площадки (в кармане — встанет на стоянку)", Template.Name, Template.Width, Template.Length ?? 0)
         : string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, {2:0.#} / {3:0.#} / {4:0.#} м\nЩелчок — точка у кромки: начало заезда", Template.Name, Template.Width, Template.TaperIn, Template.Length ?? 0, Template.TaperOut);
 }
 
@@ -38,7 +40,7 @@ public sealed class ElementPropertiesViewModel : Observable
 
     private static readonly string[] AxisPositionNames = { "Внутренняя кромка", "Центр", "Внешняя кромка" };
 
-    private static readonly string[] NeighborNames = { "Сдвигать соседей", "Занимать газон" };
+    private static readonly string[] NeighborNames = { "Сдвигать соседей", "Занимать газон", "Огибать" };
 
     public IReadOnlyList<string> AxisPositions => AxisPositionNames;
 
@@ -51,6 +53,7 @@ public sealed class ElementPropertiesViewModel : Observable
         {
             AttachKind.ExtraLane => "Доп. полоса",
             AttachKind.Pocket => "Карман",
+            AttachKind.Platform => "Площадка",
             _ => Labels.Of(_element.Type),
         },
         _element.Id,
@@ -75,18 +78,18 @@ public sealed class ElementPropertiesViewModel : Observable
         }
     }
 
-    /// <summary>0 — сдвигать соседей, 1 — занимать газон.</summary>
+    /// <summary>0 — сдвигать соседей, 1 — занимать газон, 2 — огибать (порядок <see cref="NeighborMode"/>).</summary>
     public int NeighborIndex
     {
-        get => _element.Neighbors == NeighborMode.FillGreen ? 1 : 0;
+        get => (int)_element.Neighbors;
         set
         {
-            if (value == NeighborIndex || value is < 0 or > 1 || !IsAttached)
+            if (value == NeighborIndex || value is < 0 or > 2 || !IsAttached)
             {
                 return;
             }
 
-            var mode = value == 1 ? NeighborMode.FillGreen : NeighborMode.Displace;
+            var mode = (NeighborMode)value;
             Edit(s => ElementEdits.SetNeighbors(s, _element.Id, mode), e => e with { Neighbors = mode });
         }
     }
