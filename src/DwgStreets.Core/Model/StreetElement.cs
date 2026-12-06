@@ -52,6 +52,12 @@ public enum AttachKind
     /// закругления (срезы) к кромке, режет газон; тротуар и велодорожка через него — пунктир.
     /// </summary>
     Driveway,
+
+    /// <summary>
+    /// Поперечный тротуар — поперечный элемент: ось поперёк улицы (<see cref="CrossPlacement.Start"/> …
+    /// <see cref="CrossPlacement.Length"/> от основной оси), режет газон и разделительную, через проезжую часть — переход.
+    /// </summary>
+    CrossSidewalk,
 }
 
 /// <summary>Сопряжение кромок въезда с кромкой проезжей части.</summary>
@@ -81,6 +87,12 @@ public sealed record CrossPlacement(double S, double Angle, double Length)
 
     /// <summary>Handle линии границы (контур участка): ось дотягивается до неё и обрезается; <c>null</c> — по длине.</summary>
     public string? Boundary { get; init; }
+
+    /// <summary>
+    /// Поперечный тротуар: начало оси от основной оси вдоль её направления, м (до конца — <see cref="Length"/>; справа от
+    /// основной оси — отрицательные). Угол — к направлению основной оси против часовой стрелки.
+    /// </summary>
+    public double Start { get; init; }
 }
 
 /// <summary>
@@ -120,10 +132,10 @@ public sealed record StreetElement
     public AttachKind? Attach { get; init; }
 
     /// <summary>Продольный присоединённый элемент (от кромки наружу, по длине).</summary>
-    public bool IsAttached => Attach is not null && Attach != AttachKind.Driveway;
+    public bool IsAttached => Attach is not null && !IsCross;
 
     /// <summary>Поперечный элемент (въезд): положение — <see cref="Cross"/>, профиль не используется.</summary>
-    public bool IsCross => Attach == AttachKind.Driveway;
+    public bool IsCross => Attach is AttachKind.Driveway or AttachKind.CrossSidewalk;
 
     /// <summary>Положение поперечного элемента.</summary>
     public CrossPlacement? Cross { get; init; }

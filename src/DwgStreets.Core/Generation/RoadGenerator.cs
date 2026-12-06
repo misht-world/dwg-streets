@@ -24,6 +24,8 @@ public static class RoadGenerator
         public const string Cap = "cap";
         public const string Driveway = "driveway";
         public const string Crossing = "crossing";
+        public const string CrossSidewalk = "cross-sidewalk";
+        public const string Chamfer = "chamfer";
     }
 
     /// <summary>Один шаблон на всю ось (этап 1).</summary>
@@ -71,6 +73,7 @@ public static class RoadGenerator
         Roundings.SideRoadCorners(axis, lines, SideRoadEnds(road, axis.Length), warnings);
         Roundings.WedgeNoses(lines, extra);
         Crossings.Apply(axis, road, cs, lines, extra, warnings, parcels);
+        CrossSidewalks.Apply(axis, road, cs, lines, extra, warnings);
 
         var curves = lines.SelectMany(l => l.Parts().Select(p => new OutputCurve(p, l.Layer, l.Role))).ToList();
         curves.AddRange(extra);

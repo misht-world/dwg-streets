@@ -85,6 +85,7 @@ public static class StreetSerializer
         ["radius"] = new JsonNumber(c.Radius),
         ["cut"] = new JsonNumber(c.Cut),
         ["boundary"] = ModelJson.Str(c.Boundary),
+        ["start"] = new JsonNumber(c.Start),
     };
 
     private static CrossPlacement? ReadCross(JsonObject? c) => c is null
@@ -95,6 +96,7 @@ public static class StreetSerializer
             Radius = Math.Max(0, c.OptNumber("radius", 0)),
             Cut = Math.Max(0, c.OptNumber("cut", 0)),
             Boundary = c.OptString("boundary"),
+            Start = c.OptNumber("start", 0),
         };
 
     /// <summary>Точка профиля; радиус дуги — только если есть.</summary>

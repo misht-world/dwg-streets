@@ -75,7 +75,7 @@ public sealed record ElementTemplate(
             Angle = o.OptNumber("angle", 90),
             Corners = ModelJson.ParseEnum<CornerKind>(o.OptString("corners") ?? "Radius", "corners"),
             CornerRadius = o.OptNumber("radius", 0),
-            Cut = o.OptNumber("cut", 0),
+            Cut = o.OptNumber("cut", o.OptNumber("chamfer", 0)),
         };
         if (t.Kind == AttachKind.Driveway && (t.Angle < 15 || t.Angle > 165 || t.CornerRadius < 0 || t.Cut < 0))
         {
@@ -134,9 +134,9 @@ public sealed record ElementTemplate(
     /// </summary>
     public StreetElement Create(Street street, Side side, double length, double s0, double? s1 = null)
     {
-        if (Kind == AttachKind.Driveway)
+        if (Kind is AttachKind.Driveway or AttachKind.CrossSidewalk)
         {
-            throw new GeometryException($"{Name}: въезд создаётся по точке у кромки и длине (CreateCross).");
+            throw new GeometryException($"{Name}: поперечный элемент создаётся по точкам (CreateCross, CreateCrossSidewalk).");
         }
 
         var w = Width;
@@ -224,6 +224,19 @@ public sealed record ElementTemplate(
             Neighbors = Neighbors,
             Cross = new CrossPlacement(s, Angle, length) { Corners = Corners, Radius = CornerRadius, Cut = Cut, Boundary = boundary },
         };
+
+    /// <summary>Поперечный тротуар по двум точкам оси (см. <see cref="Generation.CrossSidewalks.Place"/>).</summary>
+    public StreetElement CreateCrossSidewalk(Street street, Path2 main, Vec2 p0, Vec2 p1)
+    {
+        var (s, angle, start, end) = Generation.CrossSidewalks.Place(main, p0, p1);
+        var side = end + start >= 0 ? Side.Left : Side.Right;
+        return new(StreetTemplates.NextId(street.Elements, side), side, TemplateElement.Of(ElementType.Sidewalk, Width), OffsetProfile.Constant(0))
+        {
+            Attach = Kind,
+            Neighbors = Neighbors,
+            Cross = new CrossPlacement(s, angle, end) { Start = start, Cut = Cut, Corners = CornerKind.Cut },
+        };
+    }
 
     /// <summary>Стоянка (участок полной ширины) кармана своей стороны, в который попал щелчок; нет — <c>null</c>.</summary>
     private static (double From, double To)? PocketStop(Street street, Side side, double length, double s)

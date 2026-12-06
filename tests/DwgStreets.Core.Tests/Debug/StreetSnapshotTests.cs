@@ -140,6 +140,18 @@ public class StreetSnapshotTests
     }
 
     [Fact]
+    public void CrossSidewalks()
+    {
+        var street = StreetTemplates.NewStreet("s", "", CrossSidewalkTests.WideGreen());
+        var t = CrossSidewalkTests.CrossSidewalk();
+        street = ElementEdits.Add(Straight, street, t, new Vec2(60, -20), new Vec2(60, 20)).Street;
+        street = ElementEdits.Add(Straight, street, t, new Vec2(130, -20), new Vec2(150, 20)).Street;
+        Snapshot.Match("street_cross_sidewalk", RoadSnapshotTests.Render(
+            "Поперечные тротуары 3 м: режут газон, через проезжую часть — переход пунктиром, у тротуара фаски 1 м; справа — наискось",
+            Straight, street, elementAxes: true));
+    }
+
+    [Fact]
     public void SideRoads()
     {
         var street = StreetTemplates.NewStreet("s", "", DefaultTemplate());

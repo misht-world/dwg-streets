@@ -63,6 +63,11 @@ public static class Crossings
     /// <summary>Ось въезда на плане: от кромки на длину; <c>null</c> — вне основной оси или нет проезжей части.</summary>
     public static Path2? Axis(Path2 main, Street street, StreetElement e)
     {
+        if (e.Attach == AttachKind.CrossSidewalk)
+        {
+            return CrossSidewalks.Axis(main, e);
+        }
+
         if (e.Cross is not { } c || c.Length <= Tolerance.Eps || FrameOf(main, CrossSection.Build(street, main.Length), e) is not { } f)
         {
             return null;
@@ -78,6 +83,11 @@ public static class Crossings
     public static StreetElement FromAxis(Path2 main, Street street, StreetElement e, Path2 drawn)
     {
         var c = e.Cross ?? throw new GeometryException($"Элемент {e.Id} — не поперечный.");
+        if (e.Attach == AttachKind.CrossSidewalk)
+        {
+            return CrossSidewalks.FromAxis(main, e, drawn);
+        }
+
         var (s, _, _) = OffsetProfile.Project(main, drawn.Start, c.S);
         if (FrameOf(main, CrossSection.Build(street, main.Length), e.Side, s, 90) is not { } f)
         {
@@ -144,7 +154,7 @@ public static class Crossings
         List<string> warnings,
         IReadOnlyDictionary<string, Path2>? boundaries)
     {
-        foreach (var e in street.Elements.Where(x => x.IsCross))
+        foreach (var e in street.Elements.Where(x => x.Attach == AttachKind.Driveway))
         {
             var c = e.Cross!;
             var label = $"Въезд {e.Id}";

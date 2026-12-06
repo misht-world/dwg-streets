@@ -1,0 +1,109 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using DwgStreets.Core.Generation;
+using DwgStreets.Core.Geometry;
+using DwgStreets.Core.Model;
+using DwgStreets.Core.Serialization;
+using DwgStreets.Core.Tests.Debug;
+using Xunit;
+
+namespace DwgStreets.Core.Tests.Generation;
+
+/// <summary>Поперечный тротуар (этап 4): режет газон, через проезжую часть — переход пунктиром, фаски 1 м.</summary>
+public class CrossSidewalkTests
+{
+    private static readonly Path2 Straight = new(new Segment[] { new LineSeg(new Vec2(0, 0), new Vec2(200, 0)) });
+
+    internal static ElementTemplate CrossSidewalk() =>
+        ElementTemplate.Parse(File.ReadAllText(Path.Combine(Snapshot.RepoRoot(), "data", "elements", "cross_sidewalk.json")));
+
+    /// <summary>Проезжая часть 3,5, газон 6, тротуар 3 — с каждой стороны.</summary>
+    internal static RoadTemplate WideGreen() => new("t", "t", new[]
+    {
+        TemplateElement.Carriageway(new Lane(3.5)),
+        TemplateElement.Of(ElementType.Green, 6),
+        TemplateElement.Of(ElementType.Sidewalk, 3),
+    });
+
+    private static bool Near(Vec2 a, Vec2 b, double tol = 1e-6) => a.DistanceTo(b) <= tol;
+
+    [Fact]
+    public void DefaultsFromSpec()
+    {
+        var t = CrossSidewalk();
+        Assert.Equal((AttachKind.CrossSidewalk, 3.0, 1.0), (t.Kind, t.Width, t.Cut));
+    }
+
+    [Fact]
+    public void PlacedByTwoPointsAndRoundTrips()
+    {
+        Assert.Equal((100.0, 90.0, -20.0, 20.0), CrossSidewalks.Place(Straight, new Vec2(100, 20), new Vec2(100, -20)));
+        var (s, angle, start, end) = CrossSidewalks.Place(Straight, new Vec2(90, -10), new Vec2(110, 10));
+        Assert.Equal((100.0, 45.0), (Math.Round(s, 9), Math.Round(angle, 9)));
+        Assert.Equal((-Math.Sqrt(200), Math.Sqrt(200)), (Math.Round(start, 9), Math.Round(end, 9)), new TupleNear());
+        Assert.Throws<GeometryException>(() => CrossSidewalks.Place(Straight, new Vec2(10, 5), new Vec2(60, 5)));
+
+        var street = StreetTemplates.NewStreet("s", "", WideGreen());
+        var (with, e) = ElementEdits.Add(Straight, street, CrossSidewalk(), new Vec2(100, -20), new Vec2(100, 20));
+        Assert.True(e.IsCross);
+        var axis = ElementAxes.Build(Straight, with, e)!;
+        Assert.True(Near(new Vec2(100, -20), axis.Start) && Near(new Vec2(100, 20), axis.End));
+        var again = ElementAxes.ApplyEdits(Straight, with, new Dictionary<string, Path2> { [e.Id] = axis }, new List<string>());
+        Assert.Equal(e.Cross, again.Elements.Single(x => x.Id == e.Id).Cross);
+
+        var json = StreetSerializer.Deserialize(StreetSerializer.Serialize(with)).Elements.Single(x => x.Id == e.Id);
+        Assert.Equal(e.Cross, json.Cross);
+    }
+
+    [Fact]
+    public void CutsGreenDashesCarriagewayAndChamfersAtSidewalk()
+    {
+        var street = StreetTemplates.NewStreet("s", "", WideGreen());
+        street = ElementEdits.Add(Straight, street, CrossSidewalk(), new Vec2(100, -20), new Vec2(100, 20)).Street;
+        var g = RoadGenerator.Generate(Straight, street);
+        Assert.Empty(g.Warnings);
+
+        // Кромки проезжей части целые.
+        Assert.Equal(2, g.Curves.Count(c => c.Layer == OutputLayer.Carriageway && c.Role == RoadGenerator.Roles.Edge
+                                             && Near(c.Path.Start, new Vec2(0, c.Path.Start.Y)) && Near(c.Path.End, new Vec2(200, c.Path.Start.Y))));
+
+        // Переход: контур пунктиром через проезжую часть (2 линии, −3,5…3,5).
+        var dashes = g.Curves.Where(c => c.Layer == OutputLayer.Crossing).ToList();
+        Assert.Equal(2, dashes.Count);
+        Assert.All(dashes, d => Assert.Equal(7, d.Path.Length, 6));
+
+        // В газоне — кромки тротуара от проезжей части до фаски (6 − 1 м), фаски 1 × 1 у продольного тротуара.
+        var edges = g.Curves.Where(c => c.Role == RoadGenerator.Roles.CrossSidewalk).ToList();
+        Assert.Equal(8, edges.Count); // 2 кромки × (газон слева, газон справа, за улицей слева, за улицей справа)
+        Assert.Equal(4, edges.Count(c => Math.Abs(c.Path.Length - 5) < 1e-6));
+        var chamfers = g.Curves.Where(c => c.Role == RoadGenerator.Roles.Chamfer).ToList();
+        Assert.Equal(4, chamfers.Count);
+        Assert.All(chamfers, c => Assert.Equal(Math.Sqrt(2), c.Path.Length, 6));
+        Assert.Contains(chamfers, c => Near(c.Path.Start, new Vec2(98.5, -8.5)) && Near(c.Path.End, new Vec2(97.5, -9.5)));
+
+        // Граница газон|тротуар разрезана с запасом под фаски: 97,5…102,5.
+        Assert.DoesNotContain(g.Curves, c => c.Layer is OutputLayer.Green or OutputLayer.Sidewalk && c.Role == RoadGenerator.Roles.Edge
+                                             && Math.Abs(Math.Abs(c.Path.Start.Y) - 9.5) < 1e-6
+                                             && Math.Min(c.Path.Start.X, c.Path.End.X) < 102.5 - 1e-6 && Math.Max(c.Path.Start.X, c.Path.End.X) > 97.5 + 1e-6);
+    }
+
+    [Fact]
+    public void OnTheDefaultStreetBikeLanesAreCrossedWithDashes()
+    {
+        var street = StreetTemplates.NewStreet("s", "", StreetSnapshotTests.DefaultTemplate());
+        street = ElementEdits.Add(Straight, street, CrossSidewalk(), new Vec2(100, -20), new Vec2(100, 20)).Street;
+        var g = RoadGenerator.Generate(Straight, street);
+        Assert.Empty(g.Warnings);
+        Assert.Equal(6, g.Curves.Count(c => c.Layer == OutputLayer.Crossing)); // велодорожка, проезжая часть, велодорожка × 2 кромки
+        Assert.DoesNotContain(g.Curves, c => c.Role == RoadGenerator.Roles.Chamfer); // тротуар не граничит с газоном
+    }
+
+    private sealed class TupleNear : IEqualityComparer<(double, double)>
+    {
+        public bool Equals((double, double) x, (double, double) y) => Math.Abs(x.Item1 - y.Item1) < 1e-9 && Math.Abs(x.Item2 - y.Item2) < 1e-9;
+
+        public int GetHashCode((double, double) obj) => 0;
+    }
+}
