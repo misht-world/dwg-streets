@@ -26,6 +26,7 @@ public static class RoadGenerator
         public const string Crossing = "crossing";
         public const string CrossSidewalk = "cross-sidewalk";
         public const string BikeCrossing = "bike-crossing";
+        public const string CrossCorner = "cross-corner";
         public const string Chamfer = "chamfer";
     }
 
