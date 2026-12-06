@@ -16,7 +16,7 @@ public sealed class Plugin : IExtensionApplication
 
         // При автозагрузке документа может ещё не быть — тогда просто молчим.
         AcApp.DocumentManager.MdiActiveDocument?.Editor.WriteMessage(
-            $"\nDwgStreets {PluginInfo.Version} ({PluginInfo.Runtime}){(PluginInfo.IsPreview ? ", бета-версия" : string.Empty)} загружен. Вкладка ленты «DwgStreets» (DS_MENU). Команды: DS_STREET, DS_PALETTE, DS_ADD, DS_REBUILD, DS_RADII, DS_JUNCTION.\n");
+            $"\nDwgStreets {PluginInfo.Version} ({PluginInfo.Runtime}){(PluginInfo.IsPreview ? ", бета-версия" : string.Empty)} загружен. Вкладка ленты «DwgStreets» (DS_MENU). Команды: DS_STREET, DS_PALETTE, DS_ADD, DS_CROSS, DS_REBUILD, DS_RADII, DS_JUNCTION.\n");
     }
 
     public void Terminate()

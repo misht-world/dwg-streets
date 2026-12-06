@@ -53,6 +53,7 @@ public sealed class ElementCommands
             AttachKind.ExtraLane => $"\n{template.Name}: начало отгона у кромки проезжей части: ",
             AttachKind.Platform => $"\n{template.Name}: начало площадки у кромки (в кармане — щёлкните в нём): ",
             AttachKind.SideRoad => $"\n{template.Name}: начало съезда у кромки проезжей части: ",
+            AttachKind.Driveway => $"\n{template.Name}: место у кромки проезжей части (ось въезда): ",
             _ => $"\n{template.Name}: начало заезда у кромки проезжей части: ",
         };
         if (Point(ed, first, null) is not { } p0)
@@ -63,6 +64,12 @@ public sealed class ElementCommands
         if (Nearest(doc.Database, p0) is not { } target)
         {
             ed.WriteMessage($"\nРядом с точкой нет улицы (дальше {PickDistance:0} м от кромки) — щёлкните у кромки проезжей части.");
+            return;
+        }
+
+        if (template.Kind == AttachKind.Driveway)
+        {
+            AddDriveway(doc, template, target, p0);
             return;
         }
 
@@ -100,6 +107,109 @@ public sealed class ElementCommands
         RoadService.Report(ed, result);
         ed.WriteMessage($"\n{template.Name} {added} — на улице «{result.Street.Name}». Свойства — в палитре (выберите ось элемента).");
         PaletteCommands.ShowElement(target.Id, added);
+    }
+
+    /// <summary>
+    /// Въезд: второй щелчок — конец (длина по перпендикуляру к кромке; наклон — потом ручкой конца оси) или опция
+    /// «Граница» — полилиния контура участка, до которой въезд дотягивается и при её правке обновляется.
+    /// </summary>
+    private static void AddDriveway(Document doc, ElementTemplate template, (ObjectId Id, Path2 Path) target, Vec2 p0)
+    {
+        var ed = doc.Editor;
+        var options = new PromptPointOptions($"\n{template.Name}: конец въезда или [Граница]: ", "Boundary Граница")
+        {
+            UseBasePoint = true,
+            BasePoint = p0.ToPoint3d().TransformBy(ed.CurrentUserCoordinateSystem.Inverse()),
+        };
+        var answer = ed.GetPoint(options);
+        Vec2? p1 = null;
+        (string Handle, Path2 Path)? boundary = null;
+        if (answer.Status == PromptStatus.Keyword)
+        {
+            var pick = new PromptEntityOptions($"\n{template.Name}: граница участка (полилиния): ");
+            pick.SetRejectMessage("\nНужна полилиния.");
+            pick.AddAllowedClass(typeof(Polyline), exactMatch: true);
+            var picked = ed.GetEntity(pick);
+            if (picked.Status != PromptStatus.OK)
+            {
+                return;
+            }
+
+            using var tr = doc.Database.TransactionManager.StartOpenCloseTransaction();
+            var line = (Polyline)tr.GetObject(picked.ObjectId, OpenMode.ForRead);
+            if (AxisTag.Read(line) is not null || StreetStorage.HasRoad(tr, line))
+            {
+                ed.WriteMessage("\nЭто ось DwgStreets — границей участка она быть не может.");
+                return;
+            }
+
+            boundary = (line.Handle.ToString(), GeometryConvert.ToPath2(line));
+            tr.Commit();
+        }
+        else if (answer.Status == PromptStatus.OK)
+        {
+            p1 = answer.Value.TransformBy(ed.CurrentUserCoordinateSystem).ToVec2();
+        }
+        else
+        {
+            return;
+        }
+
+        string? added = null;
+        var result = RoadService.Assign(doc, target.Id, existing =>
+        {
+            if (existing is null)
+            {
+                throw new GeometryException("Модель улицы не читается.");
+            }
+
+            var (street, element) = ElementEdits.AddCross(target.Path, existing, template, p0, p1, boundary);
+            added = element.Id;
+            return street;
+        });
+        if (result is null)
+        {
+            return;
+        }
+
+        RoadService.Report(ed, result);
+        ed.WriteMessage($"\n{template.Name} {added} — на улице «{result.Street.Name}»{(boundary is null ? string.Empty : ", до границы участка")}. Наклон — ручкой конца оси; свойства — в палитре.");
+        PaletteCommands.ShowElement(target.Id, added);
+    }
+
+    /// <summary>DS_CROSS — поперечный элемент (SPEC v2 §9): сразу въезд (если шаблонов въезда несколько — вопрос).</summary>
+    [CommandMethod("DWGSTREETS", "DS_CROSS", CommandFlags.Modal)]
+    public void Cross()
+    {
+        var doc = AcApp.DocumentManager.MdiActiveDocument;
+        if (doc is null)
+        {
+            return;
+        }
+
+        var ed = doc.Editor;
+        var errors = new List<string>();
+        var templates = ElementTemplates.Load(errors).Where(t => t.Kind == AttachKind.Driveway).ToList();
+        if (templates.Count == 0)
+        {
+            ed.WriteMessage("\nНет шаблона въезда (data\\elements, kind = Driveway).");
+            return;
+        }
+
+        if (templates.Count > 1)
+        {
+            var keywords = templates.Select(t => (Global: Keyword(t.Id), Local: Keyword(t.Name))).ToArray();
+            var chosen = Prompts.Keyword(ed, "Какой въезд", keywords[0].Global, keywords);
+            if (chosen is null)
+            {
+                return;
+            }
+
+            templates = new List<ElementTemplate> { templates[Array.FindIndex(keywords, k => k.Global == chosen)] };
+        }
+
+        Pending = templates[0];
+        Add();
     }
 
     /// <summary>Изменение элемента из палитры (положение оси, соседи, ширина): в контексте документа и в Undo.</summary>

@@ -70,6 +70,13 @@ internal static class RoadService
                 continue;
             }
 
+            // Граница въездов: улицы, чьи въезды дотянуты до неё, перестраиваются (длина — по новой границе).
+            if (BoundaryTag.Read(axis) is { Count: > 0 } streets)
+            {
+                AddMains(tr, db, streets, mains);
+                continue;
+            }
+
             if (AxisTag.Read(axis) is not { } link)
             {
                 continue;
@@ -150,6 +157,19 @@ internal static class RoadService
         tr.Commit();
     }
 
+    /// <summary>Основные оси по handle (ещё не в списке) — в <paramref name="mains"/> для перестроения.</summary>
+    private static void AddMains(Transaction tr, Database db, IEnumerable<string> handles, Dictionary<ObjectId, (Polyline Axis, Street Street)> mains)
+    {
+        foreach (var handle in handles)
+        {
+            var mainId = Handles.Find(db, handle);
+            if (!mainId.IsNull && !mains.ContainsKey(mainId) && ReadStreet(tr, mainId) is { } street)
+            {
+                mains[mainId] = ((Polyline)tr.GetObject(mainId, OpenMode.ForRead), street);
+            }
+        }
+    }
+
     /// <summary>Основная ось для выбранной полилинии: сама она или, если это ось элемента, основная ось её улицы.</summary>
     public static ObjectId MainAxisOf(Transaction tr, ObjectId id)
     {
@@ -225,6 +245,7 @@ internal static class RoadService
         var erasedRoads = new HashSet<string>();
         var erasedMains = new HashSet<string>(StringComparer.Ordinal);
         var erasedElements = new List<(Polyline Axis, AxisLink Link)>();
+        var erasedBoundaries = new List<string>();
         foreach (var id in erasedAxisIds.Distinct())
         {
             if (id.IsNull || tr.GetObject(id, OpenMode.ForRead, openErased: true) is not Polyline axis || !axis.IsErased)
@@ -235,6 +256,12 @@ internal static class RoadService
             if (AxisTag.Read(axis) is { } link)
             {
                 erasedElements.Add((axis, link));
+                continue;
+            }
+
+            if (BoundaryTag.Read(axis) is { Count: > 0 } streets)
+            {
+                erasedBoundaries.AddRange(streets);
                 continue;
             }
 
@@ -265,6 +292,9 @@ internal static class RoadService
 
             targets[mainId] = ((Polyline)tr.GetObject(mainId, OpenMode.ForRead), ElementAxes.Without(street, new[] { link.ElementId }));
         }
+
+        // Стёрта граница въездов — её улицы перестраиваются (въезд остаётся с последней длиной, граница снимается).
+        AddMains(tr, db, erasedBoundaries.Where(h => !erasedMains.Contains(h)), targets);
 
         // Сначала улицы без стёртых элементов (модель записывается), потом узлы вокруг стёртых улиц.
         if (targets.Count > 0)

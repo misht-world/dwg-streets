@@ -93,6 +93,14 @@ public static class ElementEdits
     public static Street SetNeighbors(Street street, string id, NeighborMode mode) =>
         Update(street, id, e => e.IsAttached ? e with { Neighbors = mode } : e);
 
+    /// <summary>Въезд: закругления или срезы.</summary>
+    public static Street SetCorners(Street street, string id, CornerKind corners) =>
+        Update(street, id, e => e.Cross is { } c ? e with { Cross = c with { Corners = corners } } : e);
+
+    /// <summary>Въезд больше не дотягивается до границы: длина остаётся последней.</summary>
+    public static Street ClearBoundary(Street street, string id) =>
+        Update(street, id, e => e.Cross is { } c ? e with { Cross = c with { Boundary = null } } : e);
+
     /// <summary>Ширина элемента <paramref name="id"/> (см. <see cref="Resized"/>).</summary>
     public static Street SetWidth(Street street, string id, double width) => Update(street, id, e => Resized(e, width));
 

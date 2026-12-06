@@ -61,7 +61,7 @@
                     Visibility="{Binding HasElement, Converter={StaticResource Visible}}">
                 <StackPanel DataContext="{Binding Element}">
                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="#34495E" />
-                    <DockPanel Margin="0,4,0,0">
+                    <DockPanel Margin="0,4,0,0" Visibility="{Binding IsLongitudinal, Converter={StaticResource Visible}}">
                         <TextBlock Text="Ось" Width="70" VerticalAlignment="Center" />
                         <ComboBox ItemsSource="{Binding AxisPositions}" SelectedIndex="{Binding AxisPosition}"
                                   ToolTip="Элемент стоит на месте, переезжает только его ось" />
@@ -71,6 +71,14 @@
                         <ComboBox ItemsSource="{Binding NeighborOptions}" SelectedIndex="{Binding NeighborIndex}"
                                   ToolTip="Сдвигать — тротуар и др. отъезжают на ширину; газон — элемент занимает газон" />
                     </DockPanel>
+                    <DockPanel Margin="0,4,0,0" Visibility="{Binding IsCross, Converter={StaticResource Visible}}">
+                        <TextBlock Text="Углы" Width="70" VerticalAlignment="Center" />
+                        <ComboBox ItemsSource="{Binding CornerOptions}" SelectedIndex="{Binding CornerIndex}"
+                                  ToolTip="Сопряжение кромок въезда с кромкой проезжей части: закругления R или срезы" />
+                    </DockPanel>
+                    <CheckBox Margin="0,4,0,0" Content="До границы участка" IsChecked="{Binding HasBoundary}"
+                              Visibility="{Binding HasBoundary, Converter={StaticResource Visible}}"
+                              ToolTip="Снять — въезд больше не дотягивается до границы, длина — по его оси" />
                     <DockPanel Margin="0,4,0,0">
                         <TextBlock Text="Ширина, м" Width="70" VerticalAlignment="Center" />
                         <TextBox Text="{Binding Width, UpdateSourceTrigger=LostFocus}" Width="60" HorizontalAlignment="Left" Padding="2,1" />

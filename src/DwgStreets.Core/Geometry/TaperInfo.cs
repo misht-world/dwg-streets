@@ -24,6 +24,19 @@ public static class TaperInfo
         return (length, rise, angle);
     }
 
+    /// <summary>
+    /// Подсказка у ручки оси въезда (поперечного элемента): длина от начала и угол к направлению основной оси
+    /// (90° — перпендикулярно кромке).
+    /// </summary>
+    public static string CrossText(Path2 main, Vec2 start, Vec2 point)
+    {
+        var a = OffsetProfile.Project(main, start);
+        var t = main.TangentAt(Math.Min(Math.Max(a.S, 0), main.Length));
+        var v = point - start;
+        var angle = Math.Atan2(Math.Abs(v.Cross(t)), v.Dot(t)) * 180 / Math.PI;
+        return string.Format(CultureInfo.InvariantCulture, "въезд {0:0.0} м · {1:0.0}° к оси улицы", v.Length, angle);
+    }
+
     /// <summary>Строки подсказки: «до предыдущей / следующей вершины»; соседа нет — <c>null</c>.</summary>
     public static IReadOnlyList<string> Text(Path2 main, Vec2? previous, Vec2 point, Vec2? next)
     {

@@ -31,4 +31,11 @@ public class TaperInfoTests
         Assert.Equal(new[] { "→ уступ 2.00 м" }, TaperInfo.Text(Straight, null, new Vec2(60, -16), new Vec2(60, -18)));
         Assert.Empty(TaperInfo.Text(Straight, null, new Vec2(60, -16), null));
     }
+
+    [Fact]
+    public void DrivewayEndShowsLengthAndAngle()
+    {
+        Assert.Equal("въезд 20.0 м · 90.0° к оси улицы", TaperInfo.CrossText(Straight, new Vec2(60, -7), new Vec2(60, -27)));
+        Assert.Equal("въезд 14.1 м · 45.0° к оси улицы", TaperInfo.CrossText(Straight, new Vec2(60, -7), new Vec2(70, -17)));
+    }
 }

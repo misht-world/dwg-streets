@@ -29,6 +29,7 @@ public static class CommandIcons
         ["DS_REBUILD"] = RebuildIcon,
         ["DS_AXES"] = AxesIcon,
         ["DS_ADD"] = AddIcon,
+        ["DS_CROSS"] = CrossIcon,
         ["DS_RADII"] = AxisIcon,
         ["DS_JUNCTION"] = JunctionIcon,
     };
@@ -80,6 +81,15 @@ public static class CommandIcons
         Fill(Road, "M 0,12 L 32,12 L 32,20 L 0,20 Z"),
         Stroke(RoadDark, 1.5, "M 0,16 L 32,16"),
         Stroke(Blue, 1.5, "M 0,6 L 10,6 L 16,3 L 32,3 M 0,26 L 32,26", dashed: true));
+
+    /// <summary>Въезд: от кромки вниз, закругления, тротуар через въезд пунктиром.</summary>
+    private static DrawingGroup CrossIcon() => Group(
+        Fill(Road, "M 0,6 L 32,6 L 32,14 L 0,14 Z"),
+        Fill(Walk, "M 0,18 L 32,18 L 32,23 L 0,23 Z"),
+        Fill(RoadLight, "M 6,14 Q 11,14 11,19 L 11,32 L 21,32 L 21,19 Q 21,14 26,14 Z"),
+        Stroke(White, 1.2, "M 1,10 L 31,10", dashed: true),
+        Stroke(RoadDark, 1.2, "M 0,14 L 32,14 M 6,14 Q 11,14 11,18 M 11,23 L 11,32 M 26,14 Q 21,14 21,18 M 21,23 L 21,32"),
+        Stroke(Walk, 1.2, "M 11,18 L 21,18 M 11,23 L 21,23", dashed: true));
 
     private static DrawingGroup AddIcon() => Group(
         Fill(Walk, "M 0,24 L 32,24 L 32,28 L 0,28 Z"),

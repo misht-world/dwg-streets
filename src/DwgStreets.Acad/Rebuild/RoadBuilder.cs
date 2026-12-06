@@ -5,6 +5,7 @@ using Autodesk.AutoCAD.DatabaseServices;
 using DwgStreets.Acad.Convert;
 using DwgStreets.Acad.Storage;
 using DwgStreets.Core.Generation;
+using DwgStreets.Core.Geometry;
 using DwgStreets.Core.Model;
 using DwgStreets.Core.Serialization;
 
@@ -46,8 +47,9 @@ internal static class RoadBuilder
 
         var path = GeometryConvert.ToPath2(axis);
         var warnings = new List<string>();
+        var parcels = Parcels(tr, axis, path, ref road, warnings);
         road = ElementAxisWriter.Sync(tr, axis, path, road, previous, config, warnings);
-        var geometry = RoadGenerator.Generate(path, road);
+        var geometry = RoadGenerator.Generate(path, road, parcels);
         warnings.AddRange(geometry.Warnings);
         var curves = junctions is null ? geometry.Curves : JunctionGeometry.TrimRoad(road.Id, geometry.Curves, junctions.ToList());
 
@@ -55,6 +57,52 @@ internal static class RoadBuilder
         road = road with { OutputBlockHandle = handle };
         StreetStorage.Write(tr, axis, road);
         return new BuildResult(road, warnings, isCopy);
+    }
+
+    /// <summary>
+    /// Границы участков для въездов (handle → путь); въезды дотягиваются до них. Граница стёрта или не полилиния —
+    /// снимается с въезда (длина остаётся последней), сообщение.
+    /// </summary>
+    private static Dictionary<string, Path2> Parcels(Transaction tr, Polyline axis, Path2 path, ref Street road, ICollection<string> warnings)
+    {
+        var result = new Dictionary<string, Path2>(StringComparer.Ordinal);
+        var elements = new List<StreetElement>();
+        foreach (var e in road.Elements)
+        {
+            if (e.Cross?.Boundary is not { } handle)
+            {
+                elements.Add(e);
+                continue;
+            }
+
+            var id = Handles.Find(axis.Database, handle);
+            if (id.IsNull || tr.GetObject(id, OpenMode.ForRead) is not Polyline boundary)
+            {
+                warnings.Add($"въезд {e.Id}: граница участка стёрта — въезд с последней длиной");
+                elements.Add(e with { Cross = e.Cross with { Boundary = null } });
+                continue;
+            }
+
+            try
+            {
+                if (!result.TryGetValue(handle, out var parcel))
+                {
+                    parcel = GeometryConvert.ToPath2(boundary);
+                    result[handle] = parcel;
+                    BoundaryTag.Add(tr, axis.Database, boundary, axis.Handle.ToString());
+                }
+
+                elements.Add(Crossings.FitToBoundary(path, road, e, parcel, warnings));
+            }
+            catch (GeometryException ex)
+            {
+                warnings.Add($"въезд {e.Id}: граница не читается ({ex.Message})");
+                elements.Add(e);
+            }
+        }
+
+        road = road with { Elements = elements };
+        return result;
     }
 
     /// <summary>Записанная модель; не читается — <c>null</c>.</summary>

@@ -105,8 +105,8 @@ internal static class RoadWatcher
         }
     }
 
-    /// <summary>Основная ось (модель в словаре расширений) или ось элемента (метка XData).</summary>
-    private static bool IsTracked(Polyline pl) => !pl.ExtensionDictionary.IsNull || AxisTag.Read(pl) is not null;
+    /// <summary>Основная ось (модель в словаре расширений), ось элемента или граница въездов (метки XData).</summary>
+    private static bool IsTracked(Polyline pl) => !pl.ExtensionDictionary.IsNull || AxisTag.Read(pl) is not null || BoundaryTag.Read(pl).Count > 0;
 
     private static void OnCommandFinished(Document doc, string command)
     {

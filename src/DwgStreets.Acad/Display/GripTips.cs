@@ -23,6 +23,9 @@ internal static class GripTips
     private static readonly Dictionary<Document, List<ObjectId>> Selected = new();
     private static readonly Dictionary<ObjectId, Path2> MainCache = new();
 
+    /// <summary>Ось — поперечного элемента (въезда): подсказка — длина и угол, а не отгон.</summary>
+    private static readonly Dictionary<ObjectId, bool> CrossCache = new();
+
     public static void Attach()
     {
         foreach (Document doc in AcApp.DocumentManager)
@@ -51,6 +54,7 @@ internal static class GripTips
     {
         var ids = new List<ObjectId>();
         MainCache.Clear();
+        CrossCache.Clear();
         try
         {
             var implied = doc.Editor.SelectImplied();
@@ -99,6 +103,12 @@ internal static class GripTips
                 }
 
                 Vec2? Vertex(int i) => i >= 0 && i < axis.NumberOfVertices ? axis.GetPoint2dAt(i).ToVec2() : null;
+                if (IsCross(tr, doc.Database, id, link) && vertex == axis.NumberOfVertices - 1 && vertex > 0)
+                {
+                    e.AppendToolTipText(TaperInfo.CrossText(main, Vertex(0)!.Value, cursor));
+                    break;
+                }
+
                 var lines = TaperInfo.Text(main, Vertex(vertex - 1), cursor, Vertex(vertex + 1));
                 if (lines.Count > 0)
                 {
@@ -109,10 +119,23 @@ internal static class GripTips
 
             tr.Commit();
         }
-        catch (System.Exception ex) when (ex is Autodesk.AutoCAD.Runtime.Exception or GeometryException or InvalidCastException)
+        catch (System.Exception ex) when (ex is Autodesk.AutoCAD.Runtime.Exception or GeometryException or InvalidCastException or Core.Serialization.JsonException)
         {
             // Подсказка необязательна.
         }
+    }
+
+    private static bool IsCross(Transaction tr, Database db, ObjectId axisId, AxisLink link)
+    {
+        if (!CrossCache.TryGetValue(axisId, out var cross))
+        {
+            var mainId = Handles.Find(db, link.MainHandle);
+            cross = !mainId.IsNull && Storage.StreetStorage.Read(tr, (Polyline)tr.GetObject(mainId, OpenMode.ForRead))?
+                .Elements.Any(x => x.Id == link.ElementId && x.IsCross) == true;
+            CrossCache[axisId] = cross;
+        }
+
+        return cross;
     }
 
     private static Path2? Main(Transaction tr, Database db, string handle)

@@ -129,7 +129,8 @@ public class PaletteViewModelTests
     {
         var host = new FakeHost();
         var vm = new PaletteViewModel(host);
-        Assert.Equal(new[] { "Доп. полоса", "Карман", "Площадка", "Боковой проезд" }, vm.ElementTiles.Select(t => t.Name));
+        Assert.Equal(new[] { "Доп. полоса", "Карман", "Площадка", "Боковой проезд", "Въезд" }, vm.ElementTiles.Select(t => t.Name));
+        Assert.Contains("R 6 м", vm.ElementTiles[4].Tip);
         Assert.Contains("огибают", vm.ElementTiles[2].Tip);
         Assert.Contains("островок 3 м, отворот 35°", vm.ElementTiles[3].Tip);
         vm.AddElementCommand.Execute(vm.ElementTiles[3]);
@@ -143,6 +144,20 @@ public class PaletteViewModelTests
         vm.LoadRoad("Ось", street with { Elements = street.Elements.Append(road).ToList() }, road.Id);
         Assert.StartsWith("Боковой проезд", vm.Element!.Title);
         Assert.Equal("7", vm.Element.Width);
+
+        // Въезд: углы и граница вместо оси и соседей.
+        var dw = host.Elements[4].CreateCross(street, Side.Right, 50, 20, "B1");
+        var withDw = street with { Elements = street.Elements.Append(dw).ToList() };
+        vm.LoadRoad("Ось", withDw, dw.Id);
+        Assert.True(vm.Element!.IsCross);
+        Assert.False(vm.Element.IsLongitudinal);
+        Assert.StartsWith("Въезд", vm.Element.Title);
+        vm.Element.CornerIndex = 1;
+        Assert.Equal(CornerKind.Cut, host.Edits[^1].Change(withDw).Elements.Single(e => e.Id == dw.Id).Cross!.Corners);
+        Assert.True(vm.Element.HasBoundary);
+        vm.Element.HasBoundary = false;
+        Assert.Null(host.Edits[^1].Change(withDw).Elements.Single(e => e.Id == dw.Id).Cross!.Boundary);
+        Assert.False(vm.Element.HasBoundary);
     }
 
     [Fact]

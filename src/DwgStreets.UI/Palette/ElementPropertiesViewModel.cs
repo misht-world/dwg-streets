@@ -12,7 +12,9 @@ public sealed record ElementTile(ElementTemplate Template)
 {
     public string Name => Template.Name;
 
-    public string Tip => Template.Kind == AttachKind.SideRoad
+    public string Tip => Template.Kind == AttachKind.Driveway
+        ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, {2}\nЩелчок — точка у кромки (место), затем конец или «Граница» — контур участка", Template.Name, Template.Width, Template.Corners == CornerKind.Cut ? string.Format(CultureInfo.InvariantCulture, "срезы {0:0.#} × {0:0.#} м", Template.Cut) : string.Format(CultureInfo.InvariantCulture, "R {0:0.#} м", Template.CornerRadius))
+        : Template.Kind == AttachKind.SideRoad
         ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, островок {2:0.##} м, отворот {3:0}°\nЩелчок — две точки у кромки: начало съезда и конец въезда; тротуар и велодорожка огибают", Template.Name, Template.Width, Template.Island, 180 - Template.TurnoutAngle)
         : Template.Kind == AttachKind.ExtraLane
         ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, отгоны {2:0.#} / {3:0.#} м\nЩелчок — две точки у кромки: начало отгона и конец возврата", Template.Name, Template.Width, Template.TaperIn, Template.TaperOut)
@@ -44,6 +46,10 @@ public sealed class ElementPropertiesViewModel : Observable
 
     private static readonly string[] NeighborNames = { "Сдвигать соседей", "Занимать газон", "Огибать" };
 
+    private static readonly string[] CornerNames = { "Закругления", "Срезы" };
+
+    public IReadOnlyList<string> CornerOptions => CornerNames;
+
     public IReadOnlyList<string> AxisPositions => AxisPositionNames;
 
     public IReadOnlyList<string> NeighborOptions => NeighborNames;
@@ -57,12 +63,52 @@ public sealed class ElementPropertiesViewModel : Observable
             AttachKind.Pocket => "Карман",
             AttachKind.Platform => "Площадка",
             AttachKind.SideRoad => "Боковой проезд",
+            AttachKind.Driveway => "Въезд",
             _ => Labels.Of(_element.Type),
         },
         _element.Id,
         _element.Side == Side.Left ? "слева" : "справа");
 
     public bool IsAttached => _element.IsAttached;
+
+    /// <summary>Поперечный элемент (въезд): своя ось по центру, вместо «Ось» и «Соседи» — углы и граница.</summary>
+    public bool IsCross => _element.IsCross;
+
+    public bool IsLongitudinal => !IsCross;
+
+    /// <summary>0 — закругления, 1 — срезы (порядок <see cref="CornerKind"/>).</summary>
+    public int CornerIndex
+    {
+        get => (int)(_element.Cross?.Corners ?? CornerKind.Radius);
+        set
+        {
+            if (value == CornerIndex || value is < 0 or > 1 || !IsCross)
+            {
+                return;
+            }
+
+            var corners = (CornerKind)value;
+            Edit(s => ElementEdits.SetCorners(s, _element.Id, corners), e => e with { Cross = e.Cross! with { Corners = corners } });
+        }
+    }
+
+    /// <summary>Въезд дотягивается до границы; снять — длина остаётся последней, конец оси снова свободен.</summary>
+    public bool HasBoundary
+    {
+        get => _element.Cross?.Boundary is not null;
+        set
+        {
+            if (value || !HasBoundary)
+            {
+                Raise(nameof(HasBoundary));
+                return;
+            }
+
+            Edit(s => ElementEdits.ClearBoundary(s, _element.Id), e => e with { Cross = e.Cross! with { Boundary = null } });
+            Raise(nameof(HasBoundary));
+            _status($"Въезд {_element.Id}: граница снята — длина по оси.");
+        }
+    }
 
     /// <summary>0 — внутренняя кромка, 1 — центр, 2 — внешняя (по отношению к оси улицы).</summary>
     public int AxisPosition
@@ -149,5 +195,6 @@ public sealed class ElementPropertiesViewModel : Observable
         _element = local(_element);
         Raise(nameof(AxisPosition));
         Raise(nameof(NeighborIndex));
+        Raise(nameof(CornerIndex));
     }
 }
