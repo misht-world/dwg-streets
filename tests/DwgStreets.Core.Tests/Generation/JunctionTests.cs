@@ -72,11 +72,11 @@ public class JunctionTests
             Near.Equal(13.5, edge[1].Path.Start.X, 1e-6);
         }
 
-        // Осевая разметка обрывается у начала закругления.
+        // Осевая разметка обрывается за пешеходным переходом: конец закругления + 4 м.
         var center = AtY(a, 0, RoadGenerator.Roles.CenterLine);
         Assert.Equal(2, center.Length);
-        Near.Equal(-13.5, center[0].Path.End.X, 1e-6);
-        Near.Equal(13.5, center[1].Path.Start.X, 1e-6);
+        Near.Equal(-17.5, center[0].Path.End.X, 1e-6);
+        Near.Equal(17.5, center[1].Path.Start.X, 1e-6);
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public class JunctionTests
     }
 
     [Fact]
-    public void MedianIsClosedByCap()
+    public void MedianEndsWithSemicircleFourMetresFromCrossingEdge()
     {
         var roads = JunctionSnapshotTests.Roads(
             ("a", JunctionSnapshotTests.Line(-100, 0, 100, 0), SampleTemplates.FourLane()),
@@ -165,9 +165,34 @@ public class JunctionTests
         Assert.Equal(2, caps.Length);
         Assert.All(caps, c =>
         {
-            Near.Equal(4, c.Path.Length);
-            Near.Equal(15.5, System.Math.Abs(c.Path.Start.X));
+            // Разделительная 4 м: полукруг R 2, вершина в 4 м от кромки пересекаемой (3,5 + 4 = 7,5), начало — 9,5.
+            var arc = Assert.IsType<ArcSeg>(Assert.Single(c.Path.Segments));
+            Near.Equal(2, arc.Radius);
+            Near.Equal(9.5, System.Math.Abs(c.Path.Start.X));
+            Near.Equal(7.5, System.Math.Abs(c.Path.PointAt(c.Path.Length / 2).X));
         });
+
+        // Кромки разделительной обрезаны до начала полукруга.
+        var road = RoadGenerator.Generate(roads["a"].Axis, roads["a"].Street).Curves;
+        var trimmed = JunctionGeometry.TrimRoad("a", road, new[] { j });
+        Assert.DoesNotContain(trimmed, c => c.Path.Segments.Any(s => s is LineSeg && System.Math.Abs(System.Math.Abs(s.Start.Y) - 2) < 1e-6 && System.Math.Abs(s.Start.Y - s.End.Y) < 1e-9
+                                                         && System.Math.Min(System.Math.Abs(s.Start.X), System.Math.Abs(s.End.X)) < 9.5 - 1e-3));
+    }
+
+    [Fact]
+    public void CrossingsBeyondTheRadiusAndBikeCrossingBesideThem()
+    {
+        var roads = JunctionSnapshotTests.Roads(
+            ("a", JunctionSnapshotTests.Line(-100, 0, 100, 0), SampleTemplates.TwoLane()),
+            ("b", JunctionSnapshotTests.Line(0, -100, 0, 100), SampleTemplates.TwoLane()));
+        var j = JunctionGenerator.Generate(new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12), roads);
+        var dashes = j.Curves.Where(c => c.Layer == OutputLayer.Crossing).ToList();
+
+        // 4 ветви × 2 линии перехода (15,5 и 19,5 м от узла), поперёк проезжей части 7 м; велодорожек нет.
+        Assert.Equal(8, dashes.Count);
+        Assert.All(dashes, d => Near.Equal(7, d.Path.Length));
+        Assert.Contains(dashes, d => System.Math.Abs(15.5 - System.Math.Abs(d.Path.Start.X)) < 1e-6);
+        Assert.Contains(dashes, d => System.Math.Abs(19.5 - System.Math.Abs(d.Path.Start.X)) < 1e-6);
     }
 
     [Fact]

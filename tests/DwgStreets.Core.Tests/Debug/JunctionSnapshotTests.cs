@@ -75,6 +75,20 @@ public class JunctionSnapshotTests
         Snapshot.Match("junction_turn_lane", Render("Крест 90°, доп. полоса справа на подходе (20 м → узел), R=12", roads, new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
     }
 
+    [Fact]
+    public void CrossWithSideRoad()
+    {
+        // Улица по умолчанию с боковым проездом справа через перекрёсток: угол — от кромки проезда R 12,
+        // островок закрыт торцом в 4 м от кромки пересекаемой; переходы и велопереезды за радиусом.
+        var roads = Roads(
+            ("a", Line(-100, 0, 100, 0), StreetSnapshotTests.DefaultTemplate()),
+            ("b", Line(0, -90, 0, 90), StreetSnapshotTests.DefaultTemplate()));
+        var a = roads["a"].Street;
+        var road = Generation.SideRoadTests.SideRoad().Create(a, Side.Right, 200, 20, 180);
+        roads["a"] = roads["a"] with { Street = Generation.AttachedTests.With(a, road) };
+        Snapshot.Match("junction_side_road", Render("Крест 90° по умолчанию, справа боковой проезд через узел: R 12 от проезда, торцы островков, переходы и велопереезды", roads, new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
+    }
+
     internal static Path2 Line(double x1, double y1, double x2, double y2) => new(new Segment[] { new LineSeg(new Vec2(x1, y1), new Vec2(x2, y2)) });
 
     internal static Dictionary<string, JunctionRoad> Roads(params (string Id, Path2 Axis, RoadTemplate Template)[] roads) =>

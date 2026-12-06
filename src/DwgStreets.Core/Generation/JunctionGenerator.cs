@@ -161,7 +161,12 @@ public static class JunctionGenerator
 
         foreach (var arm in arms)
         {
-            Interior(arm, curves);
+            Interior(arm, arms, curves);
+        }
+
+        foreach (var arm in arms)
+        {
+            Crossings(arm, arms, curves);
         }
 
         return new JunctionGeometry(point, curves, trims, corners, warnings);
@@ -484,7 +489,7 @@ public static class JunctionGenerator
     /// Разметка, оси путей и разделительные ветви обрезаются у начала закругления (дальнего из двух углов ветви);
     /// элементы между проезжими частями (разделительная, трамвайное полотно) закрываются торцом.
     /// </summary>
-    private static void Interior(Arm arm, List<OutputCurve> curves)
+    private static void Interior(Arm arm, List<Arm> arms, List<OutputCurve> curves)
     {
         var left = arm.Trim.On(Side.Left);
         var right = arm.Trim.On(Side.Right);
@@ -504,7 +509,8 @@ public static class JunctionGenerator
             return info.CurbT is not null ? group[group.Count - 1].OuterOffset.At(d) : group[0].InnerOffset.At(d);
         }
 
-        arm.Trim.InteriorT = t;
+        // Разметка — до дальней линии пешеходного перехода (он сразу за концом радиуса).
+        arm.Trim.InteriorT = t > Tolerance.Eps ? t + DesignRadii.CrossingWidth : t;
         arm.Trim.Lo = Limit(Side.Right, right);
         arm.Trim.Hi = Limit(Side.Left, left);
         if (!(t > Tolerance.Eps) || !arm.Within(t))
@@ -519,10 +525,16 @@ public static class JunctionGenerator
             .Where(s => s.Lo >= arm.Trim.Lo - Tolerance.Eps && s.Hi <= arm.Trim.Hi + Tolerance.Eps)
             .ToList();
         var station = arm.D0 + (arm.Dir * t);
+        var edge = CrossingEdge(arm, arms);
         (double Lo, double Hi, ElementType Type)? open = null;
         void Flush()
         {
-            if (open is { } o && o.Hi - o.Lo > Tolerance.Eps)
+            if (open is { } m && m.Hi - m.Lo > Tolerance.Eps && m.Type is ElementType.Median or ElementType.Green && edge is { } u)
+            {
+                // Разделительная: торец в 4 м от продолжения кромки пересекаемой проезжей части, полукругом.
+                Nose(arm, u + DesignRadii.MedianEndGap, m.Lo, m.Hi, curves);
+            }
+            else if (open is { } o && o.Hi - o.Lo > Tolerance.Eps)
             {
                 curves.Add(new OutputCurve(
                     new Path2(new[] { new LineSeg(arm.Alignment.PointAt(station, o.Lo), arm.Alignment.PointAt(station, o.Hi)) }),
@@ -547,6 +559,159 @@ public static class JunctionGenerator
         }
 
         Flush();
+    }
+
+    /// <summary>
+    /// Расстояние по ветви от узла до продолжения кромки проезжей части пересекаемой дороги (ближней к ветви);
+    /// других дорог нет — <c>null</c>.
+    /// </summary>
+    private static double? CrossingEdge(Arm arm, List<Arm> arms)
+    {
+        double? best = null;
+        foreach (var other in arms.Where(b => b.RoadIndex != arm.RoadIndex))
+        {
+            var n = other.Direction.PerpLeft;
+            var toward = arm.Direction.Dot(n);
+            if (Math.Abs(toward) < 1e-6)
+            {
+                continue;
+            }
+
+            var side = toward > 0 ? other.LeftSide : other.RightSide;
+            if (other.Levels(side) is not { Count: > 0 } levels)
+            {
+                continue;
+            }
+
+            var u = Math.Abs(levels[0].Offset) / Math.Abs(toward);
+            best = best is null ? u : Math.Max(best.Value, u);
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// Торец разделительной [<paramref name="lo"/>, <paramref name="hi"/>] (смещения) с вершиной на расстоянии
+    /// <paramref name="tip"/> от узла: полукруг R = ½ ширины; шире 8 м — прямой торец со скруглениями R 4 (SPEC v2 §4).
+    /// Кромки разделительной обрезаются до начала закругления.
+    /// </summary>
+    private static void Nose(Arm arm, double tip, double lo, double hi, List<OutputCurve> curves)
+    {
+        var w = hi - lo;
+        var r = Math.Min(w / 2, DesignRadii.MedianNoseMax);
+        var start = tip + r;
+        if (!arm.Within(start))
+        {
+            return;
+        }
+
+        arm.Trim.Medians.Add((lo, hi, start));
+        Vec2 P(double u, double o) => arm.Alignment.PointAt(arm.D0 + (arm.Dir * u), o);
+        var c45 = Math.Sqrt(0.5);
+        var segments = new List<Segment>();
+        if (w <= (2 * DesignRadii.MedianNoseMax) + Tolerance.Eps)
+        {
+            if (ArcSeg.Through(P(start, lo), P(tip, (lo + hi) / 2), P(start, hi)) is { } arc)
+            {
+                segments.Add(arc);
+            }
+        }
+        else
+        {
+            var a1 = ArcSeg.Through(P(start, lo), P(start - (r * c45), lo + r - (r * c45)), P(tip, lo + r));
+            var a2 = ArcSeg.Through(P(tip, hi - r), P(start - (r * c45), hi - r + (r * c45)), P(start, hi));
+            if (a1 is not null && a2 is not null)
+            {
+                segments.Add(a1);
+                segments.Add(new LineSeg(P(tip, lo + r), P(tip, hi - r)));
+                segments.Add(a2);
+            }
+        }
+
+        if (segments.Count > 0)
+        {
+            curves.Add(new OutputCurve(new Path2(segments), OutputLayer.Median, RoadGenerator.Roles.Cap));
+        }
+    }
+
+    // ---------------- переходы ----------------
+
+    /// <summary>
+    /// Пешеходный переход 4 м сразу за концом радиуса поворота (дальнего из двух углов ветви), контур пунктиром
+    /// поперёк проезжих частей ветви; велопереезд — вплотную к нему со стороны узла, если у пересекаемой дороги есть
+    /// велодорожка (SPEC v2 §4, §5). Поперечные линии доходят до кромок, в том числе до дуг закруглений узла.
+    /// </summary>
+    private static void Crossings(Arm arm, List<Arm> arms, List<OutputCurve> curves)
+    {
+        var radiusEnd = new[] { arm.Trim.On(Side.Left).CurbT, arm.Trim.On(Side.Right).CurbT }.OfType<double>().DefaultIfEmpty(-1).Max();
+        if (radiusEnd <= Tolerance.Eps)
+        {
+            return;
+        }
+
+        var corners = curves.Where(c => c.Layer == OutputLayer.Carriageway && c.Role == RoadGenerator.Roles.Corner).ToList();
+        var marks = new List<double> { radiusEnd, radiusEnd + DesignRadii.CrossingWidth };
+        var bike = arms.Where(b => b.RoadIndex != arm.RoadIndex)
+            .SelectMany(b => b.Street.Street.Elements)
+            .Where(e => e.Type == ElementType.Bike && !e.IsAttached && !e.IsCross && e.Width > Tolerance.Eps)
+            .Select(e => e.Width)
+            .DefaultIfEmpty(0)
+            .Max();
+        if (bike > Tolerance.Eps && radiusEnd - bike > Tolerance.Eps)
+        {
+            marks.Add(radiusEnd - bike);
+        }
+
+        foreach (var u in marks.Where(arm.Within))
+        {
+            var d = arm.D0 + (arm.Dir * u);
+            var spans = new List<(double Lo, double Hi)>();
+            foreach (var s in arm.Cs.Right.Reverse().Concat(arm.Cs.Left).Where(s => s.Type == ElementType.Carriageway && s.Width.At(d) > Tolerance.Eps))
+            {
+                var (lo, hi) = (Math.Min(s.InnerOffset.At(d), s.OuterOffset.At(d)), Math.Max(s.InnerOffset.At(d), s.OuterOffset.At(d)));
+                if (spans.Count > 0 && Math.Abs(spans[spans.Count - 1].Hi - lo) <= Tolerance.Eps)
+                {
+                    spans[spans.Count - 1] = (spans[spans.Count - 1].Lo, hi);
+                }
+                else
+                {
+                    spans.Add((lo, hi));
+                }
+            }
+
+            if (spans.Count == 0)
+            {
+                continue;
+            }
+
+            // Крайние — до дуг закруглений узла, если поперечная линия их пересекает (внутри зоны радиуса).
+            var axisPoint = arm.Alignment.PointAt(d);
+            var normal = arm.Alignment.PointAt(d, 1) - axisPoint;
+            var probe = new LineSeg(axisPoint - (normal * 200), axisPoint + (normal * 200));
+            foreach (var c in corners)
+            {
+                foreach (var h in c.Path.Segments.SelectMany(seg => Intersections.Of(seg, probe)))
+                {
+                    var o = (h - axisPoint).Dot(normal);
+                    if (o > spans[spans.Count - 1].Hi)
+                    {
+                        spans[spans.Count - 1] = (spans[spans.Count - 1].Lo, o);
+                    }
+                    else if (o < spans[0].Lo)
+                    {
+                        spans[0] = (o, spans[0].Hi);
+                    }
+                }
+            }
+
+            foreach (var (lo, hi) in spans)
+            {
+                curves.Add(new OutputCurve(
+                    new Path2(new Segment[] { new LineSeg(arm.Alignment.PointAt(d, lo), arm.Alignment.PointAt(d, hi)) }),
+                    OutputLayer.Crossing,
+                    RoadGenerator.Roles.Crossing));
+            }
+        }
     }
 
     // ---------------- ветви ----------------
@@ -645,6 +810,9 @@ public sealed class ArmTrim
 
     public double Hi { get; internal set; }
 
+    /// <summary>Разделительные (смещения) и длина их обрезки от узла — до начала полукруглого торца.</summary>
+    public List<(double Lo, double Hi, double T)> Medians { get; } = new();
+
     public ArmSide On(Side side) => _sides[side];
 }
 
@@ -714,6 +882,14 @@ public sealed class RoadTrim
         var curb = side.Levels.Count > 0 ? side.Levels.Min(l => l.AbsOffset) : double.PositiveInfinity;
         if (Math.Abs(o) < curb - 1e-4)
         {
+            foreach (var (lo, hi, end) in arm.Medians)
+            {
+                if (o >= lo - 1e-4 && o <= hi + 1e-4)
+                {
+                    return u < end;
+                }
+            }
+
             return o >= arm.Lo - 1e-4 && o <= arm.Hi + 1e-4 && u < arm.InteriorT;
         }
 

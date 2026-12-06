@@ -44,7 +44,7 @@
 7. Доп. полоса, карман, площадка остановки, боковой проезд: палитра → «Элементы» (или `DS_ADD`) → щелчки у кромки
    проезжей части. Въезд и поперечный тротуар — `DS_CROSS` (лента «Въезд / переход»).
 
-Что проверить по пунктам — [manual-tests.md](manual-tests.md), разделы «Этап 1» … «Этап 4». Как должно выглядеть —
+Что проверить по пунктам — [manual-tests.md](manual-tests.md), разделы «Этап 1» … «Этап 5». Как должно выглядеть —
 картинки `tests/snapshots/*.svg` в репозитории (открываются в браузере).
 
 ## Установка из исходников (для разработки)
@@ -65,9 +65,10 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 2. В папке репозитория: `powershell -ExecutionPolicy Bypass -File scripts\install.ps1` — сборка и установка в
    `%APPDATA%\Autodesk\ApplicationPlugins\DwgStreets.bundle` (старая версия заменяется).
 3. Запустить AutoCAD: в сообщении о загрузке среди команд есть `DS_ADD` и `DS_CROSS`, на ленте — панель «Элементы».
-4. Пройти [manual-tests.md](manual-tests.md), «Этап 2» … «Этап 4» (и «Этап 1», если ещё не пройден). Замечания — туда же.
+4. Пройти [manual-tests.md](manual-tests.md), «Этап 2» … «Этап 5» (и «Этап 1», если ещё не пройден). Замечания — туда же.
 5. Как должно выглядеть — `tests/snapshots/*.svg` в браузере: `street_extra_lane`, `street_pocket`,
-   `street_stop_platform`, `street_side_road`, `street_driveways`, `street_cross_sidewalk`, `junction_turn_lane`, `axis_fillet`.
+   `street_stop_platform`, `street_side_road`, `street_driveways`, `street_cross_sidewalk`, `junction_x90`,
+   `junction_side_road`, `junction_turn_lane`, `axis_fillet`.
 6. Автотесты (без AutoCAD): `dotnet test DwgStreets.sln`.
 
 Вернуть прежнюю версию: закрыть AutoCAD → `git switch --detach origin/main` → `scripts\install.ps1` →
