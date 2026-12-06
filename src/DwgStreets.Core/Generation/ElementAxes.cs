@@ -111,7 +111,7 @@ public static class ElementAxes
     /// </summary>
     private static PiecewiseLinear FromEdge(Street street, StreetElement element, ProfileSpan span, double length) =>
         element.IsAttached
-            ? Attached.Below(street, element, length) + (span.Offset * element.OutwardFraction)
+            ? Attached.Below(street, element, length) + (span.Offset * element.OutwardFraction) + PiecewiseLinear.Constant(element.AxisShift)
             : Attached.Displacement(street, element.Side, length) + span.Offset;
 
     /// <summary>Оси всех элементов улицы (id элемента → путь).</summary>
@@ -226,7 +226,7 @@ public static class ElementAxes
         {
             // Погрешность на чертеже — та же, что у обычных осей: в ширине она делится на долю f.
             return OffsetProfile.FromSamples(
-                samples.Select(p => new ProfilePoint(p.S, Math.Max(0, (((p.Offset - edge) * sign) - below.At(p.S)) / f))),
+                samples.Select(p => new ProfilePoint(p.S, Math.Max(0, (((p.Offset - edge) * sign) - below.At(p.S) - element.AxisShift) / f))),
                 length,
                 tolerance / f);
         }

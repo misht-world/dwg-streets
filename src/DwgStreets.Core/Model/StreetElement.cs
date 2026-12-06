@@ -39,6 +39,12 @@ public enum AttachKind
 
     /// <summary>Посадочная площадка остановки у кромки (за карманом, если он есть): прямоугольник, соседи огибают.</summary>
     Platform,
+
+    /// <summary>
+    /// Боковой проезд (SPEC v2 §3.4, §4): съезд под углом от крайней кромки, островок, проезжая часть, въезд.
+    /// Профиль — внешняя кромка проезда от кромки (островок + проезжая часть), ширина проезжей части — у элемента.
+    /// </summary>
+    SideRoad,
 }
 
 /// <summary>
@@ -83,12 +89,18 @@ public sealed record StreetElement
     /// Где ось присоединённого элемента в долях ширины от внутренней кромки: 0 — внутренняя кромка, ½ — центр,
     /// 1 — внешняя (лево/право — по ходу основной оси).
     /// </summary>
-    public double OutwardFraction => Justification switch
+    public double OutwardFraction => Attach == AttachKind.SideRoad ? 1 : Justification switch
     {
         Justification.Center => 0.5,
         Justification.Left => Side == Side.Left ? 1 : 0,
         _ => Side == Side.Left ? 0 : 1,
     };
+
+    /// <summary>
+    /// Сдвиг оси присоединённого элемента от точки «доля ширины», наружу — плюс: у бокового проезда ось — по центру
+    /// его проезжей части, на половину ширины внутрь от внешней кромки.
+    /// </summary>
+    public double AxisShift => Attach == AttachKind.SideRoad ? -Element.TotalWidth / 2 : 0;
 
     /// <summary>Handle полилинии вспомогательной оси.</summary>
     public string? AxisHandle { get; init; }

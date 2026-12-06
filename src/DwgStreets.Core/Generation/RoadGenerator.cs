@@ -62,12 +62,22 @@ public static class RoadGenerator
 
         var extra = new List<OutputCurve>(Caps(axis, cs));
         Roundings.BikeCorners(axis, lines, warnings, arcs);
+        Roundings.SideRoadCorners(axis, lines, SideRoadEnds(road, axis.Length), warnings);
         Roundings.WedgeNoses(lines, extra);
 
         var curves = lines.SelectMany(l => l.Parts().Select(p => new OutputCurve(p, l.Layer, l.Role))).ToList();
         curves.AddRange(extra);
         return new RoadGeometry(Strips(cs, intervals, builder), curves, warnings);
     }
+
+    /// <summary>Места отхода и возврата боковых проездов (не на концах улицы).</summary>
+    private static List<(Side Side, double S)> SideRoadEnds(Street road, double length) =>
+        road.Elements.Where(e => e.Attach == AttachKind.SideRoad)
+            .Select(e => (e.Side, Span: e.Profile.On(length)))
+            .Where(x => x.Span is not null)
+            .SelectMany(x => new[] { (x.Side, x.Span!.From), (x.Side, x.Span.To) })
+            .Where(x => x.Item2 > Tolerance.Eps && x.Item2 < length - Tolerance.Eps)
+            .ToList();
 
     // ---------------- торцы ----------------
 
@@ -198,6 +208,12 @@ public static class RoadGenerator
         {
             var bus = below.Attr.Lane?.Usage == LaneUsage.BusDedicated || above.Attr.Lane?.Usage == LaneUsage.BusDedicated;
             return (bus ? OutputLayer.LaneBus : OutputLayer.Lane, Roles.LaneDivider);
+        }
+
+        // Разные проезжие части вплотную (съезд бокового проезда, где островка ещё нет) — одно покрытие, линии нет.
+        if (a == ElementType.Carriageway && b == ElementType.Carriageway && below!.Side == above!.Side)
+        {
+            return null;
         }
 
         var candidates = new[] { a, b }.Where(t => t is not null && t != ElementType.Gap).Select(t => t!.Value).ToList();

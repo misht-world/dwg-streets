@@ -197,6 +197,29 @@ public sealed class CrossSection
                 continue;
             }
 
+            if (e.Attach == AttachKind.SideRoad)
+            {
+                // Боковой проезд: островок (от ширины проезда наружу — где он есть) и проезжая часть; на съезде
+                // проезжая часть проезда сливается с основной (островка ещё нет).
+                var road = e.Element.TotalWidth;
+                var island = (width + PiecewiseLinear.Constant(-road)).ClampNonNegative();
+                var carriage = width + (island * -1);
+                foreach (var (type, w, attr) in new[]
+                         {
+                             (ElementType.Median, island, new SlotAttr(TemplateElement.Of(ElementType.Median, 0), null, i, e.Id)),
+                             (ElementType.Carriageway, carriage, new SlotAttr(e.Element, e.Element.Lanes.FirstOrDefault(), i, e.Id)),
+                         })
+                {
+                    var part = new Slot(side, type, _nextGroup++, w, attr) { InnerOffset = edge * sign, OuterOffset = (edge + w) * sign };
+                    _slots[side].Add(part);
+                    stack.Add(part);
+                    edge += w;
+                }
+
+                coreType = ElementType.Carriageway;
+                continue;
+            }
+
             // Полосы и карманы — полосы той же проезжей части; площадка — отдельный элемент своего типа.
             var lane = e.Element.Lanes.FirstOrDefault();
             var slotGroup = e.Type == ElementType.Carriageway ? group : _nextGroup++;

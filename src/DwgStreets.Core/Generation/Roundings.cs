@@ -20,6 +20,9 @@ public static class DesignRadii
     /// <summary>Наименьший радиус скругления изломов велодорожки, м.</summary>
     public const double BikeMin = 4;
 
+    /// <summary>Радиус тупого угла кромки на съезде / въезде бокового проезда, м (SPEC v2 §4).</summary>
+    public const double SideRoadCorner = 12;
+
     /// <summary>Излом меньше этого угла (рад) не скругляется: стыки дуг аппроксимации на кривой.</summary>
     internal const double MinTurn = 0.5 * Math.PI / 180;
 }
@@ -179,6 +182,53 @@ internal static class Roundings
 
                 Warn(warnings, string.Format(CultureInfo.InvariantCulture, "Велодорожка: излом в {0:0.#} м от начала оси не скругляется радиусом {1:0.#} м и больше.", x, DesignRadii.BikeMin));
                 j++;
+            }
+
+            line.Path = path;
+        }
+    }
+
+    /// <summary>
+    /// Тупые углы кромки проезжей части там, где от неё отходит (или возвращается) боковой проезд:
+    /// скругление <see cref="DesignRadii.SideRoadCorner"/>, не помещается — наибольшим возможным, иначе предупреждение.
+    /// </summary>
+    public static void SideRoadCorners(Path2 axis, List<Line> lines, IReadOnlyList<(Side Side, double S)> positions, List<string> warnings)
+    {
+        if (positions.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var line in lines.Where(l => l.Layer == OutputLayer.Carriageway && l.Role == Roles.Edge))
+        {
+            var first = line.Run.Pieces[0];
+            var side = first.Lower?.Side ?? first.Upper?.Side;
+            var here = positions.Where(p => p.Side == side).Select(p => p.S).ToList();
+            if (here.Count == 0)
+            {
+                continue;
+            }
+
+            var path = line.Path;
+            for (var j = 1; j < path.Segments.Count; j++)
+            {
+                var (a, b) = (path.Segments[j - 1], path.Segments[j]);
+                var turn = Math.Abs(Math.Atan2(a.EndTangent.Cross(b.StartTangent), a.EndTangent.Dot(b.StartTangent)));
+                var x = axis.ClosestParameter(b.Start);
+                if (turn < DesignRadii.MinTurn || !a.End.AlmostEquals(b.Start) || !here.Any(p => Math.Abs(p - x) <= 1))
+                {
+                    continue;
+                }
+
+                if (Round(path, j, DesignRadii.SideRoadCorner, 1) is { } rounded)
+                {
+                    path = rounded;
+                    j++;
+                }
+                else
+                {
+                    Warn(warnings, string.Format(CultureInfo.InvariantCulture, "Боковой проезд: угол кромки в {0:0.#} м от начала оси не скругляется.", x));
+                }
             }
 
             line.Path = path;

@@ -1,0 +1,118 @@
+using System;
+using System.IO;
+using System.Linq;
+using DwgStreets.Core.Generation;
+using DwgStreets.Core.Geometry;
+using DwgStreets.Core.Model;
+using DwgStreets.Core.Tests.Debug;
+using Xunit;
+
+namespace DwgStreets.Core.Tests.Generation;
+
+/// <summary>Боковой проезд (этап 3): съезд 145°, островок 3 м, слияние на съезде, R 12, прижатие тротуара.</summary>
+public class SideRoadTests
+{
+    private static readonly Path2 Straight = new(new Segment[] { new LineSeg(new Vec2(0, 0), new Vec2(200, 0)) });
+
+    internal static ElementTemplate SideRoad() =>
+        ElementTemplate.Parse(File.ReadAllText(Path.Combine(Snapshot.RepoRoot(), "data", "elements", "side_road.json")));
+
+    private static Slot Of(CrossSection cs, Side side, ElementType type, string? id = null) =>
+        cs.On(side).Single(s => s.Type == type && (id is null ? s.Attr.ElementId is not null : s.Attr.ElementId == id) && s.Width.At(100) > 0);
+
+    [Fact]
+    public void DefaultsFromSpec()
+    {
+        var t = SideRoad();
+        Assert.Equal((AttachKind.SideRoad, 7.0, 3.0, 145.0, NeighborMode.Wrap), (t.Kind, t.Width, t.Island, t.TurnoutAngle, t.Neighbors));
+        Near.Equal(10 / Math.Tan(35 * Math.PI / 180), t.RampLength, 1e-9);
+    }
+
+    [Fact]
+    public void IslandRoadAndPressedSidewalk()
+    {
+        // Без велодорожки: газон 2 м, тротуар; проезд 50…150 справа.
+        var street = StreetTemplates.NewStreet("s", "", SampleTemplates.TwoLane());
+        var edge = StreetTemplates.EdgeOf(street.Template, Side.Right);
+        var road = SideRoad().Create(street, Side.Right, 200, 50, 150);
+        street = AttachedTests.With(street, road);
+        var cs = CrossSection.Build(street, 200);
+        Assert.Empty(cs.Warnings);
+
+        var island = cs.Right.Single(s => s.Type == ElementType.Median && s.Attr.ElementId == road.Id);
+        var carriage = cs.Right.Single(s => s.Type == ElementType.Carriageway && s.Attr.ElementId == road.Id);
+        Near.Equal(3, island.Width.At(100));
+        Near.Equal(7, carriage.Width.At(100));
+        Near.Equal(-(edge + 3), carriage.InnerOffset.At(100));
+
+        // На съезде островка ещё нет, проезд вплотную к основной проезжей части.
+        var ramp = SideRoad().RampLength;
+        var s5 = 50 + (ramp * 0.5); // внешняя кромка проезда — 5 м
+        Near.Equal(0, island.Width.At(s5));
+        Near.Equal(5, carriage.Width.At(s5));
+
+        // Тротуар прижат к проезду (газон 2 м поглощён), до съезда — на месте.
+        var sidewalk = cs.Right.Single(s => s.Type == ElementType.Sidewalk);
+        Near.Equal(-(edge + 10), sidewalk.InnerOffset.At(100));
+        Near.Equal(-(edge + 5), sidewalk.InnerOffset.At(s5));
+        Near.Equal(-(edge + 2), sidewalk.InnerOffset.At(40));
+    }
+
+    [Fact]
+    public void BikeKeepsItsOffsetAndPlanHasRadiiAndNoMergeLine()
+    {
+        var street = StreetTemplates.NewStreet("s", "", StreetSnapshotTests.DefaultTemplate());
+        var edge = StreetTemplates.EdgeOf(street.Template, Side.Right);
+        street = AttachedTests.With(street, SideRoad().Create(street, Side.Right, 200, 50, 170));
+        var cs = CrossSection.Build(street, 200);
+        Assert.Empty(cs.Warnings);
+        Near.Equal(-(edge + 10 + GapFill.MinBikeOffset), cs.Right.Single(s => s.Type == ElementType.Bike).InnerOffset.At(100));
+
+        var g = RoadGenerator.Generate(Straight, street);
+        Assert.Empty(g.Warnings);
+
+        // Тупые углы кромки на съезде и въезде — R 12.
+        Assert.Equal(2, g.Curves.Where(c => c.Layer == OutputLayer.Carriageway).SelectMany(c => c.Path.Segments).OfType<ArcSeg>().Count(a => Math.Abs(a.Radius - 12) < 1e-6));
+
+        // На съезде (островка ещё нет) нет линии между основной проезжей частью и проездом: на 55 м кромки
+        // проезжей части — только внешняя кромка проезда.
+        var x = 55.0;
+        var edgesAtX = g.Curves.Where(c => c.Layer == OutputLayer.Carriageway && c.Role == RoadGenerator.Roles.Edge)
+            .SelectMany(c => c.Path.IntersectionParameters(new LineSeg(new Vec2(x, -edge + 0.5), new Vec2(x, -edge - 20))))
+            .Count();
+        Assert.Equal(1, edgesAtX);
+    }
+
+    [Fact]
+    public void AxisIsTheRoadCentreAndRoundTrips()
+    {
+        var street = StreetTemplates.NewStreet("s", "", SampleTemplates.FourLane());
+        var road = SideRoad().Create(street, Side.Right, 200, 50, 150);
+        street = AttachedTests.With(street, road);
+        var axis = ElementAxes.Build(Straight, street, road)!;
+        Near.Equal(-(9 + 3 + 3.5), axis.PointAt(axis.Length / 2).Y, 1e-6);
+        Near.Equal(-(9 - 3.5), axis.Start.Y, 1e-6); // начало съезда: ось внутри основной проезжей части
+
+        var again = ElementAxes.ProfileFrom(Straight, street, road, axis);
+        Assert.True(StreetTemplates.SameProfile(road.Profile, again), string.Join(" ", again.Points));
+
+        // Ось параллельного участка отодвинули на 1 м наружу — островок 4 м.
+        var moved = ElementAxes.ProfileFrom(Straight, street, road, axis.Offset(-1)!);
+        Near.Equal(11, moved.Points.Max(p => p.Offset), 0.01);
+    }
+
+    [Fact]
+    public void ExitFromADecelerationLane()
+    {
+        // Полоса торможения 20…190, проезд 80…170 отходит от её кромки.
+        var street = StreetTemplates.NewStreet("s", "", StreetSnapshotTests.DefaultTemplate());
+        var edge = StreetTemplates.EdgeOf(street.Template, Side.Right);
+        street = AttachedTests.With(street, AttachedTests.ExtraLane().Create(street, Side.Right, 200, 20, 190));
+        var road = SideRoad().Create(street, Side.Right, 200, 80, 170);
+        street = AttachedTests.With(street, road);
+        var cs = CrossSection.Build(street, 200);
+        Assert.Empty(cs.Warnings);
+        Near.Equal(-(edge + 3.5), cs.Right.Single(s => s.Type == ElementType.Median && s.Attr.ElementId == road.Id).InnerOffset.At(120));
+        Assert.Empty(RoadGenerator.Generate(Straight, street).Warnings);
+    }
+}

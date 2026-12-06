@@ -121,4 +121,14 @@ public class StreetSnapshotTests
         street = AttachedTests.With(street, PlatformTests.Platform().Create(street, Side.Left, 200, 160));
         Snapshot.Match("street_stop_platform", RoadSnapshotTests.Render("Площадки 4 м: справа на стоянке кармана, слева у кромки; велодорожка и тротуар огибают (переход 15 м)", Straight, street, elementAxes: true));
     }
+
+    [Fact]
+    public void SideRoads()
+    {
+        var street = StreetTemplates.NewStreet("s", "", DefaultTemplate());
+        street = AttachedTests.With(street, SideRoadTests.SideRoad().Create(street, Side.Right, 200, 40, 170));
+        street = AttachedTests.With(street, AttachedTests.ExtraLane().Create(street, Side.Left, 200, 10, 199.5));
+        street = AttachedTests.With(street, SideRoadTests.SideRoad().Create(street, Side.Left, 200, 30, 140));
+        Snapshot.Match("street_side_road", RoadSnapshotTests.Render("Боковые проезды 7 м, островок 3 м, 145°, R 12 / нос R 1; слева — от полосы торможения", Straight, street, elementAxes: true));
+    }
 }

@@ -47,11 +47,18 @@ public static class Attached
                 continue;
             }
 
-            // Сколько не хватает внешним элементам на участке элемента (наибольшее — переход не должен «проседать»).
             var outer = Below(street, e, length) + Width(e, length);
+            if (e.Attach == AttachKind.SideRoad)
+            {
+                // Боковой проезд: соседи идут по его форме (съезд, въезд); тротуар прижимается, велодорожка — с отступом.
+                wrap = PiecewiseLinear.Max(wrap, Follow(street, side, length, span, outer, push));
+                continue;
+            }
+
+            // Сколько не хватает внешним элементам на участке элемента (наибольшее — переход не должен «проседать»).
             var need = Samples(span.From, span.To, outer)
-                .Select(s => outer.Left(s) - (InnermostOuter(street, side, length, s) + push.At(s)))
-                .Concat(Samples(span.From, span.To, outer).Select(s => outer.Right(s) - (InnermostOuter(street, side, length, s) + push.At(s))))
+                .Select(s => outer.Left(s) - (InnermostOuter(street, side, length, s).Inner + push.At(s)))
+                .Concat(Samples(span.From, span.To, outer).Select(s => outer.Right(s) - (InnermostOuter(street, side, length, s).Inner + push.At(s))))
                 .DefaultIfEmpty(0)
                 .Max();
             if (need > Tolerance.Eps)
@@ -75,6 +82,25 @@ public static class Attached
         return wrap.IsZero ? push : push + wrap;
     }
 
+    /// <summary>
+    /// Отход внешних элементов вдоль бокового проезда по точкам: до его внешней кромки плюс отступ (велодорожка —
+    /// <see cref="GapFill.MinBikeOffset"/> от проезжей части, тротуар — вплотную).
+    /// </summary>
+    private static PiecewiseLinear Follow(Street street, Side side, double length, ProfileSpan span, PiecewiseLinear outer, PiecewiseLinear push)
+    {
+        var points = new List<(double X, double Y)>();
+        foreach (var s in Samples(span.From, span.To, outer).Distinct().OrderBy(x => x))
+        {
+            var (inner, type) = InnermostOuter(street, side, length, s);
+            var clearance = type == ElementType.Bike ? GapFill.MinBikeOffset : 0;
+            points.Add((s, Math.Max(0, outer.At(s) + clearance - inner - push.At(s))));
+        }
+
+        return points.Count < 2 || points.All(p => p.Y <= Tolerance.Eps)
+            ? PiecewiseLinear.Zero
+            : new PiecewiseLinear(new[] { (points[0].X, 0.0) }.Concat(points).Append((points[points.Count - 1].X, 0.0)));
+    }
+
     /// <summary>Точки проверки на участке: концы, изломы и шаг аппроксимации.</summary>
     private static IEnumerable<double> Samples(double from, double to, PiecewiseLinear f)
     {
@@ -88,17 +114,22 @@ public static class Attached
     /// Внутренняя кромка ближайшего к оси обычного (не заполняющего) элемента стороны в точке <paramref name="s"/>,
     /// от основной кромки наружу, без сдвигов; нет элементов — +∞.
     /// </summary>
-    private static double InnermostOuter(Street street, Side side, double length, double s)
+    private static (double Inner, ElementType? Type) InnermostOuter(Street street, Side side, double length, double s)
     {
         var best = double.PositiveInfinity;
+        ElementType? type = null;
         foreach (var e in street.Elements.Where(x => x.Side == side && !x.IsAttached && !StreetTemplates.IsFill(x.Type)))
         {
             if (e.Profile.On(length) is { } span && s >= span.From - Tolerance.Eps && s <= span.To + Tolerance.Eps)
             {
-                best = Math.Min(best, span.Offset.At(s) + e.Extent(0).Inner);
+                var inner = span.Offset.At(s) + e.Extent(0).Inner;
+                if (inner < best)
+                {
+                    (best, type) = (inner, e.Type);
+                }
             }
         }
 
-        return best;
+        return (best, type);
     }
 }

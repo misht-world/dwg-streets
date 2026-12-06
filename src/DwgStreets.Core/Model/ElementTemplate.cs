@@ -34,6 +34,15 @@ public sealed record ElementTemplate(
     /// <summary>Длина перехода внешних элементов при огибании (<see cref="NeighborMode.Wrap"/>), м.</summary>
     public double BendLength { get; init; } = DefaultBendLength;
 
+    /// <summary>Боковой проезд: ширина островка между основной проезжей частью и проездом, м.</summary>
+    public double Island { get; init; }
+
+    /// <summary>Боковой проезд: угол отворота (съезд / въезд) к направлению движения, градусы (145° — отклонение 35°).</summary>
+    public double TurnoutAngle { get; init; } = 180;
+
+    /// <summary>Длина съезда (въезда) вдоль кромки: от кромки до полной ширины островка и проезда под углом отворота, м.</summary>
+    public double RampLength => (Width + Island) / Math.Tan((180 - TurnoutAngle) * Math.PI / 180);
+
     public static ElementTemplate Parse(string json)
     {
         var o = JsonNode.Parse(json) as JsonObject ?? throw new JsonException("Шаблон элемента: ожидается объект.");
@@ -49,7 +58,13 @@ public sealed record ElementTemplate(
             ModelJson.ParseEnum<Justification>(o.OptString("justification") ?? "Center", "justification"))
         {
             BendLength = o.OptNumber("bendLength", DefaultBendLength),
+            Island = o.OptNumber("island", 0),
+            TurnoutAngle = o.OptNumber("turnoutAngle", 180),
         };
+        if (t.Kind == AttachKind.SideRoad && (t.Island < 0 || t.TurnoutAngle <= 90 || t.TurnoutAngle >= 180))
+        {
+            throw new JsonException($"Шаблон элемента {t.Id}: островок ≥ 0, угол отворота (turnoutAngle) — от 90 до 180°.");
+        }
         if (t.Width <= 0 || t.TaperIn < 0 || t.TaperOut < 0 || t.Length is <= 0)
         {
             throw new JsonException($"Шаблон элемента {t.Id}: ширина и длины должны быть больше 0.");
@@ -101,7 +116,27 @@ public sealed record ElementTemplate(
         var w = Width;
         List<ProfilePoint> points;
         bool fromStart = false, toEnd = false;
-        if (Kind == AttachKind.ExtraLane)
+        if (Kind == AttachKind.SideRoad)
+        {
+            // Как доп. полоса: между щелчками, съезд и въезд внутри; у конца улицы — до конца.
+            var a = Math.Max(0, Math.Min(s0, s1 ?? s0));
+            var b = Math.Min(length, Math.Max(s0, s1 ?? s0));
+            fromStart = a <= EndClickSnap;
+            toEnd = b >= length - EndClickSnap;
+            a = fromStart ? 0 : a;
+            b = toEnd ? length : b;
+            var ramp = RampLength;
+            var full = Width + Island;
+            var rin = fromStart ? 0 : ramp;
+            var rout = toEnd ? 0 : ramp;
+            if (b - a <= rin + rout + Tolerance.Eps)
+            {
+                throw new GeometryException($"{Name}: между точками {b - a:0.#} м, а съезд и въезд — {rin + rout:0.#} м. Укажите точки дальше друг от друга.");
+            }
+
+            points = new List<ProfilePoint> { new(a, rin > 0 ? 0 : full), new(a + rin, full), new(b - rout, full), new(b, rout > 0 ? 0 : full) };
+        }
+        else if (Kind == AttachKind.ExtraLane)
         {
             var a = Math.Max(0, Math.Min(s0, s1 ?? s0));
             var b = Math.Min(length, Math.Max(s0, s1 ?? s0));
