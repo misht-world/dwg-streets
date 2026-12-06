@@ -4,11 +4,11 @@
 <text x="8" y="16" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#7f8c8d">Крест 90°, доп. полоса справа на подходе (20 м → узел), R=12 · 1 м = 5 px</text>
 <path d="M 40 527.5 L 137.529 527.5 L 287.529 545 L 423.125 545" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 556.875 545 L 940 545" fill="none" stroke="#a04000" stroke-width="1"/>
-<path d="M 40 512.5 L 135.494 512.5 A 50 50 0 0 1 141.288 512.837 L 285.514 529.663 A 50 50 0 0 0 291.308 530 L 412.5 530" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 512.5 L 135.494 512.5 A 50 50 0 0 1 141.288 512.837 L 284.792 529.579 A 62.5 62.5 0 0 0 292.035 530 L 412.5 530" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 567.5 530 L 940 530" fill="none" stroke="#c0392b" stroke-width="1"/>
-<path d="M 40 500 L 136.221 500 A 50 50 0 0 1 142.015 500.337 L 286.241 517.163 A 50 50 0 0 0 292.035 517.5 L 415 517.5" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 500 L 135.494 500 A 62.5 62.5 0 0 1 142.737 500.421 L 286.241 517.163 A 50 50 0 0 0 292.035 517.5 L 415 517.5" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 565 517.5 L 940 517.5" fill="none" stroke="#c0392b" stroke-width="1"/>
-<path d="M 40 485 L 140 485 L 290 502.5 L 412.5 502.5" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 485 L 140 485 L 287.979 502.264 A 35 35 0 0 0 292.035 502.5 L 412.5 502.5" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
 <path d="M 567.5 502.5 L 940 502.5" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
 <path d="M 40 467.5 L 412.5 467.5" fill="none" stroke="#e67e22" stroke-width="1.2" stroke-dasharray="8 6"/>
 <path d="M 567.5 467.5 L 940 467.5" fill="none" stroke="#e67e22" stroke-width="1.2" stroke-dasharray="8 6"/>
@@ -28,10 +28,10 @@
 <path d="M 556.875 352.5 L 940 352.5" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 140 485 L 412.5 485" fill="none" stroke="#e67e22" stroke-width="1.2" stroke-dasharray="8 6"/>
 <path d="M 567.5 485 L 940 485" fill="none" stroke="#e67e22" stroke-width="1.2" stroke-dasharray="8 6"/>
-<path d="M 40 375 L 415 375" fill="none" stroke="#c0392b" stroke-width="1"/>
-<path d="M 565 375 L 940 375" fill="none" stroke="#c0392b" stroke-width="1"/>
-<path d="M 40 505 L 136.221 505 A 50 50 0 0 1 142.015 505.337 L 286.241 522.163 A 50 50 0 0 0 292.035 522.5 L 415 522.5" fill="none" stroke="#c0392b" stroke-width="1"/>
-<path d="M 565 522.5 L 940 522.5" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 373.75 L 415 373.75" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 565 373.75 L 940 373.75" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 506.25 L 135.494 506.25 A 56.25 56.25 0 0 1 142.013 506.629 L 285.516 523.371 A 56.25 56.25 0 0 0 292.035 523.75 L 415 523.75" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 565 523.75 L 940 523.75" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 528.75 840 L 528.75 573.125" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 528.75 324.375 L 528.75 40" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 517.5 840 L 517.5 565" fill="none" stroke="#a04000" stroke-width="1"/>

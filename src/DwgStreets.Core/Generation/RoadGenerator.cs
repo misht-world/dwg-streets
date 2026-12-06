@@ -71,8 +71,9 @@ public static class RoadGenerator
         }
 
         var extra = new List<OutputCurve>(Caps(axis, cs));
-        Roundings.BikeCorners(axis, lines, warnings, arcs);
+        var bends = Roundings.BikeCorners(axis, lines, warnings, arcs);
         Roundings.SideRoadCorners(axis, lines, SideRoadEnds(road, axis.Length), warnings);
+        Roundings.CurbsAlongBike(lines, bends, warnings);
         Roundings.WedgeNoses(lines, extra);
         var surfaces = new List<Strip>();
         Crossings.Apply(axis, road, cs, lines, extra, warnings, parcels, surfaces);
@@ -254,7 +255,7 @@ public static class RoadGenerator
                 {
                     var attr = slot.Attr;
                     var sign = slot.Side == Side.Left ? 1.0 : -1.0;
-                    var center = slot.InnerOffset + (slot.Width * (sign / 2));
+                    var center = PiecewiseLinear.Parallel(slot.InnerOffset, slot.Width * (sign / 2)); // посередине и на наклонных участках
                     foreach (var (offset, layer, role) in InnerLines(slot, attr, center, sign))
                     {
                         pieces.Add(new Piece(a, b, offset, slot, slot, layer, role));
@@ -291,7 +292,7 @@ public static class RoadGenerator
                 break;
 
             case ElementType.Bike when attr.Element.Bidirectional:
-                yield return (center + PiecewiseLinear.Constant(attr.CenterShift * sign), OutputLayer.Bike, Roles.BikeCenter);
+                yield return (center, OutputLayer.Bike, Roles.BikeCenter);
                 break;
         }
     }

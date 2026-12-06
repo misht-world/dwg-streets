@@ -157,13 +157,19 @@ public class AttachedTests
     }
 
     [Fact]
-    public void BikeBufferTowardsSidewalkAndTooCloseWarning()
+    public void BikeCenterLineIsCentredAndTooCloseWarning()
     {
         var street = StreetTemplates.NewStreet("s", "", StreetSnapshotTests.DefaultTemplate());
         var cs = CrossSection.Build(street, 200);
-        var bike = cs.Right.Single(s => s.Type == ElementType.Bike);
-        Assert.Equal(-GapFill.BikeBuffer / 2, bike.Attr.CenterShift); // тротуар снаружи — осевая к проезжей части
         Assert.Empty(cs.Warnings);
+
+        // Осевая разметка — посередине 2,5 м (1,25 + 1,25), там же ось элемента.
+        var g = RoadGenerator.Generate(new Path2(new Segment[] { new LineSeg(new Vec2(0, 0), new Vec2(200, 0)) }), street);
+        var bike = cs.Right.Single(s => s.Type == ElementType.Bike);
+        var middle = (bike.InnerOffset.At(100) + bike.OuterOffset.At(100)) / 2;
+        Assert.Contains(g.Curves, c => c.Role == RoadGenerator.Roles.BikeCenter && Math.Abs(c.Path.PointAt(c.Path.ClosestParameter(new Vec2(100, middle))).Y - middle) < 1e-6);
+        var axis = ElementAxes.Build(Straight, street, street.Elements.Single(e => e.Type == ElementType.Bike && e.Side == Side.Right))!;
+        Near.Equal(middle, axis.PointAt(axis.ClosestParameter(new Vec2(100, middle))).Y);
 
         // Ось велодорожки подвинули к проезжей части: отступ 0,3 м.
         var moved = street with { Elements = street.Elements.Select(e => e.Type == ElementType.Bike ? e with { Profile = OffsetProfile.Constant(0.3 + 1.25) } : e).ToList() };

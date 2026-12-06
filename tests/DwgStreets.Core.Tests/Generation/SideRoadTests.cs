@@ -184,4 +184,26 @@ public class SideRoadTests
             Near.Equal(12, ((ArcSeg)nose.Path.Segments[2]).Radius);
         }
     }
+
+    [Fact]
+    public void BikeBendsAreConcentricAndTheCurbKeepsTheOffset()
+    {
+        // Велодорожка 0,75 м от кромки: у вогнутого угла кромки за съездом велодорожка — R 10 у кромки, остальные
+        // линии ленты — тем же центром; кромка — тем же центром R 10 − 0,75 (иначе острый угол подходит ближе 0,75).
+        var street = StreetTemplates.NewStreet("s", "", StreetSnapshotTests.DefaultTemplate());
+        street = AttachedTests.With(street, SideRoad().Create(street, Side.Right, 200, 50, 170));
+        var g = RoadGenerator.Generate(Straight, street);
+        Assert.Empty(g.Warnings);
+
+        var curbArcs = g.Curves.Where(c => c.Layer == OutputLayer.Carriageway && c.Role == RoadGenerator.Roles.Edge)
+            .SelectMany(c => c.Path.Segments).OfType<ArcSeg>().Where(a => Math.Abs(a.Radius - (DesignRadii.Bike - GapFill.MinBikeOffset)) < 1e-6).ToList();
+        Assert.Equal(2, curbArcs.Count);
+        var bikeArcs = g.Curves.Where(c => c.Layer == OutputLayer.Bike).SelectMany(c => c.Path.Segments).OfType<ArcSeg>().ToList();
+        foreach (var curb in curbArcs)
+        {
+            // Кромки и осевая велодорожки: R 10, 11,25, 12,5 — с центром дуги кромки.
+            var same = bikeArcs.Where(a => a.Center.AlmostEquals(curb.Center, 1e-6)).Select(a => Math.Round(a.Radius, 6)).OrderBy(r => r);
+            Assert.Equal(new[] { 10, 11.25, 12.5 }, same);
+        }
+    }
 }

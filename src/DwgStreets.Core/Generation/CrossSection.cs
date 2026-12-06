@@ -52,8 +52,7 @@ public sealed class Slot
 /// в основной части стороны шаблона или в <see cref="Street.Elements"/>; −1 — заполнение промежутка.
 /// <see cref="ElementId"/> — id элемента улицы.
 /// </summary>
-/// <see cref="CenterShift"/> — сдвиг осевой линии элемента от середины наружу, м (двусторонняя велодорожка с буфером).
-public sealed record SlotAttr(TemplateElement Element, Lane? Lane, int ElementIndex, string? ElementId = null, double CenterShift = 0);
+public sealed record SlotAttr(TemplateElement Element, Lane? Lane, int ElementIndex, string? ElementId = null);
 
 /// <summary>
 /// Поперечник улицы по всей длине основной оси (все расстояния — от её начала): основная часть по шаблону
@@ -141,23 +140,6 @@ public sealed class CrossSection
                 _slots[side].Add(new Slot(side, element.Type, group, PiecewiseLinear.Constant(Math.Max(0, element.Width)), new SlotAttr(element, null, i)));
             }
         }
-    }
-
-    /// <summary>
-    /// Двусторонняя велодорожка: буфер <see cref="GapFill.BikeBuffer"/> — со стороны соседнего тротуара, осевая линия
-    /// делит остальное пополам (SPEC §4: 2,5 = 1,0 + 1,0 + 0,5).
-    /// </summary>
-    private static double BikeCenterShift(List<Placed> placed, int k)
-    {
-        var e = placed[k].Element;
-        if (e.Type != ElementType.Bike || !e.Element.Bidirectional || e.Width <= GapFill.BikeBuffer)
-        {
-            return 0;
-        }
-
-        var mid = (placed[k].Span.From + placed[k].Span.To) / 2;
-        bool Sidewalk(int j) => j >= 0 && j < placed.Count && placed[j].Element.Type == ElementType.Sidewalk && placed[j].Covers(mid, mid);
-        return Sidewalk(k + 1) ? -GapFill.BikeBuffer / 2 : Sidewalk(k - 1) ? GapFill.BikeBuffer / 2 : 0;
     }
 
     /// <summary>Элемент стороны на своём участке: кромки от оси наружу (без знака).</summary>
@@ -352,7 +334,7 @@ public sealed class CrossSection
             }
 
             var width = PiecewiseLinear.Trapezoid(p.Span.From, p.Span.From, p.Span.To, p.Span.To, p.Element.Width);
-            var slot = new Slot(side, p.Element.Type, _nextGroup++, width, new SlotAttr(p.Element.Element, null, p.Index, p.Element.Id, BikeCenterShift(placed, k)))
+            var slot = new Slot(side, p.Element.Type, _nextGroup++, width, new SlotAttr(p.Element.Element, null, p.Index, p.Element.Id))
             {
                 InnerOffset = p.Inner * sign,
                 OuterOffset = p.Outer * sign,

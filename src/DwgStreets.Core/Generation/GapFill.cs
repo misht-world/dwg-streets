@@ -37,9 +37,6 @@ public static class GapFill
     /// <summary>Наименьший отступ велодорожки от кромки проезжей части, м (SPEC §4).</summary>
     public const double MinBikeOffset = 0.75;
 
-    /// <summary>Буфер двусторонней велодорожки до тротуара, м (SPEC §4: 2,5 = 1,0 + 1,0 + 0,5).</summary>
-    public const double BikeBuffer = 0.5;
-
     /// <summary>Велодорожка ближе <see cref="MinBikeOffset"/> к проезжей части (но не наезжает) — предупреждение.</summary>
     public static bool IsBikeTooClose(ElementType? inner, ElementType? outer, double width) =>
         inner == ElementType.Carriageway && outer == ElementType.Bike && width > -MinGap && width < MinBikeOffset - Tolerance.Eps;

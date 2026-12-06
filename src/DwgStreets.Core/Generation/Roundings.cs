@@ -296,9 +296,13 @@ internal static class Roundings
     /// наибольшим до <see cref="DesignRadii.BikeMin"/>, иначе предупреждение. На участках под явными дугами осей
     /// (<paramref name="explicitArcs"/>, FILLET пользователя) правило не действует — дуга главнее.
     /// </summary>
-    public static void BikeCorners(Path2 axis, List<Line> lines, List<string> warnings, IReadOnlyList<(double From, double To)>? explicitArcs = null)
+    public static IReadOnlyList<Bend> BikeCorners(Path2 axis, List<Line> lines, List<string> warnings, IReadOnlyList<(double From, double To)>? explicitArcs = null)
     {
-        foreach (var line in lines.Where(l => (l.Layer == OutputLayer.Bike && l.Role == Roles.Edge) || l.Role == Roles.BikeCenter))
+        var bikeLines = lines.Where(l => (l.Layer == OutputLayer.Bike && l.Role == Roles.Edge) || l.Role == Roles.BikeCenter).ToList();
+        var bends = ConcentricBikeBends(axis, bikeLines, explicitArcs);
+
+        // Остальные изломы (не между прямыми, без соседних линий ленты) — каждый своим радиусом.
+        foreach (var line in bikeLines)
         {
             var path = line.Path;
             var j = 1;
@@ -326,6 +330,215 @@ internal static class Roundings
             }
 
             line.Path = path;
+        }
+
+        return bends;
+    }
+
+    /// <summary>
+    /// Поворот ленты велодорожки: общий центр дуг всех её линий, направления до и после и радиусы кромок.
+    /// </summary>
+    public sealed record Bend(Vec2 Center, Vec2 In, Vec2 Out, IReadOnlyList<double> EdgeRadii);
+
+    private sealed record BikeCorner(Line Line, Vec2 Point, Vec2 In, Vec2 Out);
+
+    private static bool SameDirection(Vec2 a, Vec2 b) => Math.Abs(a.Cross(b)) < 1e-6 && a.Dot(b) > 0;
+
+    /// <summary>Соседние изломы линий одной ленты (кромки, осевая) — в пределах, м.</summary>
+    private const double BendCluster = 8;
+
+    /// <summary>
+    /// Изломы между прямыми у линий одной ленты велодорожки (кромки и осевая параллельны) скругляются концентрично:
+    /// ближайшая к центру линия — <see cref="DesignRadii.Bike"/> (не помещается — меньше, до <see cref="DesignRadii.BikeMin"/>),
+    /// остальные — тем же центром, так ширина ленты на повороте та же.
+    /// </summary>
+    private static List<Bend> ConcentricBikeBends(Path2 axis, List<Line> bikeLines, IReadOnlyList<(double From, double To)>? explicitArcs)
+    {
+        var corners = new List<BikeCorner>();
+        foreach (var line in bikeLines)
+        {
+            var segs = line.Path.Segments;
+            for (var j = 1; j < segs.Count; j++)
+            {
+                if (segs[j - 1] is not LineSeg a || segs[j] is not LineSeg b || !a.End.AlmostEquals(b.Start))
+                {
+                    continue;
+                }
+
+                var turn = Math.Abs(Math.Atan2(a.EndTangent.Cross(b.StartTangent), a.EndTangent.Dot(b.StartTangent)));
+                var x = axis.ClosestParameter(b.Start);
+                if (turn < DesignRadii.MinTurn || (explicitArcs?.Any(r => x >= r.From - ArcMargin && x <= r.To + ArcMargin) ?? false))
+                {
+                    continue;
+                }
+
+                corners.Add(new BikeCorner(line, a.End, a.EndTangent, b.StartTangent));
+            }
+        }
+
+        var bends = new List<Bend>();
+        var taken = new bool[corners.Count];
+        for (var i = 0; i < corners.Count; i++)
+        {
+            if (taken[i])
+            {
+                continue;
+            }
+
+            var cluster = new List<BikeCorner> { corners[i] };
+            taken[i] = true;
+            for (var k = i + 1; k < corners.Count; k++)
+            {
+                var c = corners[k];
+                if (!taken[k] && cluster.All(x => x.Line != c.Line) && SameDirection(c.In, corners[i].In) && SameDirection(c.Out, corners[i].Out)
+                    && c.Point.DistanceTo(corners[i].Point) <= BendCluster)
+                {
+                    cluster.Add(c);
+                    taken[k] = true;
+                }
+            }
+
+            var first = cluster[0];
+            var side = Math.Sign(first.In.Cross(first.Out));
+            var (nIn, nOut) = (first.In.PerpLeft * side, first.Out.PerpLeft * side);
+            var toCenter = (nIn + nOut) / (1 + nIn.Dot(nOut));
+            var inner = cluster.OrderByDescending(c => (c.Point - first.Point).Dot(nIn)).First();
+
+            (Path2[] Paths, Vec2 Center, double[] Radii)? Try(double r)
+            {
+                var center = inner.Point + (toCenter * r);
+                var paths = new Path2[cluster.Count];
+                var radii = new double[cluster.Count];
+                for (var n = 0; n < cluster.Count; n++)
+                {
+                    var c = cluster[n];
+                    radii[n] = (center - c.Point).Dot(nIn);
+                    var joint = Fillets.JointAt(c.Line.Path, c.Point, 1e-6);
+                    if (radii[n] <= Tolerance.Eps || joint < 1 || Fillets.Round(c.Line.Path, joint, radii[n]) is not { } rounded)
+                    {
+                        return null;
+                    }
+
+                    paths[n] = rounded;
+                }
+
+                return (paths, center, radii);
+            }
+
+            var best = Try(DesignRadii.Bike);
+            if (best is null && Try(DesignRadii.BikeMin) is { } low)
+            {
+                best = low;
+                var (lo, hi) = (DesignRadii.BikeMin, DesignRadii.Bike);
+                for (var k = 0; k < 20; k++)
+                {
+                    var mid = (lo + hi) / 2;
+                    if (Try(mid) is { } ok)
+                    {
+                        (lo, best) = (mid, ok);
+                    }
+                    else
+                    {
+                        hi = mid;
+                    }
+                }
+            }
+
+            if (best is not { } done)
+            {
+                continue; // скругляется по одной линии (ниже) или предупреждение
+            }
+
+            for (var n = 0; n < cluster.Count; n++)
+            {
+                cluster[n].Line.Path = done.Paths[n];
+            }
+
+            var edgeRadii = cluster.Select((c, n) => (c, n)).Where(t => t.c.Line.Role == Roles.Edge).Select(t => done.Radii[t.n]).ToList();
+            bends.Add(new Bend(done.Center, first.In, first.Out, edgeRadii));
+        }
+
+        return bends;
+    }
+
+    /// <summary>Наибольший промежуток между кромкой проезжей части и велодорожкой, при котором кромка следует ей, м.</summary>
+    private const double CurbBikeGap = 3;
+
+    /// <summary>
+    /// Угол кромки проезжей части у поворота велодорожки: если кромка (острый угол или её скругление) подходит к
+    /// велодорожке ближе, чем на прямых участках, угол скругляется концентрично велодорожке — с тем же отступом
+    /// (SPEC §4: 0,75 м), радиус = радиус кромки велодорожки ∓ отступ.
+    /// </summary>
+    public static void CurbsAlongBike(List<Line> lines, IReadOnlyList<Bend> bends, List<string> warnings)
+    {
+        if (bends.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var line in lines.Where(l => l.Layer == OutputLayer.Carriageway && l.Role == Roles.Edge))
+        {
+            foreach (var bend in bends)
+            {
+                var path = line.Path;
+                var segs = path.Segments;
+                for (var j = 1; j < segs.Count; j++)
+                {
+                    // Острый угол между прямыми или дуга между ними.
+                    LineSeg? a = segs[j - 1] as LineSeg;
+                    LineSeg? b = segs[j] as LineSeg;
+                    var arc = -1;
+                    if (b is null && segs[j] is ArcSeg && j + 1 < segs.Count)
+                    {
+                        (b, arc) = (segs[j + 1] as LineSeg, j);
+                    }
+
+                    if (a is null || b is null || !SameDirection(a.EndTangent, bend.In) || !SameDirection(b.StartTangent, bend.Out))
+                    {
+                        continue;
+                    }
+
+                    var side = Math.Sign(bend.In.Cross(bend.Out));
+                    var (nIn, nOut) = (bend.In.PerpLeft * side, bend.Out.PerpLeft * side);
+                    var radius = (bend.Center - a.End).Dot(nIn);
+                    if (radius <= Tolerance.Eps || Math.Abs(radius - (bend.Center - b.Start).Dot(nOut)) > 1e-6)
+                    {
+                        continue;
+                    }
+
+                    var near = bend.EdgeRadii.OrderBy(r => Math.Abs(r - radius)).FirstOrDefault();
+                    var gap = Math.Abs(near - radius);
+                    if (bend.EdgeRadii.Count == 0 || gap > CurbBikeGap)
+                    {
+                        continue;
+                    }
+
+                    // Где сейчас кромка ближе всего к дуге велодорожки.
+                    double Clearance(Vec2 p) => Math.Abs(p.DistanceTo(bend.Center) - near);
+                    var corner = a.End + (a.EndTangent * ((b.Start - a.End).Cross(b.StartTangent) / a.EndTangent.Cross(b.StartTangent)));
+                    var clearance = arc < 0
+                        ? Clearance(a.End)
+                        : Enumerable.Range(0, 21).Select(k => Clearance(segs[arc].PointAt(segs[arc].Length * k / 20))).Min();
+                    if (clearance >= gap - 1e-3)
+                    {
+                        continue;
+                    }
+
+                    var sharp = arc < 0
+                        ? path
+                        : new Path2(segs.Take(j - 1).Append(new LineSeg(a.Start, corner)).Append(new LineSeg(corner, b.End)).Concat(segs.Skip(j + 2)));
+                    if (Fillets.Round(sharp, j, radius) is { } rounded)
+                    {
+                        line.Path = rounded;
+                    }
+                    else
+                    {
+                        Warn(warnings, string.Format(CultureInfo.InvariantCulture, "Кромка у поворота велодорожки: скругление R {0:0.##} м (отступ {1:0.##} м) не помещается.", radius, gap));
+                    }
+
+                    break;
+                }
+            }
         }
     }
 
