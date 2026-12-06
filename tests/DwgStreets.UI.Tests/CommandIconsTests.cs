@@ -22,7 +22,7 @@ public class CommandIconsTests
             try
             {
                 var commands = CommandIcons.Commands.ToList();
-                Assert.Null(CommandIcons.Bitmap("SF_UNKNOWN", 32));
+                Assert.Null(CommandIcons.Bitmap("DS_UNKNOWN", 32));
                 const int cell = 48;
                 var visual = new DrawingVisual();
                 using (var dc = visual.RenderOpen())

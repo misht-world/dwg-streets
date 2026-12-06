@@ -58,18 +58,18 @@ public sealed class LayerConfig
     /// <summary>Значения по умолчанию: имена из SPEC §6; цвета и типы линий — оформление, не нормы.</summary>
     private static Dictionary<string, LayerStyle> Defaults() => new(StringComparer.Ordinal)
     {
-        [RoadKey] = new("SF_ROAD", 7, "Continuous"),
-        [nameof(OutputLayer.Carriageway)] = new("SF_CARRIAGEWAY", 7, "Continuous"),
-        [nameof(OutputLayer.Lane)] = new("SF_LANE", 8, "DASHED"),
-        [nameof(OutputLayer.LaneBus)] = new("SF_LANE_BUS", 30, "DASHED"),
-        [nameof(OutputLayer.Median)] = new("SF_MEDIAN", 3, "Continuous"),
-        [nameof(OutputLayer.Green)] = new("SF_GREEN", 3, "Continuous"),
-        [nameof(OutputLayer.Sidewalk)] = new("SF_SIDEWALK", 32, "Continuous"),
-        [nameof(OutputLayer.Bike)] = new("SF_BIKE", 1, "Continuous"),
-        [nameof(OutputLayer.Tram)] = new("SF_TRAM", 6, "Continuous"),
-        [nameof(OutputLayer.Stop)] = new("SF_STOP", 5, "Continuous"),
-        [nameof(OutputLayer.Check)] = new("SF_CHECK", 1, "Continuous"),
-        [nameof(OutputLayer.Driveway)] = new("SF_DRIVEWAY", 7, "Continuous"),
-        [nameof(OutputLayer.DrivewayCurb)] = new("SF_DRIVEWAY_CURB", 8, "Continuous"),
+        [RoadKey] = new("DS_STREET", 7, "Continuous"),
+        [nameof(OutputLayer.Carriageway)] = new("DS_CARRIAGEWAY", 7, "Continuous"),
+        [nameof(OutputLayer.Lane)] = new("DS_LANE", 8, "DASHED"),
+        [nameof(OutputLayer.LaneBus)] = new("DS_LANE_BUS", 30, "DASHED"),
+        [nameof(OutputLayer.Median)] = new("DS_MEDIAN", 3, "Continuous"),
+        [nameof(OutputLayer.Green)] = new("DS_GREEN", 3, "Continuous"),
+        [nameof(OutputLayer.Sidewalk)] = new("DS_SIDEWALK", 32, "Continuous"),
+        [nameof(OutputLayer.Bike)] = new("DS_BIKE", 1, "Continuous"),
+        [nameof(OutputLayer.Tram)] = new("DS_TRAM", 6, "Continuous"),
+        [nameof(OutputLayer.Stop)] = new("DS_STOP", 5, "Continuous"),
+        [nameof(OutputLayer.Check)] = new("DS_CHECK", 1, "Continuous"),
+        [nameof(OutputLayer.Driveway)] = new("DS_DRIVEWAY", 7, "Continuous"),
+        [nameof(OutputLayer.DrivewayCurb)] = new("DS_DRIVEWAY_CURB", 8, "Continuous"),
     };
 }

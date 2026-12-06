@@ -62,7 +62,7 @@ internal static class RoadPicker
             var road = RoadStorage.Read(tr, axis);
             if (road is null)
             {
-                ed.WriteMessage("\nЭто не ось дороги. Сначала SF_ROAD.");
+                ed.WriteMessage("\nЭто не ось дороги. Сначала DS_STREET.");
                 return null;
             }
 

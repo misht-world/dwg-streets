@@ -14,7 +14,7 @@ using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 namespace DwgStreets.Acad.Commands;
 
 /// <summary>
-/// SF_AXIS — вписание радиусов в вершины угла поворота полилинии-оси; «Отрезки» — одна кривая между двумя прямыми участками.
+/// DS_RADII — вписание радиусов в вершины угла поворота полилинии-оси; «Отрезки» — одна кривая между двумя прямыми участками.
 /// Полилиния может быть ломаной или уже скруглённой: дуги распознаются, их радиусы можно менять.
 /// Полилиния перезаписывается только по «Готово»; Esc — отмена без изменений.
 /// </summary>
@@ -29,7 +29,7 @@ public sealed class AxisCommand
     /// <summary>Радиус при самом первом вводе — из presets.json (axis.defaultRadius), если задан.</summary>
     private static double? _defaultRadius;
 
-    [CommandMethod("DWGSTREETS", "SF_AXIS", CommandFlags.Modal)]
+    [CommandMethod("DWGSTREETS", "DS_RADII", CommandFlags.Modal)]
     public void Axis()
     {
         var doc = AcApp.DocumentManager.MdiActiveDocument;

@@ -22,4 +22,4 @@ New-Item -ItemType Directory -Force $plugins | Out-Null
 if (Test-Path $target) { Remove-Item $target -Recurse -Force }
 Copy-Item $bundleSrc $target -Recurse
 Write-Host "Installed: $target"
-Write-Host 'Start AutoCAD and type SF_HELLO.'
+Write-Host 'Start AutoCAD and type DS_HELLO.'

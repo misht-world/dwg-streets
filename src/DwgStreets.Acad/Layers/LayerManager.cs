@@ -55,7 +55,7 @@ internal static class LayerManager
         }
         catch (Autodesk.AutoCAD.Runtime.Exception)
         {
-            name = "SF_INVALID_NAME";
+            name = "DS_INVALID_NAME";
         }
 
         if (table.Has(name))

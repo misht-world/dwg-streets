@@ -150,15 +150,15 @@ public class ModelJsonTests
     [Fact]
     public void LayerConfigDefaultsAndOverrides()
     {
-        Assert.Equal("SF_CARRIAGEWAY", LayerConfig.Default[OutputLayer.Carriageway].Name);
+        Assert.Equal("DS_CARRIAGEWAY", LayerConfig.Default[OutputLayer.Carriageway].Name);
         var config = LayerConfig.Parse("{\"Lane\":{\"name\":\"РАЗМЕТКА\",\"color\":2}}");
         Assert.Equal("РАЗМЕТКА", config[OutputLayer.Lane].Name);
         Assert.Equal(2, config[OutputLayer.Lane].Color);
         Assert.Equal("DASHED", config[OutputLayer.Lane].Linetype);
-        Assert.Equal("SF_ROAD", config.Road.Name);
+        Assert.Equal("DS_STREET", config.Road.Name);
         Assert.Throws<JsonException>(() => LayerConfig.Parse("{\"Lanes\":{}}"));
 
         var shipped = LayerConfig.Parse(File.ReadAllText(Path.Combine(Snapshot.RepoRoot(), "data", "layers.json")));
-        Assert.Equal("SF_TRAM", shipped[OutputLayer.Tram].Name);
+        Assert.Equal("DS_TRAM", shipped[OutputLayer.Tram].Name);
     }
 }

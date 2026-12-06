@@ -4,7 +4,7 @@ https://github.com/misht-world/dwg-streets
 INSTALL
   1. Close AutoCAD.
   2. Unzip the archive and double-click install.cmd.
-  3. Start AutoCAD and type SF_HELLO.
+  3. Start AutoCAD and type DS_HELLO.
 
   Manual install: copy the DwgStreets.bundle folder to
   %APPDATA%\Autodesk\ApplicationPlugins and unblock the files
@@ -20,7 +20,7 @@ DwgStreets — планировка улиц для AutoCAD 2021+
 УСТАНОВКА
   1. Закройте AutoCAD.
   2. Распакуйте архив и запустите install.cmd двойным щелчком.
-  3. Запустите AutoCAD и введите SF_HELLO.
+  3. Запустите AutoCAD и введите DS_HELLO.
 
   Вручную: скопируйте папку DwgStreets.bundle в
   %APPDATA%\Autodesk\ApplicationPlugins и снимите блокировку файлов

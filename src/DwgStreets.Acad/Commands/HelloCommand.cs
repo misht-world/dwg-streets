@@ -7,10 +7,10 @@ using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 
 namespace DwgStreets.Acad.Commands;
 
-/// <summary>SF_HELLO — проверка загрузки плагина и связи с Core.</summary>
+/// <summary>DS_HELLO — проверка загрузки плагина и связи с Core.</summary>
 public sealed class HelloCommand
 {
-    [CommandMethod("DWGSTREETS", "SF_HELLO", CommandFlags.Modal)]
+    [CommandMethod("DWGSTREETS", "DS_HELLO", CommandFlags.Modal)]
     public void Hello()
     {
         var editor = AcApp.DocumentManager.MdiActiveDocument?.Editor;

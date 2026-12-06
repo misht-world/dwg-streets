@@ -50,7 +50,7 @@
                 <CheckBox DockPanel.Dock="Right" Content="Симметричный" IsChecked="{Binding Symmetric}" VerticalAlignment="Center" Margin="8,0,0,0" />
                 <TextBox Text="{Binding TemplateId, UpdateSourceTrigger=PropertyChanged}" />
             </DockPanel>
-            <DockPanel Margin="0,4,0,0" ToolTip="Минимальный радиус кривых оси для этой улицы. SF_AXIS предлагает его по умолчанию и предупреждает о меньших. Пусто — не задан.">
+            <DockPanel Margin="0,4,0,0" ToolTip="Минимальный радиус кривых оси для этой улицы. DS_RADII предлагает его по умолчанию и предупреждает о меньших. Пусто — не задан.">
                 <TextBlock Text="Мин. R оси" Width="70" VerticalAlignment="Center" />
                 <StackPanel Orientation="Horizontal">
                     <TextBox Text="{Binding MinAxisRadius, UpdateSourceTrigger=PropertyChanged}" Width="70" />

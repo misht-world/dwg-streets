@@ -31,7 +31,7 @@ public sealed record RoadTemplate
     public bool Symmetric { get; init; }
 
     /// <summary>
-    /// Минимальный радиус кривых оси, м (задаёт пользователь; <c>null</c> — не задан). <c>SF_AXIS</c> предлагает его
+    /// Минимальный радиус кривых оси, м (задаёт пользователь; <c>null</c> — не задан). <c>DS_RADII</c> предлагает его
     /// по умолчанию и предупреждает о радиусах меньше.
     /// </summary>
     public double? MinAxisRadius { get; init; }

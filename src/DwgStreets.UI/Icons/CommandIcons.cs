@@ -23,11 +23,11 @@ public static class CommandIcons
 
     private static readonly Dictionary<string, Func<DrawingGroup>> Drawings = new()
     {
-        ["SF_ROAD"] = RoadIcon,
-        ["SF_PALETTE"] = PaletteIcon,
-        ["SF_REBUILD"] = RebuildIcon,
-        ["SF_AXIS"] = AxisIcon,
-        ["SF_JUNCTION"] = JunctionIcon,
+        ["DS_STREET"] = RoadIcon,
+        ["DS_PALETTE"] = PaletteIcon,
+        ["DS_REBUILD"] = RebuildIcon,
+        ["DS_RADII"] = AxisIcon,
+        ["DS_JUNCTION"] = JunctionIcon,
     };
 
     /// <summary>Команды, для которых есть значок.</summary>

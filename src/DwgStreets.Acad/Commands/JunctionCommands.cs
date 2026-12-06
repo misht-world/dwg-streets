@@ -20,14 +20,14 @@ using static DwgStreets.Acad.Commands.Prompts;
 namespace DwgStreets.Acad.Commands;
 
 /// <summary>
-/// SF_JUNCTION — перекрёсток в одном уровне: создать (улицы + радиус), изменить радиусы (общий или отдельного угла), удалить.
+/// DS_JUNCTION — перекрёсток в одном уровне: создать (улицы + радиус), изменить радиусы (общий или отдельного угла), удалить.
 /// </summary>
 public sealed class JunctionCommands
 {
     /// <summary>Как далеко от точки узла можно указать узел при правке, м.</summary>
     private const double PickDistance = 50;
 
-    [CommandMethod("DWGSTREETS", "SF_JUNCTION", CommandFlags.Modal)]
+    [CommandMethod("DWGSTREETS", "DS_JUNCTION", CommandFlags.Modal)]
     public void Junction()
     {
         var doc = AcApp.DocumentManager.MdiActiveDocument;
@@ -253,7 +253,7 @@ public sealed class JunctionCommands
 
         if (all.Count == 0)
         {
-            ed.WriteMessage("\nВ чертеже нет узлов. Создать — SF_JUNCTION → Создать.");
+            ed.WriteMessage("\nВ чертеже нет узлов. Создать — DS_JUNCTION → Создать.");
             return null;
         }
 

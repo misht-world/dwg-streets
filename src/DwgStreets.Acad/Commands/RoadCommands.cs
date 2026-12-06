@@ -13,10 +13,10 @@ using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 
 namespace DwgStreets.Acad.Commands;
 
-/// <summary>SF_ROAD — сделать полилинию осью дороги; SF_REBUILD — перестроить.</summary>
+/// <summary>DS_STREET — сделать полилинию осью дороги; DS_REBUILD — перестроить.</summary>
 public sealed class RoadCommands
 {
-    [CommandMethod("DWGSTREETS", "SF_ROAD", CommandFlags.Modal)]
+    [CommandMethod("DWGSTREETS", "DS_STREET", CommandFlags.Modal)]
     public void Road()
     {
         var doc = AcApp.DocumentManager.MdiActiveDocument;
@@ -54,7 +54,7 @@ public sealed class RoadCommands
         }
     }
 
-    [CommandMethod("DWGSTREETS", "SF_REBUILD", CommandFlags.Modal | CommandFlags.UsePickSet)]
+    [CommandMethod("DWGSTREETS", "DS_REBUILD", CommandFlags.Modal | CommandFlags.UsePickSet)]
     public void Rebuild()
     {
         var doc = AcApp.DocumentManager.MdiActiveDocument;

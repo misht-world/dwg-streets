@@ -17,5 +17,5 @@ Copy-Item $src $target -Recurse
 Get-ChildItem $target -Recurse -File | Unblock-File
 
 Write-Host "DwgStreets installed: $target"
-Write-Host 'Start AutoCAD and type SF_HELLO.'
-Write-Host 'DwgStreets установлен. Запустите AutoCAD и введите SF_HELLO.'
+Write-Host 'Start AutoCAD and type DS_HELLO.'
+Write-Host 'DwgStreets установлен. Запустите AutoCAD и введите DS_HELLO.'

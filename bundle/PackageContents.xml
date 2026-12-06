@@ -18,25 +18,17 @@
     <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R24.0" SeriesMax="R24.3" />
     <ComponentEntry AppName="DwgStreets"
                     ModuleName="./Contents/Win64/net48/DwgStreets.Acad.dll"
-                    AppDescription="Street planning: SF_* commands"
+                    AppDescription="Street planning: DS_* commands"
                     LoadOnAutoCADStartup="True">
       <Commands GroupName="DWGSTREETS">
-        <Command Global="SF_HELLO" Local="SF_HELLO" />
-        <Command Global="SF_ROAD" Local="SF_ROAD" />
-        <Command Global="SF_REBUILD" Local="SF_REBUILD" />
-        <Command Global="SF_PALETTE" Local="SF_PALETTE" />
-        <Command Global="SF_TEMPLATE" Local="SF_TEMPLATE" />
-        <Command Global="SF_AXIS" Local="SF_AXIS" />
-        <Command Global="SF_STATION" Local="SF_STATION" />
-        <Command Global="SF_REGION" Local="SF_REGION" />
-        <Command Global="SF_WIDEN" Local="SF_WIDEN" />
-        <Command Global="SF_STOP" Local="SF_STOP" />
-        <Command Global="SF_SIDEROAD" Local="SF_SIDEROAD" />
-        <Command Global="SF_DRIVEWAY" Local="SF_DRIVEWAY" />
-        <Command Global="SF_EVENTS" Local="SF_EVENTS" />
-        <Command Global="SF_JUNCTION" Local="SF_JUNCTION" />
-        <Command Global="SF_TURNLANE" Local="SF_TURNLANE" />
-        <Command Global="SF_MENU" Local="SF_MENU" />
+        <Command Global="DS_HELLO" Local="DS_HELLO" />
+        <Command Global="DS_STREET" Local="DS_STREET" />
+        <Command Global="DS_REBUILD" Local="DS_REBUILD" />
+        <Command Global="DS_PALETTE" Local="DS_PALETTE" />
+        <Command Global="DS_TEMPLATE" Local="DS_TEMPLATE" />
+        <Command Global="DS_RADII" Local="DS_RADII" />
+        <Command Global="DS_JUNCTION" Local="DS_JUNCTION" />
+        <Command Global="DS_MENU" Local="DS_MENU" />
       </Commands>
     </ComponentEntry>
   </Components>
@@ -46,25 +38,17 @@
     <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R25.0" />
     <ComponentEntry AppName="DwgStreets"
                     ModuleName="./Contents/Win64/net8/DwgStreets.Acad.dll"
-                    AppDescription="Street planning: SF_* commands"
+                    AppDescription="Street planning: DS_* commands"
                     LoadOnAutoCADStartup="True">
       <Commands GroupName="DWGSTREETS">
-        <Command Global="SF_HELLO" Local="SF_HELLO" />
-        <Command Global="SF_ROAD" Local="SF_ROAD" />
-        <Command Global="SF_REBUILD" Local="SF_REBUILD" />
-        <Command Global="SF_PALETTE" Local="SF_PALETTE" />
-        <Command Global="SF_TEMPLATE" Local="SF_TEMPLATE" />
-        <Command Global="SF_AXIS" Local="SF_AXIS" />
-        <Command Global="SF_STATION" Local="SF_STATION" />
-        <Command Global="SF_REGION" Local="SF_REGION" />
-        <Command Global="SF_WIDEN" Local="SF_WIDEN" />
-        <Command Global="SF_STOP" Local="SF_STOP" />
-        <Command Global="SF_SIDEROAD" Local="SF_SIDEROAD" />
-        <Command Global="SF_DRIVEWAY" Local="SF_DRIVEWAY" />
-        <Command Global="SF_EVENTS" Local="SF_EVENTS" />
-        <Command Global="SF_JUNCTION" Local="SF_JUNCTION" />
-        <Command Global="SF_TURNLANE" Local="SF_TURNLANE" />
-        <Command Global="SF_MENU" Local="SF_MENU" />
+        <Command Global="DS_HELLO" Local="DS_HELLO" />
+        <Command Global="DS_STREET" Local="DS_STREET" />
+        <Command Global="DS_REBUILD" Local="DS_REBUILD" />
+        <Command Global="DS_PALETTE" Local="DS_PALETTE" />
+        <Command Global="DS_TEMPLATE" Local="DS_TEMPLATE" />
+        <Command Global="DS_RADII" Local="DS_RADII" />
+        <Command Global="DS_JUNCTION" Local="DS_JUNCTION" />
+        <Command Global="DS_MENU" Local="DS_MENU" />
       </Commands>
     </ComponentEntry>
   </Components>

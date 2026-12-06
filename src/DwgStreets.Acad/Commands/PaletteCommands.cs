@@ -17,8 +17,8 @@ using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 namespace DwgStreets.Acad.Commands;
 
 /// <summary>
-/// SF_PALETTE / SF_TEMPLATE — палитра: вкладка «Шаблон». Кнопки палитры запускают служебные команды
-/// SF_PALETTE_PICK / SF_PALETTE_APPLY: так выбор объектов и запись идут
+/// DS_PALETTE / DS_TEMPLATE — палитра: вкладка «Шаблон». Кнопки палитры запускают служебные команды
+/// DS_PALETTE_PICK / DS_PALETTE_APPLY: так выбор объектов и запись идут
 /// в контексте документа и попадают в Undo.
 /// </summary>
 public sealed class PaletteCommands : IPaletteHost
@@ -29,13 +29,13 @@ public sealed class PaletteCommands : IPaletteHost
     private static ObjectId _axis = ObjectId.Null;
     private static (string Name, RoadTemplate Template)? _pending;
 
-    [CommandMethod("DWGSTREETS", "SF_PALETTE", CommandFlags.Modal | CommandFlags.UsePickSet)]
+    [CommandMethod("DWGSTREETS", "DS_PALETTE", CommandFlags.Modal | CommandFlags.UsePickSet)]
     public void Palette() => Show();
 
-    [CommandMethod("DWGSTREETS", "SF_TEMPLATE", CommandFlags.Modal | CommandFlags.UsePickSet)]
+    [CommandMethod("DWGSTREETS", "DS_TEMPLATE", CommandFlags.Modal | CommandFlags.UsePickSet)]
     public void Template() => Show();
 
-    [CommandMethod("DWGSTREETS", "SF_PALETTE_PICK", CommandFlags.Modal | CommandFlags.NoHistory)]
+    [CommandMethod("DWGSTREETS", "DS_PALETTE_PICK", CommandFlags.Modal | CommandFlags.NoHistory)]
     public void PalettePick()
     {
         var doc = AcApp.DocumentManager.MdiActiveDocument;
@@ -51,7 +51,7 @@ public sealed class PaletteCommands : IPaletteHost
         }
     }
 
-    [CommandMethod("DWGSTREETS", "SF_PALETTE_APPLY", CommandFlags.Modal | CommandFlags.NoHistory)]
+    [CommandMethod("DWGSTREETS", "DS_PALETTE_APPLY", CommandFlags.Modal | CommandFlags.NoHistory)]
     public void PaletteApply()
     {
         var doc = AcApp.DocumentManager.MdiActiveDocument;
@@ -78,12 +78,12 @@ public sealed class PaletteCommands : IPaletteHost
         }
     }
 
-    public void RequestPickRoad() => Send("_SF_PALETTE_PICK ");
+    public void RequestPickRoad() => Send("_DS_PALETTE_PICK ");
 
     public void RequestApply(string roadName, RoadTemplate template)
     {
         _pending = (roadName, template);
-        Send("_SF_PALETTE_APPLY ");
+        Send("_DS_PALETTE_APPLY ");
     }
 
     public (IReadOnlyList<RoadTemplate> Templates, IReadOnlyList<string> Errors) LoadLibrary()
