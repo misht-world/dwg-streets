@@ -79,6 +79,13 @@ public enum AttachKind
     /// движения; манёвры — по перекрёстку впереди, правка по полосам — <see cref="CrossPlacement.Maneuvers"/>.
     /// </summary>
     Arrows,
+
+    /// <summary>
+    /// Островная платформа трамвая (пользователь, 2026-12-07): прямоугольник между трамвайным полотном и проезжей
+    /// частью своей стороны; проезжая часть и всё снаружи отгибаются на ширину платформы с переходами
+    /// <see cref="StreetElement.BendLength"/> до и после неё. Профиль — как у площадки остановки (ширина по длине).
+    /// </summary>
+    TramPlatform,
 }
 
 /// <summary>Сопряжение кромок въезда с кромкой проезжей части.</summary>
@@ -171,6 +178,9 @@ public sealed record StreetElement
 
     /// <summary>Продольный присоединённый элемент (от кромки наружу, по длине).</summary>
     public bool IsAttached => Attach is not null && !IsCross;
+
+    /// <summary>Островная платформа трамвая: в основной части за полотном, а не у кромки (<see cref="AttachKind.TramPlatform"/>).</summary>
+    public bool IsIsland => Attach == AttachKind.TramPlatform;
 
     /// <summary>Поперечный элемент (въезд): положение — <see cref="Cross"/>, профиль не используется.</summary>
     public bool IsCross => Attach is AttachKind.Driveway or AttachKind.CrossSidewalk or AttachKind.BikeCrossing or AttachKind.Arrows;

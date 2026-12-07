@@ -61,6 +61,7 @@ public sealed class ElementCommands
         {
             AttachKind.ExtraLane => $"\n{template.Name}: начало полосы у кромки проезжей части (на оси другой улицы или проезда — без отгона): ",
             AttachKind.Platform => $"\n{template.Name}: начало площадки у кромки (в кармане — щёлкните в нём): ",
+            AttachKind.TramPlatform => $"\n{template.Name}: начало платформы — щёлкните на трамвайном полотне со стороны платформы: ",
             AttachKind.SideRoad => $"\n{template.Name}: начало съезда у кромки проезжей части: ",
             AttachKind.Driveway => $"\n{template.Name}: первая точка оси въезда: ",
             AttachKind.CrossSidewalk or AttachKind.BikeCrossing => $"\n{template.Name}: начало оси (по одну сторону улицы): ",

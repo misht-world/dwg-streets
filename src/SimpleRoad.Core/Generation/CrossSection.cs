@@ -86,6 +86,7 @@ public sealed class CrossSection
         foreach (var side in new[] { Side.Left, Side.Right })
         {
             cs.BuildCore(street.Template, side);
+            cs.AddIslands(street, side);
             cs.Finish(side);
             cs.AddElements(street, side);
         }
@@ -142,6 +143,41 @@ public sealed class CrossSection
         }
     }
 
+    /// <summary>
+    /// Островные платформы трамвая стороны: за последним трамвайным полотном основной части — платформа и клинья
+    /// отгиба (разделительная) до и после неё; всё дальше от оси сдвигается на их ширину.
+    /// </summary>
+    private void AddIslands(Street street, Side side)
+    {
+        var list = _slots[side];
+        var at = list.FindLastIndex(x => x.Type == ElementType.TramBed) + 1;
+        for (var i = 0; i < street.Elements.Count; i++)
+        {
+            var e = street.Elements[i];
+            if (e.Side != side || !e.IsIsland)
+            {
+                continue;
+            }
+
+            if (at == 0)
+            {
+                _warnings.Add(Invariant($"Платформа {e.Id}: на этой стороне нет трамвайного полотна — не построена."));
+                continue;
+            }
+
+            var platform = Attached.Width(e, Length);
+            if (platform.IsZero)
+            {
+                _warnings.Add(Invariant($"Элемент {e.Id} за пределами основной оси — не построен."));
+                continue;
+            }
+
+            var wedges = (Attached.IslandBend(e, Length) - platform).ClampNonNegative();
+            list.Insert(at++, new Slot(side, e.Type, _nextGroup++, platform, new SlotAttr(e.Element, null, i, e.Id)));
+            list.Insert(at++, new Slot(side, ElementType.Median, _nextGroup++, wedges, new SlotAttr(TemplateElement.Of(ElementType.Median, 0), null, i, e.Id)));
+        }
+    }
+
     /// <summary>Элемент стороны на своём участке: кромки от оси наружу (без знака).</summary>
     private sealed record Placed(StreetElement Element, int Index, ProfileSpan Span, PiecewiseLinear Inner, PiecewiseLinear Outer)
     {
@@ -167,7 +203,7 @@ public sealed class CrossSection
         for (var i = 0; i < street.Elements.Count; i++)
         {
             var e = street.Elements[i];
-            if (e.Side != side || !e.IsAttached)
+            if (e.Side != side || !e.IsAttached || e.IsIsland)
             {
                 continue;
             }

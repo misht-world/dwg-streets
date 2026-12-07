@@ -110,11 +110,13 @@ public static class ElementAxes
     /// ширина нижележащих присоединённых плюс доля своей ширины (<see cref="StreetElement.OutwardFraction"/>).
     /// </summary>
     private static PiecewiseLinear FromEdge(Street street, StreetElement element, ProfileSpan span, double length) =>
-        element.Attach == AttachKind.SideRoad
-            ? PiecewiseLinear.Parallel(Attached.Below(street, element, length) + span.Offset, PiecewiseLinear.Constant(element.AxisShift))
+        element.IsIsland
+            ? Attached.IslandBase(street, element, length) + (span.Offset * element.OutwardFraction)
+            : element.Attach == AttachKind.SideRoad
+            ? PiecewiseLinear.Parallel(Attached.Below(street, element, length) + Attached.Island(street, element.Side, length) + span.Offset, PiecewiseLinear.Constant(element.AxisShift))
             : element.IsAttached
-            ? Attached.Below(street, element, length) + (span.Offset * element.OutwardFraction) + PiecewiseLinear.Constant(element.AxisShift)
-            : PiecewiseLinear.Parallel(Attached.Displacement(street, element.Side, length), span.Offset);
+            ? Attached.Below(street, element, length) + Attached.Island(street, element.Side, length) + (span.Offset * element.OutwardFraction) + PiecewiseLinear.Constant(element.AxisShift)
+            : PiecewiseLinear.Parallel(Attached.Shift(street, element.Side, length), span.Offset);
 
     /// <summary>Оси всех элементов улицы (id элемента → путь).</summary>
     public static IReadOnlyDictionary<string, Path2> BuildAll(Path2 main, Street street)
@@ -219,11 +221,13 @@ public static class ElementAxes
         if (!element.IsAttached)
         {
             // Смещение оси — по нормали к сдвигу соседей (обратное к построению по профилю).
-            var shift = Attached.Displacement(street, element.Side, length);
+            var shift = Attached.Shift(street, element.Side, length);
             return OffsetProfile.FromSamples(samples.Select(p => new ProfilePoint(p.S, PiecewiseLinear.ParallelDistance(shift, p.S, (p.Offset - edge) * sign))), length, tolerance);
         }
 
-        var below = Attached.Below(street, element, length);
+        var below = element.IsIsland
+            ? Attached.IslandBase(street, element, length)
+            : Attached.Below(street, element, length) + Attached.Island(street, element.Side, length);
         if (element.Attach == AttachKind.SideRoad)
         {
             // Ось проезда — параллель внешней кромки внутрь на половину ширины: кромка — параллель оси наружу.

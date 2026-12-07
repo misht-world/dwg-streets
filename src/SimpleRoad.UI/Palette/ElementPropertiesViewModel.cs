@@ -28,6 +28,8 @@ public sealed record ElementTile(ElementTemplate Template)
         ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, островок {2:0.##} м, отворот {3:0}°\nЩелчок — две точки у кромки: начало съезда и конец въезда; тротуар и велодорожка огибают", Template.Name, Template.Width, Template.Island, 180 - Template.TurnoutAngle)
         : Template.Kind == AttachKind.ExtraLane
         ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, отгоны {2:0.#} / {3:0.#} м (галочки ниже)\nЩелчок — две точки у кромки: начало и конец; точка на оси другой улицы или бокового проезда — без отгона", Template.Name, Template.Width, Template.TaperIn, Template.TaperOut)
+        : Template.Kind == AttachKind.TramPlatform
+        ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} × {2:0.#} м между трамвайным полотном и проезжей частью; проезжая часть и всё снаружи отгибаются (переходы {3:0.#} м)\nЩелчок — на полотне со стороны платформы: её начало по ходу движения", Template.Name, Template.Width, Template.Length ?? 0, Template.BendLength)
         : Template.Kind == AttachKind.Platform
         ? string.Format(CultureInfo.InvariantCulture, "{0} остановки: {1:0.##} × {2:0.#} м, тротуар и велодорожка огибают\nЩелчок — точка у кромки: начало площадки (в кармане — встанет на стоянку)", Template.Name, Template.Width, Template.Length ?? 0)
         : string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, {2:0.#} / {3:0.#} / {4:0.#} м\nЩелчок — точка у кромки: начало заезда", Template.Name, Template.Width, Template.TaperIn, Template.Length ?? 0, Template.TaperOut);
@@ -105,12 +107,14 @@ public sealed class ElementPropertiesViewModel : Observable
             AttachKind.CrossSidewalk => "Поперечный тротуар",
             AttachKind.BikeCrossing => "Велопереезд",
             AttachKind.Arrows => "Стрелки манёвров",
+            AttachKind.TramPlatform => "Платформа трамвая",
             _ => Labels.Of(_element.Type),
         },
         _element.Id,
         _element.Side == Side.Left ? "слева" : "справа");
 
-    public bool IsAttached => _element.IsAttached;
+    /// <summary>Присоединённый элемент с выбором соседей (островной платформе соседи не нужны: отгибается всё).</summary>
+    public bool IsAttached => _element.IsAttached && !_element.IsIsland;
 
     /// <summary>Поперечный элемент (въезд): своя ось по центру, вместо «Ось» и «Соседи» — углы и граница.</summary>
     public bool IsCross => _element.IsCross;

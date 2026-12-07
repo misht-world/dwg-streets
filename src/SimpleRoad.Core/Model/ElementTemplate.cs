@@ -123,7 +123,7 @@ public sealed record ElementTemplate(
             throw new JsonException($"Шаблон элемента {t.Id}: ширина и длины должны быть больше 0.");
         }
 
-        if (t.Kind is AttachKind.Pocket or AttachKind.Platform && t.Length is null)
+        if (t.Kind is AttachKind.Pocket or AttachKind.Platform or AttachKind.TramPlatform && t.Length is null)
         {
             throw new JsonException($"Шаблон элемента {t.Id}: нужна длина (length).");
         }
@@ -233,6 +233,20 @@ public sealed record ElementTemplate(
 
             points = new List<ProfilePoint> { new(a, tin > 0 ? 0 : w), new(a + tin, w), new(b - tout, w), new(b, tout > 0 ? 0 : w) };
         }
+        else if (Kind == AttachKind.TramPlatform)
+        {
+            // Островная платформа: от щелчка по движению своей стороны; с переходами отгиба — в пределах улицы.
+            var dir = side == Side.Right ? 1.0 : -1.0;
+            var full = Length ?? 0;
+            var (a, b) = dir > 0 ? (s0, s0 + full) : (s0 - full, s0);
+            var bend = Math.Max(0, BendLength);
+            if (a - bend < -Tolerance.Eps || b + bend > length + Tolerance.Eps)
+            {
+                throw new GeometryException($"{Name} длиной {full:0.#} м с отгибами по {bend:0.#} м не помещается до конца улицы.");
+            }
+
+            points = new List<ProfilePoint> { new(a, w), new(b, w) };
+        }
         else if (Kind == AttachKind.Platform)
         {
             // В кармане — на его стоянку (участок полной ширины); иначе от щелчка по движению своей стороны.
@@ -260,7 +274,7 @@ public sealed record ElementTemplate(
         }
 
         var distinct = points.GroupBy(p => Math.Round(p.S, 9)).Select(g => g.First()).ToList();
-        var element = Kind == AttachKind.Platform ? TemplateElement.Of(ElementType.Sidewalk, w) : TemplateElement.Carriageway(new Lane(w, Usage));
+        var element = Kind is AttachKind.Platform or AttachKind.TramPlatform ? TemplateElement.Of(ElementType.Sidewalk, w) : TemplateElement.Carriageway(new Lane(w, Usage));
         return new StreetElement(StreetTemplates.NextId(street.Elements, side), side, element, new OffsetProfile(distinct, fromStart, toEnd))
         {
             Attach = Kind,

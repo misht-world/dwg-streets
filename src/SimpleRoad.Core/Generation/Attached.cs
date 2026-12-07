@@ -30,7 +30,56 @@ public static class Attached
 
     /// <summary>Суммарная ширина присоединённых элементов стороны, лежащих ближе к оси, чем <paramref name="e"/>.</summary>
     public static PiecewiseLinear Below(Street street, StreetElement e, double length) =>
-        PiecewiseLinear.Sum(street.Elements.TakeWhile(x => x.Id != e.Id).Where(x => x.IsAttached && x.Side == e.Side).Select(x => Width(x, length)));
+        PiecewiseLinear.Sum(street.Elements.TakeWhile(x => x.Id != e.Id).Where(x => x.IsAttached && !x.IsIsland && x.Side == e.Side).Select(x => Width(x, length)));
+
+    /// <summary>
+    /// Отгиб основной кромки островными платформами трамвая стороны: на участке платформы — её ширина, переходы — по
+    /// <see cref="StreetElement.BendLength"/>. Кромка проезжей части и всё снаружи сдвигаются на него.
+    /// </summary>
+    public static PiecewiseLinear Island(Street street, Side side, double length) =>
+        PiecewiseLinear.Sum(street.Elements.Where(x => x.IsIsland && x.Side == side).Select(x => IslandBend(x, length)));
+
+    /// <summary>Отгиб одной платформы: трапеция с переходами <see cref="StreetElement.BendLength"/>.</summary>
+    internal static PiecewiseLinear IslandBend(StreetElement e, double length)
+    {
+        if (e.Profile.On(length) is not { } span)
+        {
+            return PiecewiseLinear.Zero;
+        }
+
+        var bend = Math.Max(0, e.BendLength);
+        var w = Math.Max(0, span.Offset.At((span.From + span.To) / 2));
+        return PiecewiseLinear.Trapezoid(span.From - bend, span.From, span.To, span.To + bend, w);
+    }
+
+    /// <summary>
+    /// Внутренняя кромка островной платформы от основной кромки по шаблону (без знака, внутрь — минус): наружная
+    /// кромка последнего трамвайного полотна стороны плюс платформы, стоящие раньше в списке.
+    /// </summary>
+    public static PiecewiseLinear IslandBase(Street street, StreetElement e, double length)
+    {
+        var core = StreetTemplates.CoreOf(street.Template, e.Side);
+        var bed = -1;
+        for (var i = 0; i < core.Count; i++)
+        {
+            if (core[i].Type == ElementType.TramBed)
+            {
+                bed = i;
+            }
+        }
+
+        var bedOuter = core.Take(bed + 1).Sum(x => x.TotalWidth);
+        var before = PiecewiseLinear.Sum(street.Elements.TakeWhile(x => x.Id != e.Id).Where(x => x.IsIsland && x.Side == e.Side).Select(x => Width(x, length)));
+        return PiecewiseLinear.Constant(bedOuter - StreetTemplates.EdgeOf(street.Template, e.Side)) + before;
+    }
+
+    /// <summary>Сдвиг элементов снаружи от основной кромки по шаблону: присоединённые и отгиб островными платформами.</summary>
+    public static PiecewiseLinear Shift(Street street, Side side, double length)
+    {
+        var island = Island(street, side, length);
+        var displacement = Displacement(street, side, length);
+        return island.IsZero ? displacement : displacement + island;
+    }
 
     /// <summary>
     /// Сдвиг внешних элементов стороны: суммарная ширина присоединённых элементов с соседями «сдвигать» плюс отход
@@ -38,9 +87,9 @@ public static class Attached
     /// </summary>
     public static PiecewiseLinear Displacement(Street street, Side side, double length)
     {
-        var push = PiecewiseLinear.Sum(street.Elements.Where(x => x.IsAttached && x.Side == side && x.Neighbors == NeighborMode.Displace).Select(x => Width(x, length)));
+        var push = PiecewiseLinear.Sum(street.Elements.Where(x => x.IsAttached && !x.IsIsland && x.Side == side && x.Neighbors == NeighborMode.Displace).Select(x => Width(x, length)));
         var wrap = PiecewiseLinear.Zero;
-        foreach (var e in street.Elements.Where(x => x.IsAttached && x.Side == side && x.Neighbors == NeighborMode.Wrap))
+        foreach (var e in street.Elements.Where(x => x.IsAttached && !x.IsIsland && x.Side == side && x.Neighbors == NeighborMode.Wrap))
         {
             if (e.Profile.On(length) is not { } span)
             {
@@ -66,7 +115,7 @@ public static class Attached
                 // Площадка на кармане (или другом присоединённом под ней) — обход всей остановки: от начала заезда
                 // до конца выезда, за остановкой — ровно.
                 var (from, to) = (span.From, span.To);
-                foreach (var x in street.Elements.TakeWhile(x => x.Id != e.Id).Where(x => x.IsAttached && x.Side == side))
+                foreach (var x in street.Elements.TakeWhile(x => x.Id != e.Id).Where(x => x.IsAttached && !x.IsIsland && x.Side == side))
                 {
                     if (x.Profile.On(length) is { } under && under.From < span.To - Tolerance.Eps && under.To > span.From + Tolerance.Eps)
                     {

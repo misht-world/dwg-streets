@@ -114,6 +114,17 @@ public class StreetSnapshotTests
     }
 
     [Fact]
+    public void TramIslandPlatforms()
+    {
+        // Трамвай по центру: островные платформы 4 × 20 м — справа с 50 м, слева (по своему ходу) с 150 м; проезжая
+        // часть, газон, велодорожка и тротуар отгибаются на 4 м (переходы по 15 м).
+        var street = StreetTemplates.NewStreet("s", "", TramTests.TramTemplate());
+        street = ElementEdits.Add(Straight, street, TramPlatformTests.Platform(), new Vec2(50, -3)).Street;
+        street = ElementEdits.Add(Straight, street, TramPlatformTests.Platform(), new Vec2(150, 3)).Street;
+        Snapshot.Match("street_tram_platform", RoadSnapshotTests.Render("Островные платформы трамвая 4 × 20 м: проезжая часть и всё снаружи отгибаются (переходы 15 м)", Straight, street, elementAxes: true));
+    }
+
+    [Fact]
     public void StopPlatforms()
     {
         var street = StreetTemplates.NewStreet("s", "", DefaultTemplate());
