@@ -38,6 +38,9 @@ public sealed class PaletteCommands : IPaletteHost
     /// <summary>Элемент, ось которого выбрана в палитре; <c>null</c> — выбрана основная ось.</summary>
     private static string? _elementId;
 
+    /// <summary>Чертежи, за выбором в которых следит палитра.</summary>
+    private static readonly HashSet<Autodesk.AutoCAD.ApplicationServices.Document> Followed = new();
+
     [CommandMethod("SIMPLEROAD", "SR_PALETTE", CommandFlags.Modal | CommandFlags.UsePickSet)]
     public void Palette() => Show();
 
@@ -219,6 +222,14 @@ public sealed class PaletteCommands : IPaletteHost
                 MinimumSize = new System.Drawing.Size(340, 500),
             };
             _palette.AddVisual("Улицы", new PaletteView { DataContext = _vm });
+            foreach (Autodesk.AutoCAD.ApplicationServices.Document d in AcApp.DocumentManager)
+            {
+                Follow(d);
+            }
+
+            AcApp.DocumentManager.DocumentCreated += (_, e) => Follow(e.Document);
+            AcApp.DocumentManager.DocumentToBeDestroyed += (_, e) => Followed.Remove(e.Document);
+            AcApp.DocumentManager.DocumentActivated += (_, e) => SelectionChanged(e.Document);
         }
 
         _palette.Visible = true;
@@ -238,6 +249,63 @@ public sealed class PaletteCommands : IPaletteHost
             }
         }
     }
+
+    /// <summary>Палитра следит за выбором в чертеже <paramref name="doc"/> (docs/palette-plan.md, П1).</summary>
+    private static void Follow(Autodesk.AutoCAD.ApplicationServices.Document doc)
+    {
+        if (Followed.Add(doc))
+        {
+            doc.ImpliedSelectionChanged += (_, _) => SelectionChanged(doc);
+        }
+    }
+
+    /// <summary>
+    /// Выбор в чертеже изменился (вне команд): выделена ось улицы или её элемента — палитра показывает её; выделение
+    /// снято — библиотеку. Выделены только другие объекты — палитра не меняется.
+    /// </summary>
+    private static void SelectionChanged(Autodesk.AutoCAD.ApplicationServices.Document doc)
+    {
+        if (_palette is not { Visible: true } || _vm is null || doc != AcApp.DocumentManager.MdiActiveDocument || !string.IsNullOrEmpty(doc.CommandInProgress))
+        {
+            return;
+        }
+
+        var implied = doc.Editor.SelectImplied();
+        if (implied.Status != PromptStatus.OK || implied.Value.Count == 0)
+        {
+            if (!_axis.IsNull)
+            {
+                _axis = ObjectId.Null;
+                _elementId = null;
+                _vm.ClearSelection();
+            }
+
+            return;
+        }
+
+        var found = ObjectId.Null;
+        using (var tr = doc.Database.TransactionManager.StartOpenCloseTransaction())
+        {
+            foreach (var id in implied.Value.GetObjectIds().Take(50))
+            {
+                if (tr.GetObject(id, OpenMode.ForRead) is Polyline pl && (AxisTag.Read(pl) is not null || StreetStorage.HasRoad(tr, pl)))
+                {
+                    found = id;
+                    break;
+                }
+            }
+
+            tr.Commit();
+        }
+
+        if (!found.IsNull)
+        {
+            LoadAxis(found);
+        }
+    }
+
+    /// <summary>Палитра вернулась от элемента к улице.</summary>
+    public void ShowStreet() => _elementId = null;
 
     /// <summary>Модель дороги изменена не из палитры (ручками) — обновить палитру, если в ней эта ось.</summary>
     internal static void RoadChanged(ObjectId axisId)

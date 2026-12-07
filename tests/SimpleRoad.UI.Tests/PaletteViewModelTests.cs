@@ -77,6 +77,64 @@ public class PaletteViewModelTests
     }
 
     [Fact]
+    public void PaletteShowsWhatIsSelected()
+    {
+        // Ничего не выбрано — библиотека раскрыта, подсказка — что делать.
+        var host = new FakeHost();
+        var vm = new PaletteViewModel(host);
+        Assert.Equal(PaletteMode.Library, vm.Mode);
+        Assert.True(vm.LibraryExpanded);
+        Assert.Contains("Выберите ось улицы", vm.Hint);
+
+        // Улица — библиотека свёрнута вниз.
+        var street = StreetTemplates.NewStreet("s", "ул. Новая", host.Templates[1]);
+        var lane = host.Elements[0].Create(street, Side.Right, 200, 50, 150);
+        street = street with { Elements = street.Elements.Append(lane).ToList() };
+        vm.LoadRoad("Ось 2A3F", street);
+        Assert.Equal(PaletteMode.Street, vm.Mode);
+        Assert.False(vm.LibraryExpanded);
+        Assert.Contains("Добавить", vm.Hint);
+
+        // Сообщение о действии — вместо подсказки, пока не сброшено.
+        vm.Status = "Щёлкните у кромки";
+        Assert.Equal("Щёлкните у кромки", vm.Hint);
+        vm.Status = string.Empty;
+        Assert.Contains("Добавить", vm.Hint);
+
+        // Ось элемента — путь «улица › элемент», назад — к улице (host помнит, что элемент больше не выбран).
+        vm.LoadRoad("Ось 2A3F", street, lane.Id);
+        Assert.Equal(PaletteMode.Element, vm.Mode);
+        Assert.Contains("ручками", vm.Hint);
+        vm.BackToStreetCommand.Execute(null);
+        Assert.Equal(PaletteMode.Street, vm.Mode);
+        Assert.Equal(1, host.StreetRequests);
+        Assert.False(vm.BackToStreetCommand.CanExecute(null));
+
+        // Выбор снят — снова библиотека, раскрытая.
+        vm.ClearSelection();
+        Assert.Equal(PaletteMode.Library, vm.Mode);
+        Assert.False(vm.HasStreet);
+        Assert.True(vm.LibraryExpanded);
+    }
+
+    [Fact]
+    public void LibraryOpensTheDefaultSectionAndSearches()
+    {
+        var vm = new PaletteViewModel(new FakeHost { DefaultId = "two" });
+        Assert.Equal(new[] { false, true, false }, vm.Sections.Select(s => s.IsExpanded));
+
+        // Поиск — только разделы с найденным, раскрытые; без учёта регистра.
+        vm.LibraryFilter = "четыре";
+        var found = Assert.Single(vm.Sections);
+        Assert.Equal("Магистральные", found.Name);
+        Assert.True(found.IsExpanded);
+        vm.LibraryFilter = "нет такого";
+        Assert.Empty(vm.Sections);
+        vm.LibraryFilter = string.Empty;
+        Assert.Equal(3, vm.Sections.Count);
+    }
+
+    [Fact]
     public void LineWithoutStreet()
     {
         var host = new FakeHost();
@@ -85,6 +143,8 @@ public class PaletteViewModelTests
         Assert.False(vm.HasStreet);
         Assert.False(vm.EditStreetCommand.CanExecute(null));
         Assert.Contains("не улица", vm.AxisInfo);
+        Assert.Equal(PaletteMode.Library, vm.Mode);
+        Assert.Contains("не улица", vm.Hint);
         vm.PickRoadCommand.Execute(null);
         Assert.Equal(1, host.PickRequests);
     }

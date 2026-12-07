@@ -40,6 +40,10 @@ internal sealed class FakeHost : IPaletteHost
 
     public void RequestPickRoad() => PickRequests++;
 
+    public int StreetRequests { get; private set; }
+
+    public void ShowStreet() => StreetRequests++;
+
     public void RequestApplyToLines(RoadTemplate template, string? section) => AppliedToLines = (template, section);
 
     public void RequestApply(string roadName, RoadTemplate template) => Applied = (roadName, template);

@@ -50,6 +50,9 @@ public interface IPaletteHost
     /// </summary>
     void RequestAddElement(ElementTemplate template, bool taperFirst = true, bool taperSecond = true);
 
+    /// <summary>Палитра вернулась от элемента к его улице («‹ улица»): дальше показывать улицу без элемента.</summary>
+    void ShowStreet();
+
     /// <summary>Изменить элемент <paramref name="elementId"/> выбранной улицы и перестроить.</summary>
     void RequestEditElement(string elementId, Func<Street, Street> change);
 }

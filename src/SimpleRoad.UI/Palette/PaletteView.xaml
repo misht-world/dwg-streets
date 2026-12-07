@@ -21,44 +21,81 @@
         </Style>
     </UserControl.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="10">
-
-            <!-- Выбранная улица -->
-            <TextBlock Text="Улица" Style="{StaticResource Header}" Margin="0,0,0,4" />
+    <DockPanel>
+        <!-- Строка подсказки: всегда сверху, не уезжает при прокрутке -->
+        <Border DockPanel.Dock="Top" Background="#E8F1FB" BorderBrush="#B5D4F4" BorderThickness="0,0,0,1" Padding="10,6">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Выбрать…" Command="{Binding PickRoadCommand}" Margin="4,0,0,0"
-                        ToolTip="Щёлкните ось улицы, ось её элемента или план" />
-                <TextBlock Text="{Binding AxisInfo}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="#555" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" Command="{Binding PickRoadCommand}" Margin="6,0,0,0"
+                        VerticalAlignment="Top" ToolTip="Выбрать улицу в чертеже (ось улицы или её элемента)">
+                    <TextBlock Text="⌖" FontSize="15" Foreground="#185FA5" />
+                </Button>
+                <TextBlock Text="{Binding Hint}" TextWrapping="Wrap" Foreground="#0C447C" />
             </DockPanel>
-            <StackPanel Visibility="{Binding HasStreet, Converter={StaticResource Visible}}">
-                <DockPanel Margin="0,4,0,0">
-                    <TextBlock Text="Название" Width="70" VerticalAlignment="Center" />
-                    <TextBox Text="{Binding RoadName, UpdateSourceTrigger=LostFocus}" Padding="2,1" />
-                </DockPanel>
-                <Border Margin="0,6,0,0" BorderBrush="#BBB" BorderThickness="1" Background="White" HorizontalAlignment="Left">
-                    <ItemsControl ItemsSource="{Binding StreetPreview}" Height="24">
+        </Border>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="10">
+
+                <!-- Путь «улица › элемент»: щелчок по улице — назад к ней -->
+                <WrapPanel Visibility="{Binding IsElementMode, Converter={StaticResource Visible}}">
+                    <Button Style="{StaticResource Flat}" Command="{Binding BackToStreetCommand}" ToolTip="Назад к улице">
+                        <TextBlock Foreground="#185FA5"><Run Text="‹ " /><Run Text="{Binding RoadName, Mode=OneWay}" /></TextBlock>
+                    </Button>
+                    <TextBlock Text=" › " Foreground="#888" />
+                    <TextBlock Text="{Binding Element.Title}" Foreground="#555" />
+                </WrapPanel>
+
+                <!-- Выбранная улица -->
+                <StackPanel Visibility="{Binding IsStreetMode, Converter={StaticResource Visible}}">
+                    <TextBox Text="{Binding RoadName, UpdateSourceTrigger=LostFocus}" Padding="2,1" FontSize="14" FontWeight="SemiBold"
+                             BorderThickness="0,0,0,1" Background="Transparent" ToolTip="Название улицы — можно изменить" />
+                    <Border Margin="0,6,0,0" BorderBrush="#BBB" BorderThickness="1" Background="White" HorizontalAlignment="Left">
+                        <ItemsControl ItemsSource="{Binding StreetPreview}" Height="24">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Width="{Binding Width}" Background="{Binding Color}" ToolTip="{Binding Label}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                    <DockPanel Margin="0,4,0,0">
+                        <Button DockPanel.Dock="Right" Content="Поперечник…" Command="{Binding EditStreetCommand}" Margin="4,0,0,0" />
+                        <TextBlock Text="{Binding StreetTemplateInfo}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="#555"
+                                   ToolTip="{Binding AxisInfo}" />
+                    </DockPanel>
+
+                    <!-- Добавить на улицу -->
+                    <TextBlock Text="Добавить" Style="{StaticResource Header}" Margin="0,14,0,2" />
+                    <ItemsControl ItemsSource="{Binding ElementTiles}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" />
+                                <WrapPanel />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Width="{Binding Width}" Background="{Binding Color}" ToolTip="{Binding Label}" />
+                                <Button Margin="2" Padding="10,4" Content="{Binding Name}" ToolTip="{Binding Tip}"
+                                        Command="{Binding DataContext.AddElementCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                </Border>
-                <DockPanel Margin="0,4,0,0">
-                    <Button DockPanel.Dock="Right" Content="Изменить поперечник…" Command="{Binding EditStreetCommand}" Margin="4,0,0,0" />
-                    <TextBlock Text="{Binding StreetTemplateInfo}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="#555" />
-                </DockPanel>
-            </StackPanel>
+                    <WrapPanel Margin="2,4,0,0">
+                        <CheckBox Content="Отгон в начале" IsChecked="{Binding TaperFirst}" Margin="0,0,12,0"
+                                  ToolTip="Доп. полоса: отгон у первой точки. Снять — полоса начинается сразу полной ширины" />
+                        <CheckBox Content="Отгон в конце" IsChecked="{Binding TaperSecond}"
+                                  ToolTip="Доп. полоса: отгон (возврат) у второй точки. Снять — полоса обрывается полной шириной. На оси другой улицы или бокового проезда отгона нет без галочки" />
+                    </WrapPanel>
+                </StackPanel>
 
             <!-- Выбранный элемент (выбрана его ось) -->
-            <Border Margin="0,8,0,0" Padding="6" Background="White" BorderBrush="#DDD" BorderThickness="1"
-                    Visibility="{Binding HasElement, Converter={StaticResource Visible}}">
+            <Border Margin="0,6,0,0" Padding="6" Background="White" BorderBrush="#DDD" BorderThickness="1"
+                    Visibility="{Binding IsElementMode, Converter={StaticResource Visible}}">
                 <StackPanel DataContext="{Binding Element}">
                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="#34495E" />
                     <DockPanel Margin="0,4,0,0" Visibility="{Binding IsLongitudinal, Converter={StaticResource Visible}}">
@@ -149,128 +186,122 @@
                 </StackPanel>
             </Border>
 
-            <!-- Элементы: доп. полоса, карман -->
-            <TextBlock Text="Элементы" Style="{StaticResource Header}" Margin="0,14,0,2" />
-            <TextBlock Text="Щелчок — затем точки в чертеже у кромки проезжей части. Свойства — выберите ось элемента."
-                       Foreground="#888" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,2" />
-            <ItemsControl ItemsSource="{Binding ElementTiles}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Button Margin="2" Padding="10,4" Content="{Binding Name}" ToolTip="{Binding Tip}"
-                                Command="{Binding DataContext.AddElementCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                CommandParameter="{Binding}" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <WrapPanel Margin="2,4,0,0">
-                <CheckBox Content="Отгон в начале" IsChecked="{Binding TaperFirst}" Margin="0,0,12,0"
-                          ToolTip="Доп. полоса: отгон у первой точки. Снять — полоса начинается сразу полной ширины" />
-                <CheckBox Content="Отгон в конце" IsChecked="{Binding TaperSecond}"
-                          ToolTip="Доп. полоса: отгон (возврат) у второй точки. Снять — полоса обрывается полной шириной. На оси другой улицы или бокового проезда отгона нет без галочки" />
-            </WrapPanel>
-
-            <!-- Библиотека -->
-            <DockPanel Margin="0,14,0,0">
-                <Button DockPanel.Dock="Right" Content="⟳" Command="{Binding RefreshLibraryCommand}" ToolTip="Перечитать библиотеку" />
-                <TextBlock Text="Библиотека" FontWeight="SemiBold" Foreground="#34495E" VerticalAlignment="Center" />
-            </DockPanel>
-            <TextBlock Text="Щелчок по шаблону — выбрать линии, они станут улицами. ⧉ — копия для изменения. ☆ — шаблон для SR_STREET."
-                       Foreground="#888" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,2" />
-            <ItemsControl ItemsSource="{Binding Sections}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Expander IsExpanded="True" Margin="0,4,0,0">
-                            <Expander.Header>
-                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="#34495E" TextWrapping="Wrap" />
-                            </Expander.Header>
-                            <StackPanel>
-                                <TextBlock Text="Пусто" Foreground="#999" FontSize="11" Margin="18,2,0,2"
-                                           Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}" />
-                                <ItemsControl ItemsSource="{Binding Tiles}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <WrapPanel />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Width="146" Margin="2" Padding="4" Background="White" BorderBrush="#DDD" BorderThickness="1">
-                                                <Border.ContextMenu>
-                                                    <ContextMenu>
-                                                        <MenuItem Header="Применить к линиям…"
-                                                                  Command="{Binding PlacementTarget.Tag.ApplyTileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                                                  CommandParameter="{Binding}" />
-                                                        <MenuItem Header="Дублировать и изменить…"
-                                                                  Command="{Binding PlacementTarget.Tag.DuplicateTileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                                                  CommandParameter="{Binding}" />
-                                                        <MenuItem Header="Изменить…"
-                                                                  Command="{Binding PlacementTarget.Tag.EditTileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                                                  CommandParameter="{Binding}" />
-                                                        <MenuItem Header="Сделать по умолчанию"
-                                                                  Command="{Binding PlacementTarget.Tag.SetDefaultCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
-                                                                  CommandParameter="{Binding}" />
-                                                    </ContextMenu>
-                                                </Border.ContextMenu>
-                                                <Border.Tag>
-                                                    <Binding Path="DataContext" RelativeSource="{RelativeSource AncestorType=UserControl}" />
-                                                </Border.Tag>
-                                                <StackPanel>
-                                                    <Button Style="{StaticResource Flat}" ToolTip="{Binding Tip}"
-                                                            Command="{Binding DataContext.ApplyTileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                            CommandParameter="{Binding}">
-                                                        <Border BorderBrush="#BBB" BorderThickness="0.5">
-                                                            <ItemsControl ItemsSource="{Binding Preview}" Height="16">
-                                                                <ItemsControl.ItemsPanel>
-                                                                    <ItemsPanelTemplate>
-                                                                        <StackPanel Orientation="Horizontal" />
-                                                                    </ItemsPanelTemplate>
-                                                                </ItemsControl.ItemsPanel>
-                                                                <ItemsControl.ItemTemplate>
-                                                                    <DataTemplate>
-                                                                        <Border Width="{Binding Width}" Background="{Binding Color}" />
-                                                                    </DataTemplate>
-                                                                </ItemsControl.ItemTemplate>
-                                                            </ItemsControl>
-                                                        </Border>
-                                                    </Button>
-                                                    <DockPanel Margin="0,3,0,0">
-                                                        <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" ToolTip="{Binding DefaultTip}" Margin="2,0,0,0"
-                                                                Command="{Binding DataContext.SetDefaultCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                                CommandParameter="{Binding}">
-                                                            <Grid>
-                                                                <TextBlock Text="☆" Foreground="#999" FontSize="13" />
-                                                                <TextBlock Text="★" Foreground="#D4AC0D" FontSize="13"
-                                                                           Visibility="{Binding IsDefault, Converter={StaticResource Visible}}" />
-                                                            </Grid>
-                                                        </Button>
-                                                        <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" ToolTip="Дублировать и изменить" Margin="4,0,0,0"
-                                                                Command="{Binding DataContext.DuplicateTileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                                CommandParameter="{Binding}">
-                                                            <TextBlock Text="⧉" Foreground="#777" FontSize="13" />
-                                                        </Button>
-                                                        <Button Style="{StaticResource Flat}" ToolTip="{Binding Tip}" HorizontalContentAlignment="Left"
+                <!-- Библиотека: без улицы — раскрыта; при улице — свёрнута вниз -->
+                <Expander Margin="0,14,0,0" IsExpanded="{Binding LibraryExpanded}">
+                    <Expander.Header>
+                        <TextBlock Text="Шаблоны улиц" FontWeight="SemiBold" Foreground="#34495E" />
+                    </Expander.Header>
+                    <StackPanel>
+                        <DockPanel Margin="0,4,0,2">
+                            <Button DockPanel.Dock="Right" Content="⟳" Command="{Binding RefreshLibraryCommand}" Margin="4,0,0,0" ToolTip="Перечитать библиотеку" />
+                            <Grid>
+                                <TextBox x:Name="Search" Text="{Binding LibraryFilter, UpdateSourceTrigger=PropertyChanged}" Padding="2,1" ToolTip="Поиск по названию шаблона" />
+                                <TextBlock Text="Поиск" Foreground="#999" Margin="5,2,0,0" IsHitTestVisible="False">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Text, ElementName=Search}" Value="">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                        </DockPanel>
+                        <TextBlock Text="Щелчок по шаблону — выбрать линии, они станут улицами. ☆ — шаблон для SR_STREET, ⋯ — копия, изменить."
+                                   Foreground="#888" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,2" />
+    <ItemsControl ItemsSource="{Binding Sections}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Expander IsExpanded="{Binding IsExpanded}" Margin="0,4,0,0">
+                                <Expander.Header>
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="#34495E" TextWrapping="Wrap" />
+                                </Expander.Header>
+                                <StackPanel>
+                                    <TextBlock Text="Пусто" Foreground="#999" FontSize="11" Margin="18,2,0,2"
+                                               Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}" />
+                                    <ItemsControl ItemsSource="{Binding Tiles}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Width="146" Margin="2" Padding="4" Background="White" BorderBrush="#DDD" BorderThickness="1">
+                                                    <Border.ContextMenu>
+                                                        <ContextMenu>
+                                                            <MenuItem Header="Применить к линиям"
+                                                                      Command="{Binding PlacementTarget.Tag.ApplyTileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding}" />
+                                                            <MenuItem Header="Дублировать и изменить"
+                                                                      Command="{Binding PlacementTarget.Tag.DuplicateTileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding}" />
+                                                            <MenuItem Header="Изменить"
+                                                                      Command="{Binding PlacementTarget.Tag.EditTileCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding}" />
+                                                            <MenuItem Header="Сделать по умолчанию"
+                                                                      Command="{Binding PlacementTarget.Tag.SetDefaultCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                      CommandParameter="{Binding}" />
+                                                        </ContextMenu>
+                                                    </Border.ContextMenu>
+                                                    <Border.Tag>
+                                                        <Binding Path="DataContext" RelativeSource="{RelativeSource AncestorType=UserControl}" />
+                                                    </Border.Tag>
+                                                    <StackPanel>
+                                                        <Button Style="{StaticResource Flat}" ToolTip="{Binding Tip}"
                                                                 Command="{Binding DataContext.ApplyTileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                                 CommandParameter="{Binding}">
-                                                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontSize="11" />
+                                                            <Border BorderBrush="#BBB" BorderThickness="0.5">
+                                                                <ItemsControl ItemsSource="{Binding Preview}" Height="16">
+                                                                    <ItemsControl.ItemsPanel>
+                                                                        <ItemsPanelTemplate>
+                                                                            <StackPanel Orientation="Horizontal" />
+                                                                        </ItemsPanelTemplate>
+                                                                    </ItemsControl.ItemsPanel>
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate>
+                                                                            <Border Width="{Binding Width}" Background="{Binding Color}" />
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                            </Border>
                                                         </Button>
-                                                    </DockPanel>
-                                                </StackPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </Expander>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-
-            <TextBlock Text="{Binding Status}" Foreground="#555" TextWrapping="Wrap" Margin="0,8,0,0" />
-        </StackPanel>
-    </ScrollViewer>
+                                                        <DockPanel Margin="0,3,0,0">
+                                                            <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" ToolTip="{Binding DefaultTip}" Margin="2,0,0,0"
+                                                                    Command="{Binding DataContext.SetDefaultCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    CommandParameter="{Binding}">
+                                                                <Grid>
+                                                                    <TextBlock Text="☆" Foreground="#999" FontSize="13" />
+                                                                    <TextBlock Text="★" Foreground="#D4AC0D" FontSize="13"
+                                                                               Visibility="{Binding IsDefault, Converter={StaticResource Visible}}" />
+                                                                </Grid>
+                                                            </Button>
+                                                            <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" ToolTip="Дублировать, изменить, применить к линиям" Margin="4,0,0,0"
+                                                                    Click="OpenTileMenu">
+                                                                <TextBlock Text="⋯" Foreground="#555" FontSize="14" FontWeight="Bold" />
+                                                            </Button>
+                                                            <Button Style="{StaticResource Flat}" ToolTip="{Binding Tip}" HorizontalContentAlignment="Left"
+                                                                    Command="{Binding DataContext.ApplyTileCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                    CommandParameter="{Binding}">
+                                                                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontSize="11" />
+                                                            </Button>
+                                                        </DockPanel>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Expander>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
 </UserControl>

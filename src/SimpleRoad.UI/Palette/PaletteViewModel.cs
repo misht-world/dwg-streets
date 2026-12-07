@@ -23,15 +23,48 @@ public sealed record TemplateTile(RoadTemplate Template, string Section, IReadOn
     public string DefaultTip => IsDefault ? "Шаблон по умолчанию для SR_STREET" : "Сделать шаблоном по умолчанию для SR_STREET";
 }
 
-/// <summary>Раздел библиотеки в палитре.</summary>
-public sealed record SectionView(string Name, IReadOnlyList<TemplateTile> Tiles)
+/// <summary>Раздел библиотеки в палитре. Свёрнут, кроме раздела шаблона по умолчанию и разделов с найденным.</summary>
+public sealed class SectionView : Observable
 {
+    private bool _isExpanded;
+
+    public SectionView(string name, IReadOnlyList<TemplateTile> tiles, bool isExpanded)
+    {
+        Name = name;
+        Tiles = tiles;
+        _isExpanded = isExpanded;
+    }
+
+    public string Name { get; }
+
+    public IReadOnlyList<TemplateTile> Tiles { get; }
+
     public bool IsEmpty => Tiles.Count == 0;
+
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set => Set(ref _isExpanded, value);
+    }
+}
+
+/// <summary>Что показывает палитра: то, что выбрано в чертеже.</summary>
+public enum PaletteMode
+{
+    /// <summary>Ничего не выбрано — библиотека шаблонов.</summary>
+    Library,
+
+    /// <summary>Выбрана ось улицы — улица, «Добавить», свёрнутая библиотека.</summary>
+    Street,
+
+    /// <summary>Выбрана ось элемента — путь «улица › элемент» и свойства элемента.</summary>
+    Element,
 }
 
 /// <summary>
-/// Палитра: выбранная улица (название, поперечник, «Изменить поперечник…») и библиотека шаблонов по разделам.
-/// Щелчок по плитке — шаблон к линиям; ☆ на плитке — шаблон по умолчанию для SR_STREET.
+/// Палитра (docs/palette-plan.md): показывает то, что выбрано в чертеже (<see cref="Mode"/>); сверху — строка
+/// подсказки (<see cref="Hint"/>). Библиотека шаблонов: щелчок по плитке — шаблон к линиям; ☆ — шаблон по умолчанию
+/// для SR_STREET; «⋯» — дублировать, изменить.
 /// </summary>
 public sealed class PaletteViewModel : Observable
 {
@@ -58,9 +91,54 @@ public sealed class PaletteViewModel : Observable
         EditStreetCommand = new RelayCommand(_ => EditStreet(), _ => _street is not null);
         RefreshLibraryCommand = new RelayCommand(_ => RefreshLibrary());
         AddElementCommand = new RelayCommand(p => AddElement(p as ElementTile), p => p is ElementTile);
+        BackToStreetCommand = new RelayCommand(_ => BackToStreet(), _ => _element is not null);
 
         _defaultId = _host.LoadDefaultTemplateId();
         RefreshLibrary();
+    }
+
+    /// <summary>Что показывает палитра.</summary>
+    public PaletteMode Mode => _street is null ? PaletteMode.Library : _element is null ? PaletteMode.Street : PaletteMode.Element;
+
+    public bool IsLibraryMode => Mode == PaletteMode.Library;
+
+    public bool IsStreetMode => Mode == PaletteMode.Street;
+
+    public bool IsElementMode => Mode == PaletteMode.Element;
+
+    private bool _libraryExpanded = true;
+
+    /// <summary>Библиотека раскрыта: без улицы — да; при выбранной улице свёрнута вниз (раскрыть можно щелчком).</summary>
+    public bool LibraryExpanded
+    {
+        get => _libraryExpanded;
+        set => Set(ref _libraryExpanded, value);
+    }
+
+    /// <summary>Строка подсказки сверху: сообщение о текущем действии, иначе — что можно сделать сейчас.</summary>
+    public string Hint => !string.IsNullOrEmpty(_status) ? _status : Mode switch
+    {
+        PaletteMode.Library => "Выберите ось улицы в чертеже или нарисуйте полилинию и щёлкните шаблон ниже.",
+        PaletteMode.Street => "Добавить — щёлкните плитку, затем точки в чертеже. Свойства элемента — выберите его ось.",
+        _ => "Длина и место — ручками на оси в чертеже.",
+    };
+
+    /// <summary>Назад от элемента к его улице.</summary>
+    public RelayCommand BackToStreetCommand { get; }
+
+    private string _libraryFilter = string.Empty;
+
+    /// <summary>Поиск по библиотеке: показываются шаблоны, в имени которых есть строка, их разделы раскрыты.</summary>
+    public string LibraryFilter
+    {
+        get => _libraryFilter;
+        set
+        {
+            if (Set(ref _libraryFilter, value ?? string.Empty))
+            {
+                FillSections();
+            }
+        }
     }
 
     public ObservableCollection<SectionView> Sections { get; } = new();
@@ -79,6 +157,17 @@ public sealed class PaletteViewModel : Observable
             Set(ref _element, value);
             Raise(nameof(HasElement));
         }
+    }
+
+    /// <summary>Режим сменился: флаги режимов, подсказка, библиотека свёрнута при улице.</summary>
+    private void RaiseMode()
+    {
+        Raise(nameof(Mode));
+        Raise(nameof(IsLibraryMode));
+        Raise(nameof(IsStreetMode));
+        Raise(nameof(IsElementMode));
+        Raise(nameof(Hint));
+        LibraryExpanded = Mode == PaletteMode.Library;
     }
 
     public bool HasElement => _element is not null;
@@ -131,10 +220,17 @@ public sealed class PaletteViewModel : Observable
         ? string.Empty
         : string.Format(CultureInfo.InvariantCulture, "{0} · {1:0.##} м", _street.Template.Name, _street.Template.TotalWidth);
 
+    /// <summary>Сообщение о текущем действии или его итоге; пусто — в подсказке то, что можно сделать сейчас.</summary>
     public string Status
     {
         get => _status;
-        set => Set(ref _status, value);
+        set
+        {
+            if (Set(ref _status, value ?? string.Empty))
+            {
+                Raise(nameof(Hint));
+            }
+        }
     }
 
     private bool _taperFirst = true;
@@ -161,6 +257,7 @@ public sealed class PaletteViewModel : Observable
     /// </summary>
     public void LoadRoad(string axisInfo, Street? street, string? elementId = null, IReadOnlyList<LaneArrow>? lanes = null)
     {
+        var before = Mode;
         _street = street;
         var element = street?.Elements.FirstOrDefault(e => e.Id == elementId);
         Element = element is null ? null : new ElementPropertiesViewModel(_host, element, m => Status = m, lanes);
@@ -175,10 +272,36 @@ public sealed class PaletteViewModel : Observable
             }
         }
 
-        Status = street is null ? "Щёлкните шаблон в библиотеке и выберите эту линию — она станет улицей." : string.Empty;
+        Status = street is null ? "Эта линия — не улица. Щёлкните шаблон ниже и выберите её — она станет улицей." : string.Empty;
         Raise(nameof(HasStreet));
         Raise(nameof(RoadName));
         Raise(nameof(StreetTemplateInfo));
+        if (Mode != before || street is null)
+        {
+            RaiseMode();
+        }
+    }
+
+    /// <summary>В чертеже ничего не выбрано — палитра показывает библиотеку.</summary>
+    public void ClearSelection()
+    {
+        _street = null;
+        Element = null;
+        _roadName = string.Empty;
+        AxisInfo = "Улица не выбрана";
+        StreetPreview.Clear();
+        Status = string.Empty;
+        Raise(nameof(HasStreet));
+        Raise(nameof(RoadName));
+        Raise(nameof(StreetTemplateInfo));
+        RaiseMode();
+    }
+
+    private void BackToStreet()
+    {
+        Element = null;
+        RaiseMode();
+        _host.ShowStreet();
     }
 
     public void RefreshLibrary()
@@ -193,16 +316,32 @@ public sealed class PaletteViewModel : Observable
         var (sections, libraryErrors) = _host.LoadLibrary();
         var errors = libraryErrors.Concat(elementErrors).ToList();
         _library = sections;
-        var defaultId = _defaultId ?? sections.SelectMany(s => s.Templates).FirstOrDefault()?.Id;
-        Sections.Clear();
-        foreach (var s in sections)
-        {
-            Sections.Add(new SectionView(
-                s.Name,
-                s.Templates.Select(t => new TemplateTile(t, s.Name, PreviewItem.Of(t, TemplateTile.PreviewWidth), t.Id == defaultId)).ToList()));
-        }
-
+        FillSections();
         Status = errors.Count > 0 ? "Не прочитаны: " + string.Join("; ", errors) : Status;
+    }
+
+    /// <summary>
+    /// Разделы по библиотеке и поиску: без поиска — все, раскрыт раздел шаблона по умолчанию; с поиском — только
+    /// разделы с найденным, раскрытые.
+    /// </summary>
+    private void FillSections()
+    {
+        var defaultId = _defaultId ?? _library.SelectMany(s => s.Templates).FirstOrDefault()?.Id;
+        var filter = _libraryFilter.Trim();
+        Sections.Clear();
+        foreach (var s in _library)
+        {
+            var tiles = s.Templates
+                .Where(t => filter.Length == 0 || t.Name.IndexOf(filter, StringComparison.CurrentCultureIgnoreCase) >= 0)
+                .Select(t => new TemplateTile(t, s.Name, PreviewItem.Of(t, TemplateTile.PreviewWidth), t.Id == defaultId))
+                .ToList();
+            if (filter.Length > 0 && tiles.Count == 0)
+            {
+                continue;
+            }
+
+            Sections.Add(new SectionView(s.Name, tiles, filter.Length > 0 || tiles.Any(t => t.IsDefault)));
+        }
     }
 
     private void ApplyTile(TemplateTile? tile)
