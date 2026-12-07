@@ -220,7 +220,23 @@ public static class Faces
                 return;
             }
 
-            _edges.Add(new Edge(u, v, seg.WithStart(_nodes[u]).WithEnd(_nodes[v]), source));
+            _edges.Add(new Edge(u, v, Fitted(seg, _nodes[u], _nodes[v]), source));
+        }
+
+        /// <summary>
+        /// Кусок с концами точно в узлах. Дуга при подгонке меняет только углы — если узел чуть в стороне от её
+        /// окружности (в пределах <see cref="Snap"/>), конец не совпадёт и контур грани не соберётся; тогда дуга — через
+        /// узлы и свою середину.
+        /// </summary>
+        private static Segment Fitted(Segment seg, Vec2 start, Vec2 end)
+        {
+            var fitted = seg.WithStart(start).WithEnd(end);
+            if (fitted.Start.AlmostEquals(start) && fitted.End.AlmostEquals(end))
+            {
+                return fitted;
+            }
+
+            return ArcSeg.Through(start, seg.PointAt(seg.Length / 2), end) as Segment ?? new LineSeg(start, end);
         }
 
         private int Node(Vec2 p)
