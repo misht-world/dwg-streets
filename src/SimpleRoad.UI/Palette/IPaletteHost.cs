@@ -60,4 +60,16 @@ public interface IPaletteHost
 
     /// <summary>Изменить элемент <paramref name="elementId"/> выбранной улицы и перестроить.</summary>
     void RequestEditElement(string elementId, Func<Street, Street> change);
+
+    /// <summary>Изменить узел <paramref name="junctionId"/> (радиусы, повороты трамвая) и перестроить его улицы; один шаг Undo.</summary>
+    void RequestJunctionEdit(string junctionId, Func<Junction, Junction> change);
+
+    /// <summary>Добавить поворот трамвая в узле: пользователь щёлкает путь, откуда, и путь, куда (как SR_JUNCTION → Трамвай).</summary>
+    void RequestTramTurn(string junctionId);
+
+    /// <summary>Удалить узел; улицы перестраиваются без него. Один шаг Undo.</summary>
+    void RequestDeleteJunction(string junctionId);
+
+    /// <summary>Показать угол узла в чертеже (временная подсветка дуги).</summary>
+    void HighlightCorner(string junctionId, string cornerKey);
 }

@@ -52,6 +52,11 @@ public class PaletteRenderTests
                 vm.LoadRoad("Ось 2A3F · 142.8 м", withArrows, arrows.Id, lanes);
                 Render(new PaletteView { DataContext = vm }, "palette_arrows.png");
 
+                // Перекрёсток: углы, свой радиус у СВ, поворот трамвая.
+                var (junction, geometry, names) = JunctionCardTests.Sample();
+                vm.LoadJunction(junction, geometry, names);
+                Render(new PaletteView { DataContext = vm }, "palette_junction.png");
+
                 // Шаблон библиотеки в палитре: «‹ Шаблоны», имя, «Сохранить».
                 vm.ClearSelection();
                 vm.EditTileCommand.Execute(vm.Sections[0].Tiles[0]);

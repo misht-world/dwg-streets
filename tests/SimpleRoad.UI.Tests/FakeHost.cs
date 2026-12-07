@@ -98,4 +98,20 @@ internal sealed class FakeHost : IPaletteHost
     public ElementAddOptions? AddingOptions { get; private set; }
 
     public void RequestEditElement(string elementId, Func<Street, Street> change) => Edits.Add((elementId, change));
+
+    public List<(string Id, Func<Junction, Junction> Change)> JunctionEdits { get; } = new();
+
+    public void RequestJunctionEdit(string junctionId, Func<Junction, Junction> change) => JunctionEdits.Add((junctionId, change));
+
+    public List<string> TramTurnRequests { get; } = new();
+
+    public void RequestTramTurn(string junctionId) => TramTurnRequests.Add(junctionId);
+
+    public List<string> DeletedJunctions { get; } = new();
+
+    public void RequestDeleteJunction(string junctionId) => DeletedJunctions.Add(junctionId);
+
+    public List<(string Id, string Corner)> Highlighted { get; } = new();
+
+    public void HighlightCorner(string junctionId, string cornerKey) => Highlighted.Add((junctionId, cornerKey));
 }

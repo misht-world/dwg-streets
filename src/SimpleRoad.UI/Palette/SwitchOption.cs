@@ -9,13 +9,13 @@ namespace SimpleRoad.UI.Palette;
 /// Вариант переключателя (все варианты видны сразу, выбран один) — вместо выпадающего списка
 /// (docs/palette-plan.md, П3).
 /// </summary>
-public sealed class Segment : Observable
+public sealed class SwitchOption : Observable
 {
     private readonly int _index;
     private readonly Func<int> _current;
     private readonly Action<int> _select;
 
-    private Segment(string label, string tip, int index, Func<int> current, Action<int> select)
+    private SwitchOption(string label, string tip, int index, Func<int> current, Action<int> select)
     {
         Label = label;
         Tip = tip;
@@ -47,6 +47,6 @@ public sealed class Segment : Observable
     public void Refresh() => Raise(nameof(IsSelected));
 
     /// <summary>Варианты по порядку: подписи и подсказки; выбранный — <paramref name="current"/>.</summary>
-    public static IReadOnlyList<Segment> List(IReadOnlyList<(string Label, string Tip)> options, Func<int> current, Action<int> select) =>
-        options.Select((o, i) => new Segment(o.Label, o.Tip, i, current, select)).ToList();
+    public static IReadOnlyList<SwitchOption> List(IReadOnlyList<(string Label, string Tip)> options, Func<int> current, Action<int> select) =>
+        options.Select((o, i) => new SwitchOption(o.Label, o.Tip, i, current, select)).ToList();
 }

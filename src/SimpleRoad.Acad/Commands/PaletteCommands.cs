@@ -7,6 +7,7 @@ using Autodesk.AutoCAD.EditorInput;
 using Autodesk.AutoCAD.Runtime;
 using Autodesk.AutoCAD.Windows;
 using SimpleRoad.Acad.Convert;
+using SimpleRoad.Acad.Display;
 using SimpleRoad.Acad.Rebuild;
 using SimpleRoad.Acad.Storage;
 using SimpleRoad.Core.Generation;
@@ -31,7 +32,22 @@ public sealed class PaletteCommands : IPaletteHost
     private static PaletteSet? _palette;
     private static PaletteViewModel? _vm;
     private static ObjectId _axis = ObjectId.Null;
-    private static (string Name, RoadTemplate Template)? _pending;
+    private static (ObjectId Axis, string Name, RoadTemplate Template)? _pending;
+    private static (string JunctionId, Func<Junction, Junction> Change)? _pendingJunctionEdit;
+    private static string? _pendingTramTurn;
+    private static string? _pendingJunctionDelete;
+
+    /// <summary>Перекрёсток, который показывает палитра; <c>null</c> — не перекрёсток.</summary>
+    private static string? _junctionId;
+
+    /// <summary>
+    /// Палитра отправила команду, и та ещё не началась: снятие выделения в это время (Esc перед командой) — не повод
+    /// показывать библиотеку.
+    /// </summary>
+    private static bool _requestPending;
+
+    /// <summary>Подсветка угла узла («⌖» в карточке перекрёстка).</summary>
+    private static TransientMarkers? _highlight;
     private static (RoadTemplate Template, string? Section)? _pendingLines;
     private static (ObjectId Axis, string ElementId, Func<Street, Street> Change)? _pendingEdit;
     private static (ObjectId Axis, string ElementId)? _pendingDelete;
@@ -74,18 +90,19 @@ public sealed class PaletteCommands : IPaletteHost
         }
 
         _pending = null;
-        if (_axis.IsNull || _axis.IsErased || _axis.Database != doc.Database)
+        var axis = pending.Axis;
+        if (axis.IsNull || axis.IsErased || axis.Database != doc.Database)
         {
-            doc.Editor.WriteMessage("\nУлица не выбрана или в другом чертеже — нажмите «Выбрать…» в палитре.");
+            doc.Editor.WriteMessage("\nУлица не выбрана или в другом чертеже — выберите её ось в чертеже.");
             return;
         }
 
-        var result = RoadService.Assign(doc, _axis, existing => existing is null
+        var result = RoadService.Assign(doc, axis, existing => existing is null
             ? StreetTemplates.NewStreet(Guid.NewGuid().ToString("D"), pending.Name, pending.Template)
             : StreetTemplates.Reapply(existing with { Name = pending.Name }, pending.Template));
         if (result is not null)
         {
-            LoadAxis(_axis);
+            LoadAxis(axis, axis == _axis ? _elementId : null);
             _vm.Status = result.Warnings.Count == 0
                 ? $"Применено к «{result.Street.Name}»."
                 : "Применено с предупреждениями: " + string.Join("; ", result.Warnings);
@@ -156,8 +173,133 @@ public sealed class PaletteCommands : IPaletteHost
 
     public void RequestApply(string roadName, RoadTemplate template)
     {
-        _pending = (roadName, template);
+        _pending = (_axis, roadName, template);
         Send("_SR_PALETTE_APPLY ");
+    }
+
+    public void RequestJunctionEdit(string junctionId, Func<Junction, Junction> change)
+    {
+        _pendingJunctionEdit = (junctionId, change);
+        Send("_SR_PALETTE_JUNCTION ");
+    }
+
+    public void RequestTramTurn(string junctionId)
+    {
+        _pendingTramTurn = junctionId;
+        Send("_SR_PALETTE_TRAMTURN ");
+    }
+
+    public void RequestDeleteJunction(string junctionId)
+    {
+        _pendingJunctionDelete = junctionId;
+        Send("_SR_PALETTE_JUNCTION_DELETE ");
+    }
+
+    /// <summary>Правка узла из карточки: записать, перестроить узел и его улицы, обновить карточку.</summary>
+    [CommandMethod("SIMPLEROAD", "SR_PALETTE_JUNCTION", CommandFlags.Modal | CommandFlags.NoHistory)]
+    public void PaletteJunction()
+    {
+        var doc = AcApp.DocumentManager.MdiActiveDocument;
+        if (doc is null || _pendingJunctionEdit is not { } pending)
+        {
+            return;
+        }
+
+        _pendingJunctionEdit = null;
+        if (JunctionCommands.Find(doc, pending.JunctionId) is not { } junction)
+        {
+            doc.Editor.WriteMessage("\nУзла больше нет.");
+            return;
+        }
+
+        var changed = pending.Change(junction);
+        if (!changed.Equals(junction))
+        {
+            JunctionCommands.Save(doc, changed);
+        }
+
+        ShowJunction(doc, pending.JunctionId);
+    }
+
+    /// <summary>«+ Поворот» в карточке: щелчки по путям у этого узла (как SR_JUNCTION → Трамвай), затем карточка.</summary>
+    [CommandMethod("SIMPLEROAD", "SR_PALETTE_TRAMTURN", CommandFlags.Modal | CommandFlags.NoHistory)]
+    public void PaletteTramTurn()
+    {
+        var doc = AcApp.DocumentManager.MdiActiveDocument;
+        if (doc is null || _pendingTramTurn is not { } id)
+        {
+            return;
+        }
+
+        _pendingTramTurn = null;
+        if (JunctionCommands.Find(doc, id) is { } junction)
+        {
+            JunctionCommands.TramTurns(doc, junction);
+        }
+
+        if (_vm is not null)
+        {
+            _vm.Status = string.Empty;
+        }
+
+        ShowJunction(doc, id);
+    }
+
+    /// <summary>«Удалить узел» в карточке.</summary>
+    [CommandMethod("SIMPLEROAD", "SR_PALETTE_JUNCTION_DELETE", CommandFlags.Modal | CommandFlags.NoHistory)]
+    public void PaletteJunctionDelete()
+    {
+        var doc = AcApp.DocumentManager.MdiActiveDocument;
+        if (doc is null || _pendingJunctionDelete is not { } id)
+        {
+            return;
+        }
+
+        _pendingJunctionDelete = null;
+        if (JunctionCommands.Find(doc, id) is { } junction)
+        {
+            JunctionCommands.Delete(doc, junction);
+        }
+
+        _junctionId = null;
+        if (_vm is not null)
+        {
+            _vm.ClearSelection();
+            _vm.Status = "Узел удалён, улицы перестроены без него. Вернуть — Undo (Ctrl+Z).";
+        }
+    }
+
+    /// <summary>Подсветить угол узла в чертеже (дуга кромки и метка); снимается при следующей подсветке или смене выбора.</summary>
+    public void HighlightCorner(string junctionId, string cornerKey)
+    {
+        var doc = AcApp.DocumentManager.MdiActiveDocument;
+        ClearHighlight();
+        if (doc is null)
+        {
+            return;
+        }
+
+        using (doc.LockDocument())
+        {
+            if (JunctionCommands.Find(doc, junctionId) is not { } junction
+                || JunctionCommands.Geometry(doc, junction).Corners.FirstOrDefault(c => c.Key == cornerKey)?.Curb is not { } arc)
+            {
+                return;
+            }
+
+            _highlight = new TransientMarkers(doc.Editor, 0);
+            var path = new Path2(new SimpleRoad.Core.Geometry.Segment[] { arc });
+            _highlight.Path(path, TransientMarkers.Yellow);
+            _highlight.Point(path.PointAt(path.Length / 2), TransientMarkers.Yellow);
+        }
+
+        doc.Editor.UpdateScreen();
+    }
+
+    private static void ClearHighlight()
+    {
+        _highlight?.Dispose();
+        _highlight = null;
     }
 
     public (IReadOnlyList<TemplateSection> Sections, IReadOnlyList<string> Errors) LoadLibrary()
@@ -259,6 +401,7 @@ public sealed class PaletteCommands : IPaletteHost
         if (Followed.Add(doc))
         {
             doc.ImpliedSelectionChanged += (_, _) => SelectionChanged(doc);
+            doc.CommandWillStart += (_, _) => _requestPending = false;
         }
     }
 
@@ -273,38 +416,108 @@ public sealed class PaletteCommands : IPaletteHost
             return;
         }
 
+        ClearHighlight();
         var implied = doc.Editor.SelectImplied();
         if (implied.Status != PromptStatus.OK || implied.Value.Count == 0)
         {
-            if (!_axis.IsNull)
+            if ((!_axis.IsNull || _junctionId is not null) && !_requestPending)
             {
                 _axis = ObjectId.Null;
                 _elementId = null;
+                _junctionId = null;
                 _vm.ClearSelection();
             }
 
             return;
         }
 
+        // Ось улицы или элемента, план улицы (блок) или перекрёсток (блок узла) — что выделено первым.
         var found = ObjectId.Null;
+        string? junctionId = null;
         using (var tr = doc.Database.TransactionManager.StartOpenCloseTransaction())
         {
+            List<Junction>? junctions = null;
             foreach (var id in implied.Value.GetObjectIds().Take(50))
             {
-                if (tr.GetObject(id, OpenMode.ForRead) is Polyline pl && (AxisTag.Read(pl) is not null || StreetStorage.HasRoad(tr, pl)))
+                var entity = tr.GetObject(id, OpenMode.ForRead);
+                if (entity is Polyline pl && (AxisTag.Read(pl) is not null || StreetStorage.HasRoad(tr, pl)))
                 {
                     found = id;
                     break;
+                }
+
+                if (entity is BlockReference block)
+                {
+                    var handle = block.Handle.ToString();
+                    junctions ??= JunctionStorage.ReadAll(tr, doc.Database);
+                    if (junctions.FirstOrDefault(j => j.OutputBlockHandle == handle) is { } junction)
+                    {
+                        junctionId = junction.Id;
+                        break;
+                    }
+
+                    found = StreetOfBlock(tr, doc.Database, handle);
+                    if (!found.IsNull)
+                    {
+                        break;
+                    }
                 }
             }
 
             tr.Commit();
         }
 
-        if (!found.IsNull)
+        if (junctionId is not null)
+        {
+            ShowJunction(doc, junctionId);
+        }
+        else if (!found.IsNull)
         {
             LoadAxis(found);
         }
+    }
+
+    /// <summary>Ось улицы, план которой — блок <paramref name="handle"/>; <c>Null</c> — не план улицы.</summary>
+    private static ObjectId StreetOfBlock(Transaction tr, Database db, string handle) =>
+        RoadService.AllAxes(db).FirstOrDefault(id =>
+        {
+            try
+            {
+                return StreetStorage.Read(tr, tr.GetObject(id, OpenMode.ForRead))?.OutputBlockHandle == handle;
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+        });
+
+    /// <summary>Показать в палитре карточку перекрёстка; узла нет — палитра показывает библиотеку.</summary>
+    private static void ShowJunction(Autodesk.AutoCAD.ApplicationServices.Document doc, string junctionId)
+    {
+        if (_vm is null)
+        {
+            return;
+        }
+
+        var junction = JunctionCommands.Find(doc, junctionId);
+        if (junction is null)
+        {
+            _junctionId = null;
+            _vm.ClearSelection();
+            return;
+        }
+
+        Dictionary<string, string> names;
+        using (var tr = doc.Database.TransactionManager.StartOpenCloseTransaction())
+        {
+            names = Network.Index(tr, doc.Database).ToDictionary(p => p.Key, p => p.Value.Street.Name);
+            tr.Commit();
+        }
+
+        _axis = ObjectId.Null;
+        _elementId = null;
+        _junctionId = junctionId;
+        _vm.LoadJunction(junction, JunctionCommands.Geometry(doc, junction), names);
     }
 
     /// <summary>Палитра вернулась от элемента к улице.</summary>
@@ -370,7 +583,18 @@ public sealed class PaletteCommands : IPaletteHost
     /// </summary>
     internal static void Refresh(Autodesk.AutoCAD.ApplicationServices.Document doc)
     {
-        if (_palette is null || _vm is null || _axis.IsNull || _axis.Database != doc.Database)
+        if (_palette is null || _vm is null || doc != AcApp.DocumentManager.MdiActiveDocument)
+        {
+            return;
+        }
+
+        if (_junctionId is not null)
+        {
+            ShowJunction(doc, _junctionId);
+            return;
+        }
+
+        if (_axis.IsNull || _axis.Database != doc.Database)
         {
             return;
         }
@@ -417,6 +641,7 @@ public sealed class PaletteCommands : IPaletteHost
         }
 
         _axis = id;
+        _junctionId = null;
         _elementId = road?.Elements.Any(e => e.Id == elementId) == true ? elementId : null;
         var info = string.Format(CultureInfo.InvariantCulture, "Ось {0} · {1:0.#} м", axis.Handle, axis.Length);
         // Линия стрелок: полосы под ней и манёвры (по узлам улицы) — в палитру.
@@ -440,8 +665,14 @@ public sealed class PaletteCommands : IPaletteHost
     private static void Send(string command)
     {
         var doc = AcApp.DocumentManager.MdiActiveDocument;
+        if (doc is null)
+        {
+            return;
+        }
 
-        // Esc-Esc прерывает текущую команду, если она есть.
-        doc?.SendStringToExecute("\x1B\x1B" + command, true, false, false);
+        // Esc-Esc прерывает текущую команду, если она есть; без команды не нужен (он снял бы выделение в чертеже).
+        _requestPending = true;
+        var cancel = string.IsNullOrEmpty(doc.CommandInProgress) ? string.Empty : "\x1B\x1B";
+        doc.SendStringToExecute(cancel + command, true, false, false);
     }
 }

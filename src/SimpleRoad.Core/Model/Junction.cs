@@ -47,6 +47,39 @@ public sealed record Junction
     /// <summary>Радиус угла слева от ветви.</summary>
     public double RadiusAt(string cornerKey) => CornerRadii.TryGetValue(cornerKey, out var r) ? r : CornerRadius;
 
+    /// <summary>Узел с радиусом угла <paramref name="cornerKey"/>; равный общему — свой радиус угла снимается.</summary>
+    public Junction WithCornerRadius(string cornerKey, double radius)
+    {
+        var radii = System.Linq.Enumerable.ToDictionary(CornerRadii, p => p.Key, p => p.Value);
+        if (Geometry.Tolerance.AreEqual(radius, CornerRadius))
+        {
+            radii.Remove(cornerKey);
+        }
+        else
+        {
+            radii[cornerKey] = radius;
+        }
+
+        return this with { CornerRadii = radii };
+    }
+
+    /// <summary>Узел без поворота трамвая номер <paramref name="index"/>.</summary>
+    public Junction WithoutTramTurn(int index) =>
+        index < 0 || index >= TramTurns.Count ? this : this with { TramTurns = System.Linq.Enumerable.ToList(System.Linq.Enumerable.Where(TramTurns, (_, i) => i != index)) };
+
+    /// <summary>Узел с радиусом поворота трамвая <paramref name="index"/> (не меньше <see cref="TramTurn.MinRadius"/>).</summary>
+    public Junction WithTramTurnRadius(int index, double radius)
+    {
+        if (index < 0 || index >= TramTurns.Count)
+        {
+            return this;
+        }
+
+        var turns = System.Linq.Enumerable.ToList(TramTurns);
+        turns[index] = turns[index] with { Radius = System.Math.Max(TramTurn.MinRadius, radius) };
+        return this with { TramTurns = turns };
+    }
+
     public bool Equals(Junction? other) =>
         other is not null && Id == other.Id && Point == other.Point && CornerRadius.Equals(other.CornerRadius)
         && OutputBlockHandle == other.OutputBlockHandle

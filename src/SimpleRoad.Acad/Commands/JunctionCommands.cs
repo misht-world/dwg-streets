@@ -60,12 +60,13 @@ public sealed class JunctionCommands
     /// те же два пути ещё раз — поворот снят. Радиус — ручкой на дуге (не меньше 30 м; повороты между теми же ветвями
     /// концентричны — ручка у внутреннего). Enter — выход.
     /// </summary>
-    private static void TramTurns(Document doc)
+    /// <param name="only">Узел из палитры: пути — только у него; <c>null</c> — у ближайшего к щелчку.</param>
+    internal static void TramTurns(Document doc, Junction? only = null)
     {
         var ed = doc.Editor;
         while (true)
         {
-            if (PickTrack(doc, "\nПуть трамвая у узла, откуда (Enter — выход): ", null) is not { } from)
+            if (PickTrack(doc, "\nПуть трамвая у узла, откуда (Enter — выход): ", only) is not { } from)
             {
                 return;
             }
@@ -95,6 +96,7 @@ public sealed class JunctionCommands
             }
 
             junction = Save(doc, junction with { TramTurns = turns });
+            only = only is null ? null : junction;
             if (existing < 0)
             {
                 var built = Geometry(doc, junction);
@@ -134,6 +136,9 @@ public sealed class JunctionCommands
         }
     }
 
+    /// <summary>Узел по id; <c>null</c> — нет (удалён, Undo).</summary>
+    internal static Junction? Find(Document doc, string id) => AllJunctions(doc).FirstOrDefault(j => j.Id == id);
+
     private static List<Junction> AllJunctions(Document doc)
     {
         using var tr = doc.Database.TransactionManager.StartOpenCloseTransaction();
@@ -142,7 +147,7 @@ public sealed class JunctionCommands
         return all;
     }
 
-    private static JunctionGeometry Geometry(Document doc, Junction junction)
+    internal static JunctionGeometry Geometry(Document doc, Junction junction)
     {
         using var tr = doc.Database.TransactionManager.StartOpenCloseTransaction();
         var roads = Network.Index(tr, doc.Database).ToDictionary(p => p.Key, p => new JunctionRoad(p.Value.Path, p.Value.Street));
@@ -165,9 +170,7 @@ public sealed class JunctionCommands
             return;
         }
 
-        var turns = junction.TramTurns.ToList();
-        turns[turn] = turns[turn] with { Radius = radius };
-        Save(doc, junction with { TramTurns = turns });
+        Save(doc, junction.WithTramTurnRadius(turn, radius));
         doc.Editor.WriteMessage(Invariant("\nПоворот трамвая: R {0:0.##} м.", radius));
     }
 
@@ -324,23 +327,7 @@ public sealed class JunctionCommands
         }
 
         var r = Number(ed, "Радиус этого угла, м", "junction.corner", junction.RadiusAt(corner.Key), allowZero: false);
-        return r is null ? null : WithCornerRadius(junction, corner.Key, r.Value);
-    }
-
-    /// <summary>Узел с радиусом угла <paramref name="cornerKey"/>; равный общему — свой радиус угла снимается.</summary>
-    private static Junction WithCornerRadius(Junction junction, string cornerKey, double radius)
-    {
-        var radii = junction.CornerRadii.ToDictionary(p => p.Key, p => p.Value);
-        if (Tolerance.AreEqual(radius, junction.CornerRadius))
-        {
-            radii.Remove(cornerKey);
-        }
-        else
-        {
-            radii[cornerKey] = radius;
-        }
-
-        return junction with { CornerRadii = radii };
+        return r is null ? null : junction.WithCornerRadius(corner.Key, r.Value);
     }
 
     /// <summary>
@@ -361,7 +348,7 @@ public sealed class JunctionCommands
             return;
         }
 
-        Save(doc, WithCornerRadius(junction, cornerKey, radius));
+        Save(doc, junction.WithCornerRadius(cornerKey, radius));
         doc.Editor.WriteMessage(Invariant("\nУгол узла: R {0:0.##} м (общий радиус узла — {1:0.##} м, SR_JUNCTION).", radius, junction.CornerRadius));
     }
 
@@ -372,6 +359,12 @@ public sealed class JunctionCommands
             return;
         }
 
+        Delete(doc, junction);
+    }
+
+    /// <summary>Удалить узел: блок и запись, улицы перестраиваются без него (одна транзакция — один шаг Undo).</summary>
+    internal static void Delete(Document doc, Junction junction)
+    {
         var ed = doc.Editor;
         var config = LayerManager.LoadConfig(m => ed.WriteMessage(m));
         using var pause = RoadWatcher.Pause();
@@ -416,7 +409,7 @@ public sealed class JunctionCommands
         return nearest;
     }
 
-    private static Junction Save(Document doc, Junction junction) => Apply(doc, tr =>
+    internal static Junction Save(Document doc, Junction junction) => Apply(doc, tr =>
     {
         JunctionStorage.Write(tr, doc.Database, junction);
         return junction;

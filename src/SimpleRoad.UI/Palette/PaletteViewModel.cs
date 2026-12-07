@@ -62,6 +62,9 @@ public enum PaletteMode
 
     /// <summary>Шаблон библиотеки открыт для изменения («Изменить», «Дублировать») — его разрез и «Сохранить».</summary>
     Template,
+
+    /// <summary>Выбран перекрёсток (его блок в чертеже) — карточка узла.</summary>
+    Junction,
 }
 
 /// <summary>
@@ -76,6 +79,7 @@ public sealed class PaletteViewModel : Observable
     private readonly Action<Action>? _defer;
     private CrossSectionViewModel? _streetSection;
     private CrossSectionViewModel? _templateSection;
+    private JunctionCardViewModel? _junction;
     private IReadOnlyList<TemplateSection> _library = Array.Empty<TemplateSection>();
     private string? _defaultId;
     private Street? _street;
@@ -111,6 +115,7 @@ public sealed class PaletteViewModel : Observable
 
     /// <summary>Что показывает палитра.</summary>
     public PaletteMode Mode => _templateSection is not null ? PaletteMode.Template
+        : _junction is not null ? PaletteMode.Junction
         : _street is null ? PaletteMode.Library
         : _element is null ? PaletteMode.Street
         : PaletteMode.Element;
@@ -122,6 +127,11 @@ public sealed class PaletteViewModel : Observable
     public bool IsElementMode => Mode == PaletteMode.Element;
 
     public bool IsTemplateMode => Mode == PaletteMode.Template;
+
+    public bool IsJunctionMode => Mode == PaletteMode.Junction;
+
+    /// <summary>Карточка выбранного перекрёстка; <c>null</c> — не выбран.</summary>
+    public JunctionCardViewModel? Junction => _junction;
 
     /// <summary>
     /// Крупный разрез: шаблона библиотеки (режим <see cref="PaletteMode.Template"/>) или выбранной улицы
@@ -150,6 +160,7 @@ public sealed class PaletteViewModel : Observable
     {
         PaletteMode.Library => "Выберите ось улицы в чертеже или нарисуйте полилинию и щёлкните шаблон ниже.",
         PaletteMode.Street => "Щёлкните полосу в разрезе — её свойства ниже, правки сразу на улице (Undo — назад). Добавить — плитка, затем точки в чертеже.",
+        PaletteMode.Junction => "Радиусы — числом здесь или ручками на углах в чертеже. ⌖ у угла — показать его.",
         PaletteMode.Template => _templateSection!.IsDirty
             ? "Шаблон изменён — «Сохранить» запишет его в библиотеку. Улицы в чертеже не меняются."
             : "Шаблон библиотеки: щёлкните полосу в разрезе — её свойства ниже. Улицы в чертеже не меняются.",
@@ -233,6 +244,8 @@ public sealed class PaletteViewModel : Observable
         Raise(nameof(IsStreetMode));
         Raise(nameof(IsElementMode));
         Raise(nameof(IsTemplateMode));
+        Raise(nameof(IsJunctionMode));
+        Raise(nameof(Junction));
         Raise(nameof(CrossSection));
         Raise(nameof(HasCrossSection));
         Raise(nameof(Hint));
@@ -321,6 +334,7 @@ public sealed class PaletteViewModel : Observable
     {
         var before = Mode;
         CloseCleanTemplate();
+        _junction = null;
         var sameStreet = street is not null && _street?.Id == street.Id && _streetSection is not null;
         _street = street;
         if (street is null)
@@ -354,6 +368,31 @@ public sealed class PaletteViewModel : Observable
         {
             RaiseMode();
         }
+    }
+
+    /// <summary>
+    /// Выбран перекрёсток (блок узла в чертеже): карточка — улицы, радиусы углов, повороты трамвая.
+    /// <paramref name="streetNames"/> — названия улиц по id.
+    /// </summary>
+    public void LoadJunction(Junction junction, JunctionGeometry geometry, IReadOnlyDictionary<string, string> streetNames)
+    {
+        var same = _junction?.Id == junction.Id;
+        CloseCleanTemplate();
+        _street = null;
+        _streetSection = null;
+        Element = null;
+        _roadName = string.Empty;
+        AxisInfo = "Перекрёсток";
+        _junction = new JunctionCardViewModel(_host, junction, geometry, streetNames, m => Status = m);
+        if (!same)
+        {
+            Status = string.Empty;
+        }
+
+        Raise(nameof(HasStreet));
+        Raise(nameof(RoadName));
+        Raise(nameof(StreetTemplateInfo));
+        RaiseMode();
     }
 
     /// <summary>Выбор в чертеже сменился: несохранённый шаблон остаётся открытым, сохранённый — закрывается.</summary>
@@ -390,6 +429,7 @@ public sealed class PaletteViewModel : Observable
     public void ClearSelection()
     {
         CloseCleanTemplate();
+        _junction = null;
         _streetSection = null;
         _street = null;
         Element = null;

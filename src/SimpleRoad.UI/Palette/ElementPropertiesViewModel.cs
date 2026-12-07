@@ -91,22 +91,22 @@ public sealed class ElementPropertiesViewModel : Observable
             .ThenBy(l => Math.Abs(l.Index))
             .Select(l => new LaneArrowRow(l, bothSides, SetManeuver))
             .ToList();
-        AxisSegments = Segment.List(AxisOptions, () => AxisPosition, v => AxisPosition = v);
-        NeighborSegments = Segment.List(NeighborChoices, () => NeighborIndex, v => NeighborIndex = v);
-        CornerSegments = Segment.List(CornerChoices, () => CornerIndex, v => CornerIndex = v);
+        AxisSegments = SwitchOption.List(AxisOptions, () => AxisPosition, v => AxisPosition = v);
+        NeighborSegments = SwitchOption.List(NeighborChoices, () => NeighborIndex, v => NeighborIndex = v);
+        CornerSegments = SwitchOption.List(CornerChoices, () => CornerIndex, v => CornerIndex = v);
     }
 
     /// <summary>Id элемента на улице.</summary>
     public string Id => _element.Id;
 
     /// <summary>Переключатель «положение оси»: все варианты видны.</summary>
-    public IReadOnlyList<Segment> AxisSegments { get; }
+    public IReadOnlyList<SwitchOption> AxisSegments { get; }
 
     /// <summary>Переключатель «соседи».</summary>
-    public IReadOnlyList<Segment> NeighborSegments { get; }
+    public IReadOnlyList<SwitchOption> NeighborSegments { get; }
 
     /// <summary>Переключатель «углы въезда».</summary>
-    public IReadOnlyList<Segment> CornerSegments { get; }
+    public IReadOnlyList<SwitchOption> CornerSegments { get; }
 
     private static readonly (string, string)[] AxisOptions =
     {

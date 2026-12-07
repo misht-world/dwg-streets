@@ -76,6 +76,8 @@
 - `IPaletteHost`: `RequestTramTurn(junctionId)` (два щелчка по путям), `RequestRemoveTramTurn(junctionId, index)`,
   `RequestDeleteJunction(junctionId)`, `HighlightCorner(junctionId, index)`.
 - Ключевые слова `SR_JUNCTION` остаются (команда работает и без палитры).
+- Сделано: правки узла идут одной функцией `RequestJunctionEdit(junctionId, change)` (общий радиус, угол, сброс
+  угла, радиус и снятие поворота); углы названы по сторонам света (верх чертежа — север).
 - Тесты UI: карточка из модели узла, команды уходят в host.
 
 Порядок: П1 → П2 → П3 → П4 → П5; после каждого — сценарии в AutoCAD (раздел «Палитра» в `docs/manual-tests.md`).
