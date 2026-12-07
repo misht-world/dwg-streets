@@ -464,20 +464,26 @@ internal static class Roundings
     /// <summary>Наибольший промежуток между кромкой проезжей части и велодорожкой, при котором кромка следует ей, м.</summary>
     private const double CurbBikeGap = 3;
 
+    /// <summary>Линия — кромка тротуара (с одной из сторон линии — тротуар).</summary>
+    private static bool BordersSidewalk(Line line) =>
+        line.Run.Pieces.Any(p => p.Lower?.Type == ElementType.Sidewalk || p.Upper?.Type == ElementType.Sidewalk);
+
     /// <summary>
-    /// Угол кромки проезжей части у поворота велодорожки: если кромка (острый угол или её скругление) подходит к
-    /// велодорожке ближе, чем на прямых участках, угол скругляется концентрично велодорожке — с тем же отступом
-    /// (SPEC §4: 0,75 м), радиус = радиус кромки велодорожки ∓ отступ.
+    /// Углы линий у поворота велодорожки на внутренней стороне поворота: если линия (острый угол или её скругление)
+    /// подходит к велодорожке ближе, чем на прямых участках, угол скругляется концентрично велодорожке — с тем же
+    /// отступом, радиус = радиус кромки велодорожки − отступ. Так кромка проезжей части сохраняет отступ (SPEC §4:
+    /// 0,75 м; не дальше <see cref="CurbBikeGap"/>), тротуар — свою ширину (на любом удалении).
     /// </summary>
-    public static void CurbsAlongBike(List<Line> lines, IReadOnlyList<Bend> bends, List<string> warnings)
+    public static void AlongBike(List<Line> lines, IReadOnlyList<Bend> bends, List<string> warnings)
     {
         if (bends.Count == 0)
         {
             return;
         }
 
-        foreach (var line in lines.Where(l => l.Layer == OutputLayer.Carriageway && l.Role == Roles.Edge))
+        foreach (var line in lines.Where(l => l.Role == Roles.Edge && (l.Layer == OutputLayer.Carriageway || (l.Layer != OutputLayer.Bike && BordersSidewalk(l)))))
         {
+            var sidewalk = BordersSidewalk(line);
             foreach (var bend in bends)
             {
                 var path = line.Path;
@@ -508,7 +514,7 @@ internal static class Roundings
 
                     var near = bend.EdgeRadii.OrderBy(r => Math.Abs(r - radius)).FirstOrDefault();
                     var gap = Math.Abs(near - radius);
-                    if (bend.EdgeRadii.Count == 0 || gap > CurbBikeGap)
+                    if (bend.EdgeRadii.Count == 0 || (!sidewalk && gap > CurbBikeGap))
                     {
                         continue;
                     }
@@ -533,7 +539,12 @@ internal static class Roundings
                     }
                     else
                     {
-                        Warn(warnings, string.Format(CultureInfo.InvariantCulture, "Кромка у поворота велодорожки: скругление R {0:0.##} м (отступ {1:0.##} м) не помещается.", radius, gap));
+                        Warn(warnings, string.Format(
+                            CultureInfo.InvariantCulture,
+                            sidewalk ? "Тротуар у поворота велодорожки: скругление R {0:0.##} м (в {1:0.##} м от велодорожки) не помещается — тротуар там уже."
+                                : "Кромка у поворота велодорожки: скругление R {0:0.##} м (отступ {1:0.##} м) не помещается.",
+                            radius,
+                            gap));
                     }
 
                     break;

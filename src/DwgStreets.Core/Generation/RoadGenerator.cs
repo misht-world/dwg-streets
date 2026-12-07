@@ -73,7 +73,7 @@ public static class RoadGenerator
         var extra = new List<OutputCurve>(Caps(axis, cs));
         var bends = Roundings.BikeCorners(axis, lines, warnings, arcs);
         Roundings.SideRoadCorners(axis, lines, SideRoadEnds(road, axis.Length), warnings);
-        Roundings.CurbsAlongBike(lines, bends, warnings);
+        Roundings.AlongBike(lines, bends, warnings);
         Roundings.WedgeNoses(lines, extra);
         var surfaces = new List<Strip>();
         Crossings.Apply(axis, road, cs, lines, extra, warnings, parcels, surfaces);

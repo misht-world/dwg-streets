@@ -28,7 +28,7 @@
 <path d="M 691.38 491.312 L 940 491.312" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 40 581.312 L 464.947 581.312" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 675.648 581.312 L 940 581.312" fill="none" stroke="#c0392b" stroke-width="1"/>
-<path d="M 555.244 1047.816 L 580.975 901.884 L 624.257 757.202 L 647.335 626.32" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 555.244 1047.816 L 580.622 903.888 A 35 35 0 0 1 581.558 899.935 L 624.257 757.202 L 647.335 626.32" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 663.067 436.32 L 728.892 63.008" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 540.471 1045.211 L 565.85 901.283 A 50 50 0 0 1 567.188 895.636 L 608.595 757.219 A 62.5 62.5 0 0 0 610.267 750.16 L 632.563 623.715" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 648.295 433.715 L 714.12 60.404" fill="none" stroke="#c0392b" stroke-width="1"/>
