@@ -10,6 +10,9 @@ public sealed record AxisPreset(double? DefaultRadius);
 /// <summary>Улица: шаблон, с которым DS_STREET строит новую улицу без вопросов.</summary>
 public sealed record StreetPreset(string? DefaultTemplate);
 
+/// <summary>Ручки DwgStreets: шаг радиуса при перетаскивании ручки угла узла или кривой оси, м; <c>null</c> — без округления.</summary>
+public sealed record GripPreset(double? RadiusStep);
+
 /// <summary>
 /// Умолчания команд (data/presets.json). Значения задаёт пользователь; <c>null</c> — не задано, команда спросит.
 /// </summary>
@@ -19,12 +22,22 @@ public sealed record Presets(AxisPreset Axis, StreetPreset Street)
 
     public static Presets Empty { get; } = new(new AxisPreset(null), new StreetPreset(null));
 
+    /// <summary>Ручки радиусов.</summary>
+    public GripPreset Grips { get; init; } = new(null);
+
     public static Presets Parse(string json)
     {
         var root = Root(json);
         var axis = root["axis"] as JsonObject ?? new JsonObject();
         var street = root["street"] as JsonObject ?? new JsonObject();
-        return new Presets(new AxisPreset(N(axis, "defaultRadius")), new StreetPreset(S(street, "defaultTemplate")));
+        var grips = root["grips"] as JsonObject ?? new JsonObject();
+        var step = N(grips, "radiusStep");
+        if (step is < 0)
+        {
+            throw new JsonException("presets.json: «radiusStep» — не меньше 0.");
+        }
+
+        return new Presets(new AxisPreset(N(axis, "defaultRadius")), new StreetPreset(S(street, "defaultTemplate"))) { Grips = new GripPreset(step) };
     }
 
     /// <summary>
