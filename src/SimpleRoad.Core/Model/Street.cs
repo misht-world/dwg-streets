@@ -39,4 +39,16 @@ public sealed record Street
 
     /// <summary>Handle вставки блока со сгенерированной геометрией.</summary>
     public string? OutputBlockHandle { get; init; }
+
+    /// <summary>
+    /// Проезд (шаблон из раздела библиотеки «Проезды», пользователь 2026-12-07): конец его оси внутри другой улицы —
+    /// примыкание (как въезд), а не узел.
+    /// </summary>
+    public bool IsPassage { get; init; }
+
+    /// <summary>Радиус закруглений примыкания проезда, м — один на всё примыкание (SPEC §4: как у въезда, 6 м).</summary>
+    public double JoinRadius { get; init; } = DefaultJoinRadius;
+
+    /// <summary>Радиус примыкания по умолчанию, м (SPEC §4, въезд: R = 6 м).</summary>
+    public const double DefaultJoinRadius = 6;
 }

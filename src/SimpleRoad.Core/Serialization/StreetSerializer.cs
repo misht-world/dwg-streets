@@ -29,6 +29,8 @@ public static class StreetSerializer
             ["template"] = ModelJson.Write(street.Template),
             ["elements"] = new JsonArray(street.Elements.Select(e => (JsonNode)Write(e))),
             ["outputBlockHandle"] = ModelJson.Str(street.OutputBlockHandle),
+            ["passage"] = new JsonBool(street.IsPassage),
+            ["joinRadius"] = new JsonNumber(street.JoinRadius),
         };
         return o.ToJson(indented: false);
     }
@@ -54,6 +56,8 @@ public static class StreetSerializer
             AxisHandle = o.OptString("axisHandle"),
             Elements = o.OptArray("elements").Objects.Select(ReadElement).ToArray(),
             OutputBlockHandle = o.OptString("outputBlockHandle"),
+            IsPassage = o.OptBool("passage", false),
+            JoinRadius = o.OptNumber("joinRadius", Street.DefaultJoinRadius) is var r && r > 0 ? r : Street.DefaultJoinRadius,
         };
     }
 
