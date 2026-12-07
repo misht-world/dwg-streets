@@ -11,6 +11,18 @@ namespace DwgStreets.Core.Generation;
 public sealed record MarkingStyle(double ZebraStripe, double ZebraStep, double BikeDashLength, double BikeDashWidth, double BikeDashStep)
 {
     public static MarkingStyle Default { get; } = new(0.4, 1.0, 0.5, 0.5, 1.0);
+
+    /// <summary>Стрелка манёвра: длина от хвоста до острия прямой ветви, м (предложение 2026-12-07, не сверено).</summary>
+    public double ArrowLength { get; init; } = 5.0;
+
+    /// <summary>Стрелка: ширина стержня, м.</summary>
+    public double ArrowStem { get; init; } = 0.3;
+
+    /// <summary>Стрелка: длина наконечника, м.</summary>
+    public double ArrowHeadLength { get; init; } = 0.7;
+
+    /// <summary>Стрелка: ширина основания наконечника, м.</summary>
+    public double ArrowHeadWidth { get; init; } = 1.0;
 }
 
 /// <summary>Разметка переходов: полосы зебры и чёрточки велопереезда (линии с шириной).</summary>

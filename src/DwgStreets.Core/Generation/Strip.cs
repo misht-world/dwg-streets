@@ -27,6 +27,9 @@ public sealed record OutputCurve(Path2 Path, OutputLayer Layer, string Role)
     /// <summary>Ширина линии (полоса зебры, чёрточка велопереезда), м; 0 — обычная линия.</summary>
     public double Width { get; init; }
 
+    /// <summary>Ширина в конце (наконечник стрелки сужается до нуля); <c>null</c> — как <see cref="Width"/>.</summary>
+    public double? EndWidth { get; init; }
+
     /// <summary>Элемент слева от линии (по ходу пути) — для заливок узла; <c>null</c> — не задан.</summary>
     public ElementType? LeftFill { get; init; }
 

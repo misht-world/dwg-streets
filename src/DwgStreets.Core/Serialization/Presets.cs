@@ -48,7 +48,13 @@ public sealed record Presets(AxisPreset Axis, StreetPreset Street)
             Positive(m, "zebraStep") ?? d.ZebraStep,
             Positive(m, "bikeDashLength") ?? d.BikeDashLength,
             Positive(m, "bikeDashWidth") ?? d.BikeDashWidth,
-            Positive(m, "bikeDashStep") ?? d.BikeDashStep);
+            Positive(m, "bikeDashStep") ?? d.BikeDashStep)
+        {
+            ArrowLength = Positive(m, "arrowLength") ?? d.ArrowLength,
+            ArrowStem = Positive(m, "arrowStem") ?? d.ArrowStem,
+            ArrowHeadLength = Positive(m, "arrowHeadLength") ?? d.ArrowHeadLength,
+            ArrowHeadWidth = Positive(m, "arrowHeadWidth") ?? d.ArrowHeadWidth,
+        };
         return new Presets(new AxisPreset(N(axis, "defaultRadius")), new StreetPreset(S(street, "defaultTemplate"))) { Grips = new GripPreset(step), Markings = markings };
     }
 

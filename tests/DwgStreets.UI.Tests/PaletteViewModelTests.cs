@@ -1,4 +1,5 @@
 using System.Linq;
+using DwgStreets.Core.Generation;
 using DwgStreets.Core.Model;
 using DwgStreets.UI.Palette;
 using Xunit;
@@ -220,5 +221,52 @@ public class PaletteViewModelTests
         vm.LoadRoad("Ось", street, "L2");
         Assert.False(vm.Element!.IsAttached);
         Assert.Equal("Тротуар L2 · слева", vm.Element.Title);
+    }
+
+    /// <summary>Линия стрелок: две полосы справа (вторая — вручную «налево и разворот»).</summary>
+    internal static (Street Street, StreetElement Arrows, LaneArrow[] Lanes) ArrowsSample(FakeHost host)
+    {
+        var street = StreetTemplates.NewStreet("id", "ул. Новая", host.Templates[1]);
+        var template = new ElementTemplate("lane_arrows", "Стрелки манёвров", AttachKind.Arrows, 1, 0, 0, null, NeighborMode.Displace, Justification.Center);
+        var path = new DwgStreets.Core.Geometry.Path2(new DwgStreets.Core.Geometry.Segment[] { new DwgStreets.Core.Geometry.LineSeg(new(0, 0), new(200, 0)) });
+        var arrows = template.CreateCrossSidewalk(street, path, new(100, -2.5), new(100, -9));
+        street = street with { Elements = street.Elements.Append(arrows).ToList() };
+        var lanes = new[]
+        {
+            new LaneArrow(Side.Right, 0, 3.5, Maneuver.Straight | Maneuver.Left, null, new(100, -4.75), new(1, 0)),
+            new LaneArrow(Side.Right, 1, 3.5, Maneuver.Straight | Maneuver.Right, Maneuver.Left | Maneuver.UTurn, new(100, -8.25), new(1, 0)),
+        };
+        return (street, arrows, lanes);
+    }
+
+    [Fact]
+    public void ArrowsLanesAreTickedAndEditedPerLane()
+    {
+        var host = new FakeHost();
+        var vm = new PaletteViewModel(host);
+        var (street, arrows, lanes) = ArrowsSample(host);
+        vm.LoadRoad("Ось", street, arrows.Id, lanes);
+        var e = vm.Element!;
+        Assert.StartsWith("Стрелки манёвров", e.Title);
+        Assert.True(e.IsArrows);
+        Assert.False(e.HasWidth);
+        Assert.Equal(new[] { "Полоса 1", "Полоса 2" }, e.Lanes.Select(l => l.Name).ToArray());
+
+        var first = e.Lanes[0];
+        Assert.Equal((true, true, false, false, "авто"), (first.Straight, first.Left, first.Right, first.IsManual, first.State));
+        var second = e.Lanes[1];
+        Assert.Equal((false, true, true, true), (second.Straight, second.Left, second.UTurn, second.IsManual));
+
+        // Галочка «разворот» на первой полосе — вручную: прямо, налево и разворот.
+        first.UTurn = true;
+        Assert.True(first.IsManual);
+        var changed = host.Edits[^1].Change(street).Elements.Single(x => x.Id == arrows.Id).Cross!.Maneuvers;
+        Assert.Equal(new LaneManeuver(Side.Right, 0, Maneuver.Straight | Maneuver.Left | Maneuver.UTurn), changed.Single(m => m.Index == 0));
+
+        // «Авто» на второй — запись о ней снимается.
+        second.AutoCommand.Execute(null);
+        Assert.False(second.IsManual);
+        Assert.Equal((true, false, true), (second.Straight, second.Left, second.Right));
+        Assert.DoesNotContain(host.Edits[^1].Change(street).Elements.Single(x => x.Id == arrows.Id).Cross!.Maneuvers, m => m.Index == 1);
     }
 }

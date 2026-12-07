@@ -89,11 +89,17 @@ public static class StreetSerializer
         ["start"] = new JsonNumber(c.Start),
         ["zebra"] = new JsonBool(c.Zebra),
         ["zebraOnBike"] = new JsonBool(c.ZebraOnBike),
+        ["maneuvers"] = new JsonArray(c.Maneuvers.Select(m => (JsonNode)new JsonObject
+        {
+            ["side"] = new JsonString(m.Side.ToString()),
+            ["index"] = new JsonNumber(m.Index),
+            ["kinds"] = new JsonString(Maneuvers.Write(m.Kinds)),
+        })),
     };
 
     private static CrossPlacement? ReadCross(JsonObject? c) => c is null
         ? null
-        : new CrossPlacement(c.Number("s"), c.OptNumber("angle", 90), Math.Max(0, c.OptNumber("length", 0)))
+        : new CrossPlacement(c.Number("s"), c.OptNumber("angle", 90), Math.Max(c.OptNumber("start", 0), c.OptNumber("length", 0)))
         {
             Corners = ModelJson.ParseEnum<CornerKind>(c.OptString("corners") ?? "Radius", "corners"),
             Radius = Math.Max(0, c.OptNumber("radius", 0)),
@@ -102,6 +108,9 @@ public static class StreetSerializer
             Start = c.OptNumber("start", 0),
             Zebra = c.OptBool("zebra", true),
             ZebraOnBike = c.OptBool("zebraOnBike", true),
+            Maneuvers = (c["maneuvers"] as JsonArray)?.Objects
+                .Select(m => new LaneManeuver(ModelJson.ParseEnum<Side>(m.String("side"), "side"), (int)m.Number("index"), Maneuvers.Parse(m.String("kinds"))))
+                .ToList() ?? new List<LaneManeuver>(),
         };
 
     /// <summary>Точка профиля; радиус дуги — только если есть.</summary>

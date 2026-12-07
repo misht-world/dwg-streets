@@ -30,6 +30,9 @@ public sealed record JunctionGeometry(
     IReadOnlyList<JunctionCorner> Corners,
     IReadOnlyList<string> Warnings)
 {
+    /// <summary>Направления ветвей от точки узла (единичные векторы): по ним стрелки манёвров узнают, куда можно повернуть.</summary>
+    public IReadOnlyList<Vec2> Arms { get; init; } = System.Array.Empty<Vec2>();
+
     /// <summary>Угол узла, в котором лежит точка <paramref name="p"/>; <c>null</c> — углов нет.</summary>
     public JunctionCorner? CornerAt(Vec2 p) =>
         p.AlmostEquals(Point) ? null : Corners.FirstOrDefault(c => c.Contains((p - Point).Angle));
@@ -170,7 +173,7 @@ public static class JunctionGenerator
             CrossingsInside(arm, warnings);
         }
 
-        return new JunctionGeometry(point, curves, trims, corners, warnings);
+        return new JunctionGeometry(point, curves, trims, corners, warnings) { Arms = arms.Select(a => a.Direction).ToList() };
     }
 
     // ---------------- точка узла ----------------
@@ -719,7 +722,7 @@ public static class JunctionGenerator
     /// </summary>
     private static void CrossingsInside(Arm arm, List<string> warnings)
     {
-        foreach (var e in arm.Street.Street.Elements.Where(x => x.IsCross && x.Cross is not null))
+        foreach (var e in arm.Street.Street.Elements.Where(x => x.IsCross && x.Attach != AttachKind.Arrows && x.Cross is not null))
         {
             var c = e.Cross!;
             var sin = Math.Max(Math.Abs(Math.Sin(c.Angle * Math.PI / 180)), 0.2);

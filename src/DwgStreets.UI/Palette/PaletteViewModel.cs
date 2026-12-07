@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
+using DwgStreets.Core.Generation;
 using DwgStreets.Core.Model;
 using DwgStreets.Core.Serialization;
 using DwgStreets.UI.Mvvm;
@@ -158,11 +159,11 @@ public sealed class PaletteViewModel : Observable
     /// Улица выбрана в чертеже (или <c>null</c>, если на линии нет улицы). <paramref name="elementId"/> — выбрана ось
     /// этого элемента: в палитре показываются его свойства.
     /// </summary>
-    public void LoadRoad(string axisInfo, Street? street, string? elementId = null)
+    public void LoadRoad(string axisInfo, Street? street, string? elementId = null, IReadOnlyList<LaneArrow>? lanes = null)
     {
         _street = street;
         var element = street?.Elements.FirstOrDefault(e => e.Id == elementId);
-        Element = element is null ? null : new ElementPropertiesViewModel(_host, element, m => Status = m);
+        Element = element is null ? null : new ElementPropertiesViewModel(_host, element, m => Status = m, lanes);
         _roadName = street?.Name ?? string.Empty;
         AxisInfo = street is null ? axisInfo + " — не улица" : axisInfo;
         StreetPreview.Clear();
@@ -225,6 +226,7 @@ public sealed class PaletteViewModel : Observable
                 AttachKind.Stop => $"«{tile.Name}»: щёлкните у кромки проезжей части начало заезда — карман и площадка встанут вместе.",
                 AttachKind.Driveway => $"«{tile.Name}»: щёлкните у кромки место въезда, затем конец или «Граница».",
                 AttachKind.CrossSidewalk or AttachKind.BikeCrossing => $"«{tile.Name}»: щёлкните начало и конец оси поперёк улицы.",
+                AttachKind.Arrows => $"«{tile.Name}»: щёлкните начало и конец линии поперёк полос — на каждой встанет стрелка.",
                 _ => $"«{tile.Name}»: щёлкните у кромки проезжей части начало заезда.",
             };
             if (tile.Template.Kind == AttachKind.ExtraLane)

@@ -64,6 +64,7 @@ public sealed class ElementCommands
             AttachKind.SideRoad => $"\n{template.Name}: начало съезда у кромки проезжей части: ",
             AttachKind.Driveway => $"\n{template.Name}: первая точка оси въезда: ",
             AttachKind.CrossSidewalk or AttachKind.BikeCrossing => $"\n{template.Name}: начало оси (по одну сторону улицы): ",
+            AttachKind.Arrows => $"\n{template.Name}: начало линии поперёк полос (стрелки встанут хвостом на линию): ",
             _ => $"\n{template.Name}: начало заезда у кромки проезжей части: ",
         };
         if (Point(ed, first, null) is not { } p0)
@@ -71,7 +72,7 @@ public sealed class ElementCommands
             return;
         }
 
-        var strip = template.Kind is AttachKind.CrossSidewalk or AttachKind.BikeCrossing;
+        var strip = template.Kind is AttachKind.CrossSidewalk or AttachKind.BikeCrossing or AttachKind.Arrows;
         if (template.Kind == AttachKind.Driveway)
         {
             AddDriveway(doc, template, p0);
@@ -97,6 +98,7 @@ public sealed class ElementCommands
             {
                 AttachKind.SideRoad => $"\n{template.Name}: конец въезда (у конца улицы — до конца): ",
                 AttachKind.CrossSidewalk or AttachKind.BikeCrossing => $"\n{template.Name}: конец оси (по другую сторону): ",
+                AttachKind.Arrows => $"\n{template.Name}: конец линии (через нужные полосы): ",
                 _ => $"\n{template.Name}: конец полосы (у конца улицы, на оси другой улицы или проезда — без отгона): ",
             };
             if (Point(ed, second, p0) is not { } end)
@@ -109,9 +111,12 @@ public sealed class ElementCommands
 
         if (strip)
         {
-            if (Crossed(doc.Database, p0, p1!.Value) is not { } crossed)
+            var arrows = template.Kind == AttachKind.Arrows;
+            if (Crossed(doc.Database, p0, p1!.Value, arrows ? ArrowsReach : 0) is not { } crossed)
             {
-                ed.WriteMessage("\nОсь не пересекает основную ось улицы — проведите её поперёк улицы, с одной стороны на другую.");
+                ed.WriteMessage(arrows
+                    ? "\nРядом нет улицы — проведите линию поперёк полос проезжей части."
+                    : "\nОсь не пересекает основную ось улицы — проведите её поперёк улицы, с одной стороны на другую.");
                 return;
             }
 
@@ -340,7 +345,10 @@ public sealed class ElementCommands
     /// Улица, основную ось которой пересекает отрезок <paramref name="p0"/>–<paramref name="p1"/> (несколько — ближайшее
     /// пересечение к его середине); нет — <c>null</c>.
     /// </summary>
-    private static (ObjectId Id, Path2 Path)? Crossed(Database db, Vec2 p0, Vec2 p1)
+    /// <summary>Линия стрелок может лежать по одну сторону улицы: основная ось ищется на её продолжении, м.</summary>
+    private const double ArrowsReach = 40;
+
+    private static (ObjectId Id, Path2 Path)? Crossed(Database db, Vec2 p0, Vec2 p1, double reach = 0)
     {
         if (p0.DistanceTo(p1) <= DwgStreets.Core.Geometry.Tolerance.Eps)
         {
@@ -348,7 +356,8 @@ public sealed class ElementCommands
         }
 
         var mid = (p0 + p1) / 2;
-        var segment = new LineSeg(p0, p1);
+        var dir = (p1 - p0).Normalized();
+        var segment = reach > 0 ? new LineSeg(mid - (dir * reach), mid + (dir * reach)) : new LineSeg(p0, p1);
         (ObjectId Id, Path2 Path, double Distance)? best = null;
         using var tr = db.TransactionManager.StartOpenCloseTransaction();
         foreach (var id in RoadService.AllAxes(db))

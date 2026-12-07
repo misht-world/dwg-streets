@@ -85,7 +85,7 @@ public sealed record ElementTemplate(
             o.String("id"),
             o.OptString("name") ?? o.String("id"),
             kind,
-            o.Number("width"),
+            kind == AttachKind.Arrows ? o.OptNumber("width", 1) : o.Number("width"),
             o.OptNumber("taperIn", 0),
             o.OptNumber("taperOut", 0),
             o.Has("length") ? o.Number("length") : null,
@@ -178,7 +178,7 @@ public sealed record ElementTemplate(
     /// </summary>
     public StreetElement Create(Street street, Side side, double length, double s0, double? s1 = null, bool taperFirst = true, bool taperSecond = true)
     {
-        if (Kind is AttachKind.Driveway or AttachKind.CrossSidewalk or AttachKind.BikeCrossing)
+        if (Kind is AttachKind.Driveway or AttachKind.CrossSidewalk or AttachKind.BikeCrossing or AttachKind.Arrows)
         {
             throw new GeometryException($"{Name}: поперечный элемент создаётся по точкам (CreateCross, CreateCrossSidewalk).");
         }
@@ -284,7 +284,8 @@ public sealed record ElementTemplate(
         var (s, angle, start, end) = Generation.CrossSidewalks.Place(main, p0, p1);
         var side = end + start >= 0 ? Side.Left : Side.Right;
         var bike = Kind == AttachKind.BikeCrossing;
-        return new(StreetTemplates.NextId(street.Elements, side), side, TemplateElement.Of(bike ? ElementType.Bike : ElementType.Sidewalk, Width), OffsetProfile.Constant(0))
+        var element = Kind == AttachKind.Arrows ? TemplateElement.Carriageway(new Lane(Width)) : TemplateElement.Of(bike ? ElementType.Bike : ElementType.Sidewalk, Width);
+        return new(StreetTemplates.NextId(street.Elements, side), side, element, OffsetProfile.Constant(0))
         {
             Attach = Kind,
             Neighbors = Neighbors,

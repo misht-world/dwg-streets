@@ -32,6 +32,10 @@ public class PaletteRenderTests
                 vm.LoadRoad("Ось 2A3F · 142.8 м", street, lane.Id);
                 Render(new PaletteView { DataContext = vm }, "palette.png");
 
+                var (withArrows, arrows, lanes) = PaletteViewModelTests.ArrowsSample(host);
+                vm.LoadRoad("Ось 2A3F · 142.8 м", withArrows, arrows.Id, lanes);
+                Render(new PaletteView { DataContext = vm }, "palette_arrows.png");
+
                 var editor = new TemplateEditorViewModel(host, host.Templates[1], host.LoadLibrary().Sections, "Магистральные", "ул. Новая");
                 editor.Selected = editor.Left[1];
                 Render(new TemplateEditorView { DataContext = editor }, "editor.png");

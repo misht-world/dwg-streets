@@ -24,7 +24,7 @@ public static class CrossSidewalks
         var v = p1 - p0;
         if (v.Length <= Tolerance.Eps)
         {
-            throw new GeometryException("точки оси поперечного тротуара совпадают");
+            throw new GeometryException("точки поперечной оси совпадают");
         }
 
         var dir = v / v.Length;
@@ -32,7 +32,7 @@ public static class CrossSidewalks
         var hits = main.IntersectionParameters(new LineSeg(p0 - (dir * reach), p0 + (dir * reach)));
         if (hits.Count == 0)
         {
-            throw new GeometryException("ось поперечного тротуара должна пересекать основную ось улицы (продолжением)");
+            throw new GeometryException("поперечная ось должна пересекать основную ось улицы (продолжением)");
         }
 
         var mid = (p0 + p1) / 2;
@@ -46,7 +46,7 @@ public static class CrossSidewalks
         var angle = Math.Atan2(dir.Dot(t.PerpLeft), dir.Dot(t)) * 180 / Math.PI;
         if (angle < Crossings.MinAngle - Tolerance.Eps || angle > Crossings.MaxAngle + Tolerance.Eps)
         {
-            throw new GeometryException($"угол поперечного тротуара к оси улицы меньше {Crossings.MinAngle:0}°");
+            throw new GeometryException($"угол поперечной оси к оси улицы меньше {Crossings.MinAngle:0}°");
         }
 
         var origin = main.PointAt(s);

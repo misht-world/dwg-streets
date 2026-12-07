@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using DwgStreets.Core.Geometry;
 
 namespace DwgStreets.Core.Model;
@@ -70,6 +73,12 @@ public enum AttachKind
     /// велодорожки со скруглениями, через проезжую часть и тротуар — пунктир.
     /// </summary>
     BikeCrossing,
+
+    /// <summary>
+    /// Стрелки манёвров — линия поперёк полос (как ось перехода): на каждой пересечённой полосе стрелка по ходу
+    /// движения; манёвры — по перекрёстку впереди, правка по полосам — <see cref="CrossPlacement.Maneuvers"/>.
+    /// </summary>
+    Arrows,
 }
 
 /// <summary>Сопряжение кромок въезда с кромкой проезжей части.</summary>
@@ -111,6 +120,17 @@ public sealed record CrossPlacement(double S, double Angle, double Length)
 
     /// <summary>Зебра перехода через велодорожку (велодорожка идёт сквозь переход).</summary>
     public bool ZebraOnBike { get; init; } = true;
+
+    /// <summary>Стрелки: манёвры, заданные вручную (остальные полосы — автоматически).</summary>
+    public IReadOnlyList<LaneManeuver> Maneuvers { get; init; } = Array.Empty<LaneManeuver>();
+
+    public bool Equals(CrossPlacement? other) =>
+        other is not null && S.Equals(other.S) && Angle.Equals(other.Angle) && Length.Equals(other.Length)
+        && Corners == other.Corners && Radius.Equals(other.Radius) && Cut.Equals(other.Cut) && Boundary == other.Boundary
+        && Start.Equals(other.Start) && Zebra == other.Zebra && ZebraOnBike == other.ZebraOnBike
+        && Maneuvers.SequenceEqual(other.Maneuvers);
+
+    public override int GetHashCode() => (S.GetHashCode() * 397) ^ Angle.GetHashCode();
 }
 
 /// <summary>
@@ -153,7 +173,10 @@ public sealed record StreetElement
     public bool IsAttached => Attach is not null && !IsCross;
 
     /// <summary>Поперечный элемент (въезд): положение — <see cref="Cross"/>, профиль не используется.</summary>
-    public bool IsCross => Attach is AttachKind.Driveway or AttachKind.CrossSidewalk or AttachKind.BikeCrossing;
+    public bool IsCross => Attach is AttachKind.Driveway or AttachKind.CrossSidewalk or AttachKind.BikeCrossing or AttachKind.Arrows;
+
+    /// <summary>Поперечная прямая по двум точкам (начало и конец от основной оси): переход, велопереезд, линия стрелок.</summary>
+    public bool IsCrossLine => IsCrossStrip || Attach == AttachKind.Arrows;
 
     /// <summary>Поперечная полоса по оси через улицу: поперечный тротуар или велопереезд.</summary>
     public bool IsCrossStrip => Attach is AttachKind.CrossSidewalk or AttachKind.BikeCrossing;

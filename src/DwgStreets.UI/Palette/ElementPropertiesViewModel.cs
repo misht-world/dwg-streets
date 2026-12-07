@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
+using DwgStreets.Core.Generation;
 using DwgStreets.Core.Geometry;
 using DwgStreets.Core.Model;
 using DwgStreets.UI.Mvvm;
@@ -16,6 +18,8 @@ public sealed record ElementTile(ElementTemplate Template)
         ? string.Format(CultureInfo.InvariantCulture, "{0}: карман {1:0.##} м ({2:0.#} / {3:0.#} / {4:0.#} м) и площадка {5:0.##} × {6:0.#} м на его стоянке — связаны: площадка следует за карманом и удаляется с ним\nЩелчок — точка у кромки: начало заезда", Template.Name, p.Width, p.TaperIn, p.Length ?? 0, p.TaperOut, q.Width, q.Length ?? 0)
         : Template.Kind == AttachKind.BikeCrossing
         ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, скругления R {2:0.#} м у велодорожки; через проезжую часть и тротуар — пунктир\nЩелчок — начало и конец оси поперёк улицы", Template.Name, Template.Width, Template.CornerRadius)
+        : Template.Kind == AttachKind.Arrows
+        ? string.Format(CultureInfo.InvariantCulture, "{0}: на каждой полосе стрелка по ходу движения; манёвры — по перекрёстку впереди, правка — в свойствах линии\nЩелчок — начало и конец линии поперёк полос", Template.Name)
         : Template.Kind == AttachKind.CrossSidewalk
         ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, фаски {2:0.#} м у тротуара; через проезжую часть — переход пунктиром\nЩелчок — начало и конец оси поперёк улицы", Template.Name, Template.Width, Template.Cut)
         : Template.Kind == AttachKind.Driveway
@@ -40,12 +44,39 @@ public sealed class ElementPropertiesViewModel : Observable
     private StreetElement _element;
     private string _width;
 
-    public ElementPropertiesViewModel(IPaletteHost host, StreetElement element, Action<string> status)
+    public ElementPropertiesViewModel(IPaletteHost host, StreetElement element, Action<string> status, IReadOnlyList<LaneArrow>? lanes = null)
     {
         _host = host;
         _status = status;
         _element = element;
         _width = Format(ElementEdits.WidthOf(element));
+        var list = lanes ?? Array.Empty<LaneArrow>();
+        var bothSides = list.Select(l => l.Side).Distinct().Count() > 1;
+        Lanes = list
+            .OrderBy(l => l.Side == Side.Right ? 0 : 1)
+            .ThenBy(l => l.Index)
+            .Select(l => new LaneArrowRow(l, bothSides, SetManeuver))
+            .ToList();
+    }
+
+    /// <summary>Стрелки: полосы, пересечённые линией, с манёврами (автоматически или вручную).</summary>
+    public IReadOnlyList<LaneArrowRow> Lanes { get; }
+
+    public bool IsArrows => _element.Attach == AttachKind.Arrows;
+
+    /// <summary>Стрелки, а полос под линией нет — подсказка.</summary>
+    public bool NoLanes => IsArrows && Lanes.Count == 0;
+
+    /// <summary>Ширина задаётся у всех, кроме линии стрелок.</summary>
+    public bool HasWidth => !IsArrows;
+
+    private void SetManeuver(Side side, int index, Maneuver? kinds)
+    {
+        Edit(s => ElementEdits.SetManeuver(s, _element.Id, side, index, kinds), e => e);
+        var lane = $"{(side == Side.Left ? "слева" : "справа")}, полоса {index + 1}";
+        _status(kinds is { } k
+            ? $"{_element.Id}: {lane} — {(k == Maneuver.None ? "без стрелки" : string.Join(", ", Maneuvers.All.Where(m => (k & m) != 0).Select(Maneuvers.Label)))}."
+            : $"{_element.Id}: {lane} — снова автоматически.");
     }
 
     private static readonly string[] AxisPositionNames = { "Внутренняя кромка", "Центр", "Внешняя кромка" };
@@ -72,6 +103,7 @@ public sealed class ElementPropertiesViewModel : Observable
             AttachKind.Driveway => "Въезд",
             AttachKind.CrossSidewalk => "Поперечный тротуар",
             AttachKind.BikeCrossing => "Велопереезд",
+            AttachKind.Arrows => "Стрелки манёвров",
             _ => Labels.Of(_element.Type),
         },
         _element.Id,

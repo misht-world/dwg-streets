@@ -139,6 +139,26 @@ public class JunctionSnapshotTests
             new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
     }
 
+    [Fact]
+    public void LaneArrowsAtTee()
+    {
+        // Т-образный узел: главная запад — восток, второстепенная подходит с севера и кончается на оси главной.
+        // Линии стрелок поперёк полос: с запада — прямо и налево / прямо; с востока — прямо / прямо и направо
+        // (у левой полосы вручную добавлен разворот); с севера — налево / направо.
+        var roads = Roads(
+            ("a", Line(-100, 0, 100, 0), StreetSnapshotTests.DefaultTemplate()),
+            ("b", Line(0, 100, 0, 0), StreetSnapshotTests.DefaultTemplate()));
+        var arrows = LaneArrowsTests.Arrows();
+        var a = roads["a"].Street;
+        a = ElementEdits.Add(roads["a"].Axis, a, arrows, new Vec2(-45, -0.5), new Vec2(-45, -7.5)).Street;
+        var (withEast, east) = ElementEdits.Add(roads["a"].Axis, a, arrows, new Vec2(45, 0.5), new Vec2(45, 7.5));
+        a = ElementEdits.SetManeuver(withEast, east.Id, Side.Left, 0, Maneuver.Straight | Maneuver.UTurn);
+        var b = ElementEdits.Add(roads["b"].Axis, roads["b"].Street, arrows, new Vec2(-0.5, 45), new Vec2(-7.5, 45)).Street;
+        roads["a"] = roads["a"] with { Street = a };
+        roads["b"] = roads["b"] with { Street = b };
+        Snapshot.Match("junction_lane_arrows", Render("Стрелки манёвров у Т-узла: по полосам автоматически, у одной полосы — разворот вручную", roads, new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
+    }
+
     internal static Path2 Line(double x1, double y1, double x2, double y2) => new(new Segment[] { new LineSeg(new Vec2(x1, y1), new Vec2(x2, y2)) });
 
     internal static Dictionary<string, JunctionRoad> Roads(params (string Id, Path2 Axis, RoadTemplate Template)[] roads) =>
@@ -151,7 +171,7 @@ public class JunctionSnapshotTests
         var drawn = new List<OutputCurve>();
         foreach (var pair in roads)
         {
-            var g = RoadGenerator.Generate(pair.Value.Axis, pair.Value.Street);
+            var g = RoadGenerator.Generate(pair.Value.Axis, pair.Value.Street, junctions: new[] { new JunctionArms(j.Point, j.Arms) });
             warnings.AddRange(g.Warnings);
             drawn.AddRange(JunctionGeometry.TrimRoad(pair.Key, g.Curves, new[] { j }));
         }

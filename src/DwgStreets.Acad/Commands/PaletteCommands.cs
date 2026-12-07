@@ -6,8 +6,11 @@ using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.EditorInput;
 using Autodesk.AutoCAD.Runtime;
 using Autodesk.AutoCAD.Windows;
+using DwgStreets.Acad.Convert;
 using DwgStreets.Acad.Rebuild;
 using DwgStreets.Acad.Storage;
+using DwgStreets.Core.Generation;
+using DwgStreets.Core.Geometry;
 using DwgStreets.Core.Model;
 using DwgStreets.Core.Serialization;
 using DwgStreets.UI.Palette;
@@ -278,7 +281,21 @@ public sealed class PaletteCommands : IPaletteHost
         _axis = id;
         _elementId = road?.Elements.Any(e => e.Id == elementId) == true ? elementId : null;
         var info = string.Format(CultureInfo.InvariantCulture, "Ось {0} · {1:0.#} м", axis.Handle, axis.Length);
-        _vm.LoadRoad(info, road, _elementId);
+        // Линия стрелок: полосы под ней и манёвры (по узлам улицы) — в палитру.
+        IReadOnlyList<LaneArrow>? lanes = null;
+        if (road?.Elements.FirstOrDefault(e => e.Id == _elementId) is { Attach: AttachKind.Arrows } arrows)
+        {
+            try
+            {
+                lanes = LaneArrows.Resolve(GeometryConvert.ToPath2(axis), road, arrows, Network.ArmsOf(tr, doc.Database, road.Id));
+            }
+            catch (GeometryException ex)
+            {
+                doc.Editor.WriteMessage("\nСтрелки: " + ex.Message);
+            }
+        }
+
+        _vm.LoadRoad(info, road, _elementId, lanes);
         tr.Commit();
     }
 

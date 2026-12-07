@@ -161,6 +161,19 @@ internal static class Network
         Rebuild(tr, db, ed, config, targets);
     }
 
+    /// <summary>Ветви узлов, в которые входит дорога <paramref name="roadId"/> (стрелки манёвров в палитре).</summary>
+    public static List<JunctionArms> ArmsOf(Transaction tr, Database db, string roadId)
+    {
+        var junctions = JunctionStorage.ReadAll(tr, db).Where(j => j.RoadIds.Contains(roadId)).ToList();
+        if (junctions.Count == 0)
+        {
+            return new List<JunctionArms>();
+        }
+
+        var roads = Index(tr, db).ToDictionary(p => p.Key, p => new JunctionRoad(p.Value.Path, p.Value.Street));
+        return junctions.Select(j => JunctionGenerator.Generate(j, roads)).Select(g => new JunctionArms(g.Point, g.Arms)).ToList();
+    }
+
     /// <summary>Все дороги пространства модели по id (копии осей с чужим id пропускаются).</summary>
     public static Dictionary<string, RoadEntry> Index(Transaction tr, Database db)
     {

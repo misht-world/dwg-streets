@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using DwgStreets.Core.Debug;
@@ -82,11 +83,37 @@ public class RoadSnapshotTests
             return;
         }
 
+        // Контур полосы по каждому участку: дуги — ломаной, сужение (наконечник стрелки) — от Width к EndWidth.
+        var total = c.Path.Length;
+        var done = 0.0;
         foreach (var seg in c.Path.Segments)
         {
-            var n = seg.StartTangent.PerpLeft * (c.Width / 2);
-            var (a, b) = (seg.Start, seg.End);
-            scene.Add(new Path2(new Segment[] { new LineSeg(a + n, b + n), new LineSeg(b + n, b - n), new LineSeg(b - n, a - n), new LineSeg(a - n, a + n) }), Mark);
+            var pieces = seg is ArcSeg ? Math.Max(2, (int)Math.Ceiling(seg.Length / 0.1)) : 1;
+            var left = new List<Vec2>();
+            var right = new List<Vec2>();
+            for (var i = 0; i <= pieces; i++)
+            {
+                var t = seg.Length * i / pieces;
+                var w = c.EndWidth is { } end ? c.Width + ((end - c.Width) * (done + t) / total) : c.Width;
+                var n = seg.TangentAt(t).PerpLeft * (w / 2);
+                left.Add(seg.PointAt(t) + n);
+                right.Add(seg.PointAt(t) - n);
+            }
+
+            done += seg.Length;
+            right.Reverse();
+            var ring = left.Concat(right).ToList();
+            ring.Add(ring[0]);
+            var edges = new List<Segment>();
+            for (var i = 0; i + 1 < ring.Count; i++)
+            {
+                if (ring[i].DistanceTo(ring[i + 1]) > 1e-9)
+                {
+                    edges.Add(new LineSeg(ring[i], ring[i + 1]));
+                }
+            }
+
+            scene.Add(new Path2(edges), Mark);
         }
     }
 

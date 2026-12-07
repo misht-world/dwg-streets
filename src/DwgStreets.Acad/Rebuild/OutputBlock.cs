@@ -78,9 +78,22 @@ internal static class OutputBlock
         {
             var polyline = ToPolyline(curve.Path, elevation);
             polyline.LayerId = layers[curve.Layer];
-            if (curve.Width > 0)
+            if (curve.Width > 0 && curve.EndWidth is { } end)
             {
-                // Разметка (зебра, чёрточки велопереезда) — полилиния с шириной, как в образце.
+                // Наконечник стрелки: ширина сужается от начала к концу по всей длине.
+                var total = curve.Path.Length;
+                var done = 0.0;
+                for (var i = 0; i < curve.Path.Segments.Count && i < polyline.NumberOfVertices; i++)
+                {
+                    var length = curve.Path.Segments[i].Length;
+                    polyline.SetStartWidthAt(i, curve.Width + ((end - curve.Width) * done / total));
+                    done += length;
+                    polyline.SetEndWidthAt(i, curve.Width + ((end - curve.Width) * done / total));
+                }
+            }
+            else if (curve.Width > 0)
+            {
+                // Разметка (зебра, чёрточки велопереезда, стержни стрелок) — полилиния с шириной, как в образце.
                 polyline.ConstantWidth = curve.Width;
             }
             block.AppendEntity(polyline);

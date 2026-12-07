@@ -23,7 +23,7 @@ public static class ElementEdits
             return AddCross(main, street, template, p0, p1, null);
         }
 
-        if (template.Kind is AttachKind.CrossSidewalk or AttachKind.BikeCrossing)
+        if (template.Kind is AttachKind.CrossSidewalk or AttachKind.BikeCrossing or AttachKind.Arrows)
         {
             var crossing = template.CreateCrossSidewalk(street, main, p0, p1 ?? throw new GeometryException($"{template.Name}: укажите начало и конец."));
             return (street with { Elements = street.Elements.Append(crossing).ToList() }, crossing);
@@ -237,6 +237,23 @@ public static class ElementEdits
     /// <summary>Разметка перехода (велопереезда): зебра через проезжую часть и/или через велодорожку.</summary>
     public static Street SetZebra(Street street, string id, bool? zebra = null, bool? onBike = null) =>
         Update(street, id, e => e.Cross is { } c ? e with { Cross = c with { Zebra = zebra ?? c.Zebra, ZebraOnBike = onBike ?? c.ZebraOnBike } } : e);
+
+    /// <summary>
+    /// Стрелки: манёвры полосы <paramref name="side"/> / <paramref name="index"/> (номер от основной оси) вручную;
+    /// <c>null</c> — снова автоматически.
+    /// </summary>
+    public static Street SetManeuver(Street street, string id, Side side, int index, Maneuver? kinds) =>
+        Update(street, id, e =>
+        {
+            if (e.Attach != AttachKind.Arrows || e.Cross is not { } c)
+            {
+                return e;
+            }
+
+            var rest = c.Maneuvers.Where(m => m.Side != side || m.Index != index);
+            var list = kinds is { } k ? rest.Append(new LaneManeuver(side, index, k)) : rest;
+            return e with { Cross = c with { Maneuvers = list.OrderBy(m => m.Side).ThenBy(m => m.Index).ToList() } };
+        });
 
     /// <summary>Въезд больше не дотягивается до границы: длина остаётся последней.</summary>
     public static Street ClearBoundary(Street street, string id) =>
