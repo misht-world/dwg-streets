@@ -234,6 +234,10 @@ public static class ElementEdits
     public static Street SetCorners(Street street, string id, CornerKind corners) =>
         Update(street, id, e => e.Cross is { } c ? e with { Cross = c with { Corners = corners } } : e);
 
+    /// <summary>Разметка перехода (велопереезда): зебра через проезжую часть и/или через велодорожку.</summary>
+    public static Street SetZebra(Street street, string id, bool? zebra = null, bool? onBike = null) =>
+        Update(street, id, e => e.Cross is { } c ? e with { Cross = c with { Zebra = zebra ?? c.Zebra, ZebraOnBike = onBike ?? c.ZebraOnBike } } : e);
+
     /// <summary>Въезд больше не дотягивается до границы: длина остаётся последней.</summary>
     public static Street ClearBoundary(Street street, string id) =>
         Update(street, id, e => e.Cross is { } c ? e with { Cross = c with { Boundary = null } } : e);

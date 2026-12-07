@@ -103,6 +103,46 @@ public sealed class ElementPropertiesViewModel : Observable
         }
     }
 
+    /// <summary>Переход или велопереезд: разметка через проезжую часть включается и выключается.</summary>
+    public bool IsCrossStrip => _element.IsCrossStrip;
+
+    /// <summary>Переход (поперечный тротуар): ещё и зебра через велодорожку.</summary>
+    public bool IsCrossSidewalk => _element.Attach == AttachKind.CrossSidewalk;
+
+    public string ZebraLabel => _element.Attach == AttachKind.BikeCrossing ? "Чёрточки через проезжую часть" : "Зебра через проезжую часть";
+
+    /// <summary>Разметка через проезжую часть: зебра перехода или чёрточки велопереезда.</summary>
+    public bool Zebra
+    {
+        get => _element.Cross?.Zebra ?? true;
+        set
+        {
+            if (value == Zebra || !IsCrossStrip)
+            {
+                return;
+            }
+
+            Edit(s => ElementEdits.SetZebra(s, _element.Id, zebra: value), e => e with { Cross = e.Cross! with { Zebra = value } });
+            _status($"{_element.Id}: разметка через проезжую часть {(value ? "включена" : "выключена")}.");
+        }
+    }
+
+    /// <summary>Зебра перехода через велодорожку.</summary>
+    public bool ZebraOnBike
+    {
+        get => _element.Cross?.ZebraOnBike ?? true;
+        set
+        {
+            if (value == ZebraOnBike || !IsCrossSidewalk)
+            {
+                return;
+            }
+
+            Edit(s => ElementEdits.SetZebra(s, _element.Id, onBike: value), e => e with { Cross = e.Cross! with { ZebraOnBike = value } });
+            _status($"{_element.Id}: зебра через велодорожку {(value ? "включена" : "выключена")}.");
+        }
+    }
+
     /// <summary>Въезд дотягивается до границы; снять — длина остаётся последней, конец оси снова свободен.</summary>
     public bool HasBoundary
     {
@@ -207,5 +247,7 @@ public sealed class ElementPropertiesViewModel : Observable
         Raise(nameof(AxisPosition));
         Raise(nameof(NeighborIndex));
         Raise(nameof(CornerIndex));
+        Raise(nameof(Zebra));
+        Raise(nameof(ZebraOnBike));
     }
 }

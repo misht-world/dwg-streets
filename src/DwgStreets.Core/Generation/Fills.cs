@@ -34,7 +34,7 @@ public static class Fills
 
     /// <summary>Граница области: кромки, дуги, торцы; разметка, оси и пунктиры переходов — нет.</summary>
     public static bool IsBoundary(OutputCurve c) =>
-        c.Layer is not (OutputLayer.Lane or OutputLayer.LaneBus or OutputLayer.Crossing or OutputLayer.Check)
+        c.Layer is not (OutputLayer.Lane or OutputLayer.LaneBus or OutputLayer.Crossing or OutputLayer.Check or OutputLayer.Marking)
         && c.Role is not (RoadGenerator.Roles.CenterLine or RoadGenerator.Roles.LaneDivider or RoadGenerator.Roles.TrackAxis
             or RoadGenerator.Roles.BikeCenter or RoadGenerator.Roles.Crossing);
 

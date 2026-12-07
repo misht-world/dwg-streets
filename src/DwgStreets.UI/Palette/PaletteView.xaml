@@ -76,6 +76,12 @@
                         <ComboBox ItemsSource="{Binding CornerOptions}" SelectedIndex="{Binding CornerIndex}"
                                   ToolTip="Сопряжение кромок въезда с кромкой проезжей части: закругления R или срезы" />
                     </DockPanel>
+                    <CheckBox Margin="0,4,0,0" Content="{Binding ZebraLabel}" IsChecked="{Binding Zebra}"
+                              Visibility="{Binding IsCrossStrip, Converter={StaticResource Visible}}"
+                              ToolTip="Снять — разметки на проезжей части нет; переход и его пунктир остаются" />
+                    <CheckBox Margin="0,4,0,0" Content="Зебра через велодорожку" IsChecked="{Binding ZebraOnBike}"
+                              Visibility="{Binding IsCrossSidewalk, Converter={StaticResource Visible}}"
+                              ToolTip="Зебра поперёк велодорожки там, где переход её пересекает (велодорожка идёт сквозь)" />
                     <CheckBox Margin="0,4,0,0" Content="До границы участка" IsChecked="{Binding HasBoundary}"
                               Visibility="{Binding HasBoundary, Converter={StaticResource Visible}}"
                               ToolTip="Снять — въезд больше не дотягивается до границы, длина — по его оси" />

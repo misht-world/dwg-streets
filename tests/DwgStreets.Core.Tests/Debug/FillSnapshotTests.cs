@@ -81,7 +81,7 @@ public class FillSnapshotTests
 
         foreach (var c in curves)
         {
-            scene.Add(c.Path, RoadSnapshotTests.Styles[c.Layer]);
+            RoadSnapshotTests.AddCurve(scene, c);
         }
 
         return scene.ToSvg(pixelsPerMeter: 4, marginPx: 40);

@@ -53,7 +53,7 @@ public class RoadSnapshotTests
 
         foreach (var c in g.Curves)
         {
-            scene.Add(c.Path, Styles[c.Layer]);
+            AddCurve(scene, c);
         }
 
         if (elementAxes)
@@ -72,6 +72,26 @@ public class RoadSnapshotTests
         scene.Add(axis, SvgStyle.Axis);
         return scene.ToSvg(pixelsPerMeter: 4, marginPx: 40);
     }
+
+    /// <summary>Линия плана; с шириной (разметка) — залитая полоса этой ширины.</summary>
+    internal static void AddCurve(SvgScene scene, OutputCurve c)
+    {
+        if (c.Width <= 0)
+        {
+            scene.Add(c.Path, Styles[c.Layer]);
+            return;
+        }
+
+        foreach (var seg in c.Path.Segments)
+        {
+            var n = seg.StartTangent.PerpLeft * (c.Width / 2);
+            var (a, b) = (seg.Start, seg.End);
+            scene.Add(new Path2(new Segment[] { new LineSeg(a + n, b + n), new LineSeg(b + n, b - n), new LineSeg(b - n, a - n), new LineSeg(a - n, a + n) }), Mark);
+        }
+    }
+
+    /// <summary>Разметка (зебра, чёрточки велопереезда).</summary>
+    private static readonly SvgStyle Mark = new("#7f8c8d", 0.3, null, "#ffffff");
 
     /// <summary>Граница участка (контур), до которой дотянут въезд.</summary>
     private static readonly SvgStyle Parcel = new("#8e44ad", 1, "6 2 1 2");
@@ -105,5 +125,6 @@ public class RoadSnapshotTests
         [OutputLayer.Driveway] = new SvgStyle("#2c3e50", 1.2),
         [OutputLayer.DrivewayCurb] = new SvgStyle("#7f8c8d", 2),
         [OutputLayer.Crossing] = new SvgStyle("#a04000", 1, "3 3"),
+        [OutputLayer.Marking] = new SvgStyle("#ffffff", 1),
     };
 }

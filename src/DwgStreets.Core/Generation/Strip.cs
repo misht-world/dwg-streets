@@ -24,6 +24,9 @@ public sealed record Strip(
 /// <summary>Линия для чертежа: путь и логический слой.</summary>
 public sealed record OutputCurve(Path2 Path, OutputLayer Layer, string Role)
 {
+    /// <summary>Ширина линии (полоса зебры, чёрточка велопереезда), м; 0 — обычная линия.</summary>
+    public double Width { get; init; }
+
     /// <summary>Элемент слева от линии (по ходу пути) — для заливок узла; <c>null</c> — не задан.</summary>
     public ElementType? LeftFill { get; init; }
 

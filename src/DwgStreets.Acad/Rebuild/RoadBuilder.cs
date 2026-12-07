@@ -49,7 +49,7 @@ internal static class RoadBuilder
         var warnings = new List<string>();
         var parcels = Parcels(tr, axis, path, ref road, warnings);
         road = ElementAxisWriter.Sync(tr, axis, path, road, previous, config, warnings);
-        var geometry = RoadGenerator.Generate(path, road, parcels);
+        var geometry = RoadGenerator.Generate(path, road, parcels, Storage.PresetStore.Load().Markings);
         warnings.AddRange(geometry.Warnings);
         var own = junctions?.ToList() ?? new List<JunctionGeometry>();
         var curves = JunctionGeometry.TrimRoad(road.Id, geometry.Curves, own);

@@ -14,6 +14,7 @@ public class PresetsTests
         Assert.Equal(new AxisPreset(40), presets.Axis);
         Assert.Equal("street_2x2_bike", presets.Street.DefaultTemplate);
         Assert.Equal(0.5, presets.Grips.RadiusStep);
+        Assert.Equal(new DwgStreets.Core.Generation.MarkingStyle(0.4, 1.0, 0.5, 0.5, 1.0), presets.Markings);
 
         // Шаблон по умолчанию есть в поставке.
         var library = TemplateLibrary.Load(Path.Combine(Snapshot.RepoRoot(), "data", "templates"));

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using DwgStreets.Core.Generation;
 using DwgStreets.Core.Model;
 
 namespace DwgStreets.Core.Serialization;
@@ -25,6 +26,9 @@ public sealed record Presets(AxisPreset Axis, StreetPreset Street)
     /// <summary>Ручки радиусов.</summary>
     public GripPreset Grips { get; init; } = new(null);
 
+    /// <summary>Размеры разметки переходов; не заданные ключи — по умолчанию (<see cref="MarkingStyle.Default"/>).</summary>
+    public MarkingStyle Markings { get; init; } = MarkingStyle.Default;
+
     public static Presets Parse(string json)
     {
         var root = Root(json);
@@ -37,7 +41,21 @@ public sealed record Presets(AxisPreset Axis, StreetPreset Street)
             throw new JsonException("presets.json: «radiusStep» — не меньше 0.");
         }
 
-        return new Presets(new AxisPreset(N(axis, "defaultRadius")), new StreetPreset(S(street, "defaultTemplate"))) { Grips = new GripPreset(step) };
+        var m = root["markings"] as JsonObject ?? new JsonObject();
+        var d = MarkingStyle.Default;
+        var markings = new MarkingStyle(
+            Positive(m, "zebraStripe") ?? d.ZebraStripe,
+            Positive(m, "zebraStep") ?? d.ZebraStep,
+            Positive(m, "bikeDashLength") ?? d.BikeDashLength,
+            Positive(m, "bikeDashWidth") ?? d.BikeDashWidth,
+            Positive(m, "bikeDashStep") ?? d.BikeDashStep);
+        return new Presets(new AxisPreset(N(axis, "defaultRadius")), new StreetPreset(S(street, "defaultTemplate"))) { Grips = new GripPreset(step), Markings = markings };
+    }
+
+    private static double? Positive(JsonObject o, string key)
+    {
+        var v = N(o, key);
+        return v is <= 0 ? throw new JsonException($"presets.json: «{key}» — больше 0.") : v;
     }
 
     /// <summary>

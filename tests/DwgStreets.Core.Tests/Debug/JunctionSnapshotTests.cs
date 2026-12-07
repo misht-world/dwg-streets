@@ -159,7 +159,7 @@ public class JunctionSnapshotTests
         var scene = new SvgScene(title + (warnings.Count > 0 ? " — ПРЕДУПРЕЖДЕНИЯ: " + string.Join("; ", warnings) : string.Empty));
         foreach (var c in drawn.Concat(j.Curves))
         {
-            scene.Add(c.Path, RoadSnapshotTests.Styles[c.Layer]);
+            RoadSnapshotTests.AddCurve(scene, c);
         }
 
         foreach (var road in roads.Values)

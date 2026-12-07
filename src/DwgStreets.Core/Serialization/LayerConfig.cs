@@ -82,6 +82,7 @@ public sealed class LayerConfig
         [nameof(OutputLayer.Driveway)] = new("DS_DRIVEWAY", 7, "Continuous"),
         [nameof(OutputLayer.DrivewayCurb)] = new("DS_DRIVEWAY_CURB", 8, "Continuous"),
         [nameof(OutputLayer.Crossing)] = new("DS_CROSSING", 8, "DASHED"),
+        [nameof(OutputLayer.Marking)] = new("DS_MARKING", 7, "Continuous"),
 
         // Заливки (сплошные): цвета и прозрачность — по образцу пользователя («Схема конструктивных решений»).
         ["FillCarriageway"] = new("DS_FILL_CARRIAGEWAY", 252, "Continuous", 20),

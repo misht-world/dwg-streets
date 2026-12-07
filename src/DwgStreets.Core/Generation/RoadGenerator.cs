@@ -28,6 +28,8 @@ public static class RoadGenerator
         public const string BikeCrossing = "bike-crossing";
         public const string CrossCorner = "cross-corner";
         public const string Chamfer = "chamfer";
+        public const string Zebra = "zebra";
+        public const string BikeCrossingMark = "bike-crossing-mark";
     }
 
     /// <summary>Один шаблон на всю ось (этап 1).</summary>
@@ -37,7 +39,7 @@ public static class RoadGenerator
     /// План улицы. <paramref name="parcels"/> — границы участков для въездов (handle → путь): кромки въезда
     /// обрываются на них.
     /// </summary>
-    public static RoadGeometry Generate(Path2 axis, Street road, IReadOnlyDictionary<string, Path2>? parcels = null)
+    public static RoadGeometry Generate(Path2 axis, Street road, IReadOnlyDictionary<string, Path2>? parcels = null, MarkingStyle? marking = null)
     {
         // Явные дуги на осях элементов (FILLET) — до поперечника: кромки и соседи идут по дуге.
         var arcWarnings = new List<string>();
@@ -77,7 +79,7 @@ public static class RoadGenerator
         Roundings.WedgeNoses(lines, extra);
         var surfaces = new List<Strip>();
         Crossings.Apply(axis, road, cs, lines, extra, warnings, parcels, surfaces);
-        CrossSidewalks.Apply(axis, road, cs, lines, extra, warnings, surfaces);
+        CrossSidewalks.Apply(axis, road, cs, lines, extra, warnings, surfaces, marking ?? MarkingStyle.Default);
 
         var curves = lines.SelectMany(l => l.Parts().Select(p => new OutputCurve(p, l.Layer, l.Role))).ToList();
         curves.AddRange(extra);

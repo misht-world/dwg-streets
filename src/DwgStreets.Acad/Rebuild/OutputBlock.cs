@@ -78,6 +78,11 @@ internal static class OutputBlock
         {
             var polyline = ToPolyline(curve.Path, elevation);
             polyline.LayerId = layers[curve.Layer];
+            if (curve.Width > 0)
+            {
+                // Разметка (зебра, чёрточки велопереезда) — полилиния с шириной, как в образце.
+                polyline.ConstantWidth = curve.Width;
+            }
             block.AppendEntity(polyline);
             tr.AddNewlyCreatedDBObject(polyline, true);
         }

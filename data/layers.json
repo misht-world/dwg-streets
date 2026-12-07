@@ -16,6 +16,8 @@
   "Driveway":    { "name": "DS_DRIVEWAY",    "color": 7,  "linetype": "Continuous" },
   "DrivewayCurb":{ "name": "DS_DRIVEWAY_CURB", "color": 8, "linetype": "Continuous" },
   "Crossing":    { "name": "DS_CROSSING",    "color": 8,  "linetype": "DASHED" },
+  // Разметка (зебра переходов, чёрточки велопереездов): полилинии с шириной; цвет — как «АД_ОДД_Разметка» образца.
+  "Marking":     { "name": "DS_MARKING",     "color": 7,  "linetype": "Continuous" },
   // Заливки (сплошные, под линиями). transparency — прозрачность слоя, %.
   "FillCarriageway": { "name": "DS_FILL_CARRIAGEWAY", "color": 252, "transparency": 20 },
   "FillSidewalk":    { "name": "DS_FILL_SIDEWALK",    "color": 41,  "transparency": 20 },

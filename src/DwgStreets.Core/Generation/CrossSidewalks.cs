@@ -134,7 +134,7 @@ public static class CrossSidewalks
     /// <summary>
     /// Поперечные тротуары и велопереезды улицы на плане. Покрытие полосы (вне пунктира) — в <paramref name="strips"/>.
     /// </summary>
-    internal static void Apply(Path2 main, Street street, CrossSection cs, List<RoadGenerator.Line> lines, List<OutputCurve> output, List<string> warnings, List<Strip>? strips = null)
+    internal static void Apply(Path2 main, Street street, CrossSection cs, List<RoadGenerator.Line> lines, List<OutputCurve> output, List<string> warnings, List<Strip>? strips = null, MarkingStyle? marking = null)
     {
         // Полосы улицы (для соседства: переход вплотную к велопереезду — общая кромка одна, сопряжения не залезают).
         var bands = new List<Band>();
@@ -273,6 +273,50 @@ public static class CrossSidewalks
                     new LineSeg(p + w, q + w), new LineSeg(q + w, q - w), new LineSeg(q - w, p - w), new LineSeg(p - w, p + w),
                 });
                 strips?.Add(new Strip(bike ? ElementType.Bike : ElementType.Sidewalk, e.Side, -1, 0, 0, contour, contour, contour));
+            }
+
+            output.AddRange(Marks(main, cs, c, axisPath, edges, bike, width, f.Dir, marking ?? MarkingStyle.Default));
+        }
+    }
+
+    /// <summary>
+    /// Разметка полосы: у перехода — зебра через проезжую часть и через велодорожку (полосы вдоль улицы), у
+    /// велопереезда — чёрточки по бокам через проезжую часть. Трамвайные пути, газоны, разделительные — без разметки.
+    /// </summary>
+    private static IEnumerable<OutputCurve> Marks(Path2 main, CrossSection cs, CrossPlacement c, Path2 axis, List<RoadGenerator.Line> edges, bool bike, double width, Vec2 dir, MarkingStyle style)
+    {
+        var along = main.TangentAt(Math.Min(Math.Max(c.S, 0), main.Length));
+        var sin = Math.Abs(dir.Cross(along));
+        if (sin <= Tolerance.Eps)
+        {
+            yield break;
+        }
+
+        foreach (var (from, to, look) in Pieces(main, cs, c.S, axis, edges, bike))
+        {
+            var type = SlotAt(main, cs, c.S, axis.PointAt((from + to) / 2))?.Type;
+            var (p, q) = (axis.PointAt(from), axis.PointAt(to));
+            if (bike)
+            {
+                if (c.Zebra && type == ElementType.Carriageway)
+                {
+                    foreach (var dash in Markings.BikeDashes(p, q, width, style))
+                    {
+                        yield return new OutputCurve(new Path2(new Segment[] { dash }), OutputLayer.Marking, RoadGenerator.Roles.BikeCrossingMark) { Width = style.BikeDashWidth };
+                    }
+                }
+
+                continue;
+            }
+
+            if ((c.Zebra && type == ElementType.Carriageway) || (c.ZebraOnBike && type == ElementType.Bike && look == Look.Yield))
+            {
+                // Наискось — полоса короче: углы прямоугольника не выходят за кромки перехода.
+                var length = (width / sin) - (style.ZebraStripe * Math.Abs(dir.Dot(along)) / sin);
+                foreach (var stripe in Markings.Zebra(p, q, along, length, style))
+                {
+                    yield return new OutputCurve(new Path2(new Segment[] { stripe }), OutputLayer.Marking, RoadGenerator.Roles.Zebra) { Width = style.ZebraStripe };
+                }
             }
         }
     }

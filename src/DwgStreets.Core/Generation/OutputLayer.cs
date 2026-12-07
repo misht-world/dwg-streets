@@ -26,6 +26,9 @@ public enum OutputLayer
 
     /// <summary>Пунктир тротуара и велодорожки через въезд.</summary>
     Crossing,
+
+    /// <summary>Разметка: зебра переходов, чёрточки велопереездов (линии с шириной).</summary>
+    Marking,
 }
 
 public static class OutputLayers

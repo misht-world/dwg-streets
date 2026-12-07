@@ -105,6 +105,12 @@ public sealed record CrossPlacement(double S, double Angle, double Length)
     /// основной оси — отрицательные). Угол — к направлению основной оси против часовой стрелки.
     /// </summary>
     public double Start { get; init; }
+
+    /// <summary>Разметка перехода через проезжую часть: зебра (у велопереезда — чёрточки по бокам).</summary>
+    public bool Zebra { get; init; } = true;
+
+    /// <summary>Зебра перехода через велодорожку (велодорожка идёт сквозь переход).</summary>
+    public bool ZebraOnBike { get; init; } = true;
 }
 
 /// <summary>
