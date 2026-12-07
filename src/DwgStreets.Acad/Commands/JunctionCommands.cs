@@ -205,22 +205,45 @@ public sealed class JunctionCommands
         }
 
         var r = Number(ed, "Радиус этого угла, м", "junction.corner", junction.RadiusAt(corner.Key), allowZero: false);
-        if (r is null)
-        {
-            return null;
-        }
+        return r is null ? null : WithCornerRadius(junction, corner.Key, r.Value);
+    }
 
+    /// <summary>Узел с радиусом угла <paramref name="cornerKey"/>; равный общему — свой радиус угла снимается.</summary>
+    private static Junction WithCornerRadius(Junction junction, string cornerKey, double radius)
+    {
         var radii = junction.CornerRadii.ToDictionary(p => p.Key, p => p.Value);
-        if (Tolerance.AreEqual(r.Value, junction.CornerRadius))
+        if (Tolerance.AreEqual(radius, junction.CornerRadius))
         {
-            radii.Remove(corner.Key);
+            radii.Remove(cornerKey);
         }
         else
         {
-            radii[corner.Key] = r.Value;
+            radii[cornerKey] = radius;
         }
 
         return junction with { CornerRadii = radii };
+    }
+
+    /// <summary>
+    /// Ручка угла узла отпущена: записать радиус угла и перестроить узел с его улицами (вызывается после команды
+    /// перетаскивания, см. <see cref="RoadWatcher.Defer"/>).
+    /// </summary>
+    internal static void SetCornerRadius(Document doc, string junctionId, string cornerKey, double radius)
+    {
+        Junction? junction;
+        using (var tr = doc.Database.TransactionManager.StartOpenCloseTransaction())
+        {
+            junction = JunctionStorage.ReadAll(tr, doc.Database).FirstOrDefault(j => j.Id == junctionId);
+            tr.Commit();
+        }
+
+        if (junction is null || Tolerance.AreEqual(junction.RadiusAt(cornerKey), radius))
+        {
+            return;
+        }
+
+        Save(doc, WithCornerRadius(junction, cornerKey, radius));
+        doc.Editor.WriteMessage(Invariant("\nУгол узла: R {0:0.##} м (общий радиус узла — {1:0.##} м, DS_JUNCTION).", radius, junction.CornerRadius));
     }
 
     private static void Delete(Document doc)

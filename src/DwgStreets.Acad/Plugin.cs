@@ -12,6 +12,7 @@ public sealed class Plugin : IExtensionApplication
     {
         Rebuild.RoadWatcher.Attach();
         Display.GripTips.Attach();
+        Display.RadiusGripOverrule.Attach();
         Ribbon.RibbonMenu.Attach();
 
         // При автозагрузке документа может ещё не быть — тогда просто молчим.
