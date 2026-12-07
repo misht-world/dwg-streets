@@ -91,6 +91,38 @@ public sealed class OffsetProfile
     }
 
     /// <summary>
+    /// Профили задают ту же ось на основной оси длины <paramref name="length"/>: те же концы и привязки, смещения во
+    /// всех изломах обоих и скругления — в пределах <paramref name="tolerance"/>.
+    /// </summary>
+    public static bool Equivalent(OffsetProfile a, OffsetProfile b, double length, double tolerance = SimplifyTolerance)
+    {
+        if (a.FromStart != b.FromStart || a.ToEnd != b.ToEnd)
+        {
+            return false;
+        }
+
+        if (a.On(length) is not { } x || b.On(length) is not { } y)
+        {
+            return a.On(length) is null && b.On(length) is null;
+        }
+
+        if (Math.Abs(x.From - y.From) > tolerance || Math.Abs(x.To - y.To) > tolerance)
+        {
+            return false;
+        }
+
+        var at = new[] { x.From, x.To }.Concat(x.Offset.BreaksWithin(x.From, x.To)).Concat(y.Offset.BreaksWithin(y.From, y.To));
+        if (at.Any(s => Math.Abs(x.Offset.Left(s) - y.Offset.Left(s)) > tolerance || Math.Abs(x.Offset.Right(s) - y.Offset.Right(s)) > tolerance))
+        {
+            return false;
+        }
+
+        var ra = a.Points.Where(p => p.Radius > Tolerance.Eps).ToList();
+        var rb = b.Points.Where(p => p.Radius > Tolerance.Eps).ToList();
+        return ra.Count == rb.Count && ra.Zip(rb, (p, q) => Math.Abs(p.S - q.S) <= tolerance && Math.Abs(p.Radius - q.Radius) <= tolerance).All(v => v);
+    }
+
+    /// <summary>
     /// Профиль из точек (расстояние, смещение), например обратной проекции оси элемента (<see cref="Sample"/>):
     /// точки на одной прямой в координатах (s, смещение) схлопываются, концы у концов основной оси привязываются.
     /// </summary>

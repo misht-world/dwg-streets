@@ -305,15 +305,16 @@ public sealed class CrossSection
                 continue;
             }
 
-            // Кромки — по нормали к сдвинутой основе: на съезде бокового проезда ширины и промежутки те же поперёк.
+            // Ось — по нормали к сдвинутой основе (на съезде бокового проезда промежутки те же поперёк), кромки — по
+            // нормали к самой оси: на изломе оси ширина та же поперёк элемента.
             var (inner, outer) = e.Extent(0);
-            var shifted = baseEdge + displacement;
+            var axis = PiecewiseLinear.Parallel(baseEdge + displacement, span.Offset);
             placed.Add(new Placed(
                 e,
                 i,
                 span,
-                PiecewiseLinear.Parallel(shifted, span.Offset + PiecewiseLinear.Constant(inner)),
-                PiecewiseLinear.Parallel(shifted, span.Offset + PiecewiseLinear.Constant(outer))));
+                PiecewiseLinear.Parallel(axis, PiecewiseLinear.Constant(inner)),
+                PiecewiseLinear.Parallel(axis, PiecewiseLinear.Constant(outer))));
         }
 
         placed = placed.OrderBy(p => p.Inner.At((p.Span.From + p.Span.To) / 2)).ThenBy(p => p.Index).ToList();
@@ -333,7 +334,7 @@ public sealed class CrossSection
         }
 
         // Ширины промежутков (сосед ближе к оси → элемент) по участкам.
-        var gaps = new Dictionary<(int From, int To), List<(double X, double W)>>();
+        var raw = new Dictionary<(int From, int To), List<GapPiece>>();
         var overlaps = new HashSet<(int, int)>();
         var bikeWarned = new HashSet<int>();
         foreach (var (a, b) in intervals)
@@ -365,20 +366,17 @@ public sealed class CrossSection
                     _warnings.Add(Invariant($"Велодорожка {placed[k].Element.Id} ближе {GapFill.MinBikeOffset} м к проезжей части около {Math.Max(a, 0):0} м от начала оси — сдвиньте её ось."));
                 }
 
-                if (!gaps.TryGetValue((previous, k), out var points))
+                if (!raw.TryGetValue((previous, k), out var pieces))
                 {
-                    gaps[(previous, k)] = points = new List<(double X, double W)>();
+                    raw[(previous, k)] = pieces = new List<GapPiece>();
                 }
 
-                foreach (var (x0, x1, w0, w1) in Filled(a, b, gapA, gapB, w => GapFill.Fill(typePrev, type, w) is not null))
-                {
-                    points.Add((x0, w0));
-                    points.Add((x1, w1));
-                }
-
+                pieces.Add(new GapPiece(a, b, gapA, gapB, typePrev, type));
                 previous = k;
             }
         }
+
+        var gaps = raw.ToDictionary(r => r.Key, r => FilledRuns(r.Value));
 
         for (var k = 0; k < placed.Count; k++)
         {
@@ -408,6 +406,83 @@ public sealed class CrossSection
         for (var i = 0; i < _slots[side].Count; i++)
         {
             _slots[side][i].Order = i;
+        }
+    }
+
+    /// <summary>Промежуток на участке [A, B]: ширина линейна от GA до GB; типы соседей.</summary>
+    private sealed record GapPiece(double A, double B, double GA, double GB, ElementType? Inner, ElementType Outer);
+
+    /// <summary>
+    /// Заполненные части промежутка (пары точек «начало, конец» с шириной). Газон заполняет промежуток целиком от места,
+    /// где элемент отходит от соседа (ширина 0), если где-то на этом протяжении промежуток не уже
+    /// <see cref="GapFill.MinGap"/>: клин газона начинается в точке, кромки сходятся — контуры замкнуты. Островок
+    /// между проезжими частями — только где не уже <see cref="GapFill.MinIsland"/> (там торец-нос).
+    /// </summary>
+    private static List<(double X, double W)> FilledRuns(List<GapPiece> pieces)
+    {
+        // Положительные куски (ширина > 0), разрезанные в нулях, и протяжения из соседних кусков.
+        var runs = new List<List<GapPiece>>();
+        GapPiece? last = null;
+        foreach (var p in pieces)
+        {
+            foreach (var part in Positive(p))
+            {
+                var joined = last is not null && runs.Count > 0 && part.A - last.B <= Tolerance.Eps && last.GB > Tolerance.Eps
+                             && part.GA > Tolerance.Eps && last.Inner == part.Inner;
+                if (!joined)
+                {
+                    runs.Add(new List<GapPiece>());
+                }
+
+                runs[runs.Count - 1].Add(part);
+                last = part;
+            }
+        }
+
+        var points = new List<(double X, double W)>();
+        foreach (var run in runs)
+        {
+            var widest = run.Max(p => Math.Max(p.GA, p.GB));
+            var island = run[0].Inner == ElementType.Carriageway && run[0].Outer == ElementType.Carriageway;
+            if (GapFill.Fill(run[0].Inner, run[0].Outer, widest) is null)
+            {
+                continue;
+            }
+
+            foreach (var p in run)
+            {
+                var filled = island
+                    ? Filled(p.A, p.B, p.GA, p.GB, w => GapFill.Fill(p.Inner, p.Outer, w) is not null)
+                    : new[] { (p.A, p.B, p.GA, p.GB) };
+                foreach (var (x0, x1, w0, w1) in filled)
+                {
+                    points.Add((x0, w0));
+                    points.Add((x1, w1));
+                }
+            }
+        }
+
+        return points;
+    }
+
+    /// <summary>Части куска, где ширина промежутка больше нуля (в местах смены знака — от нуля).</summary>
+    private static IEnumerable<GapPiece> Positive(GapPiece p)
+    {
+        if (p.GA > Tolerance.Eps && p.GB > Tolerance.Eps)
+        {
+            yield return p;
+        }
+        else if (p.GA > Tolerance.Eps || p.GB > Tolerance.Eps)
+        {
+            var x = p.A + ((p.B - p.A) * p.GA / (p.GA - p.GB));
+            if (p.GA > Tolerance.Eps && x - p.A > Tolerance.Eps)
+            {
+                yield return p with { B = x, GB = 0 };
+            }
+            else if (p.GB > Tolerance.Eps && p.B - x > Tolerance.Eps)
+            {
+                yield return p with { A = x, GA = 0 };
+            }
         }
     }
 

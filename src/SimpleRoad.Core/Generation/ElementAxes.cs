@@ -305,9 +305,18 @@ public static class ElementAxes
 
             try
             {
-                result = e.IsCross
-                    ? result with { Elements = result.Elements.Select(x => x.Id == e.Id ? Crossings.FromAxis(main, street, e, path) : x).ToList() }
-                    : WithProfile(result, e.Id, ProfileFrom(main, street, e, path));
+                if (e.IsCross)
+                {
+                    result = result with { Elements = result.Elements.Select(x => x.Id == e.Id ? Crossings.FromAxis(main, street, e, path) : x).ToList() };
+                    continue;
+                }
+
+                // Ось та же по форме (добавлена точка на прямой, сдвиг в пределах допуска) — профиль прежний.
+                var profile = ProfileFrom(main, street, e, path);
+                if (!OffsetProfile.Equivalent(e.Profile, profile, main.Length))
+                {
+                    result = WithProfile(result, e.Id, profile);
+                }
             }
             catch (GeometryException ex)
             {
@@ -316,6 +325,26 @@ public static class ElementAxes
         }
 
         return ElementEdits.SyncStops(result);
+    }
+
+    /// <summary>Ось на чертеже считается совпадающей с осью по профилю в пределах, м.</summary>
+    public const double AxisMatch = 0.01;
+
+    /// <summary>
+    /// Ось на чертеже <paramref name="drawn"/> совпадает по форме с осью по профилю <paramref name="built"/>: те же
+    /// концы, все вершины и середины кусков каждой — не дальше <paramref name="tolerance"/> от другой. Тогда ось на
+    /// чертеже не перерисовывается: остаются точки пользователя (в том числе на прямой), новые не появляются.
+    /// </summary>
+    public static bool Matches(Path2 drawn, Path2 built, double tolerance = AxisMatch)
+    {
+        if (drawn.Start.DistanceTo(built.Start) > tolerance || drawn.End.DistanceTo(built.End) > tolerance)
+        {
+            return false;
+        }
+
+        static IEnumerable<Vec2> Probes(Path2 p) => p.Segments.SelectMany(s => new[] { s.Start, s.PointAt(s.Length / 4), s.PointAt(s.Length / 2), s.PointAt(3 * s.Length / 4), s.End });
+        static bool Near(Path2 path, Vec2 q, double tol) => path.PointAt(path.ClosestParameter(q)).DistanceTo(q) <= tol;
+        return Probes(drawn).All(q => Near(built, q, tolerance)) && Probes(built).All(q => Near(drawn, q, tolerance));
     }
 
     /// <summary>Улица без элементов <paramref name="ids"/>.</summary>

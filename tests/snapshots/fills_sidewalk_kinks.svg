@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="220.64" viewBox="0 0 880 220.64">
+<title>Ось тротуара слева правлена: точка в 50 м отодвинута на 1,5 м (клин газона от велодорожки), уступ 30° с 140 м — ширина 3 м поперёк</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="8" y="16" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#7f8c8d">Ось тротуара слева правлена: точка в 50 м отодвинута на 1,5 м (клин газона от велодорожки), уступ 30° с 140 м — ширина 3 м поперёк · 1 м = 4 px</text>
+<path fill-rule="evenodd" d="M 40 180.64 L 840 180.64 L 840 168.64 L 40 168.64 L 40 180.64 Z" fill="#ffdf7fcc"/>
+<path fill-rule="evenodd" d="M 40 168.64 L 840 168.64 L 840 158.64 L 40 158.64 L 40 168.64 Z" fill="#005f7f"/>
+<path fill-rule="evenodd" d="M 40 158.64 L 840 158.64 L 840 155.64 L 40 155.64 L 40 158.64 Z" fill="#67a552cc"/>
+<path fill-rule="evenodd" d="M 40 155.64 L 840 155.64 L 840 99.64 L 40 99.64 L 40 155.64 Z" fill="#666666cc"/>
+<path fill-rule="evenodd" d="M 40 99.64 L 840 99.64 L 840 96.64 L 40 96.64 L 40 99.64 Z" fill="#67a552cc"/>
+<path fill-rule="evenodd" d="M 40 96.64 L 840 96.64 L 840 86.64 L 601.608 86.64 L 439.91 86.64 L 40.09 86.64 L 40 86.64 L 40 96.64 Z" fill="#005f7f"/>
+<path fill-rule="evenodd" d="M 40 86.64 L 40.09 86.64 L 240 80.643 L 439.91 86.64 L 601.608 86.64 L 661.608 52 L 840 52 L 840 40 L 658.392 40 L 598.392 74.64 L 440.09 74.64 L 240 68.637 L 40 74.637 L 40 86.64 Z" fill="#ffdf7fcc"/>
+<path fill-rule="evenodd" d="M 40.09 86.64 L 439.91 86.64 L 240 80.643 L 40.09 86.64 Z" fill="#67a552cc"/>
+<path fill-rule="evenodd" d="M 601.608 86.64 L 840 86.64 L 840 52 L 661.608 52 L 601.608 86.64 Z" fill="#67a552cc"/>
+<path d="M 40 180.64 L 840 180.64" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 168.64 L 840 168.64" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 158.64 L 840 158.64" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 155.64 L 840 155.64" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 141.64 L 840 141.64" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 40 127.64 L 840 127.64" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 40 113.64 L 840 113.64" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 40 99.64 L 840 99.64" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 96.64 L 840 96.64" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 86.64 L 840 86.64" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 74.637 L 240 68.637 L 440.09 74.64 L 598.392 74.64 L 658.392 40 L 840 40" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40.09 86.64 L 240 80.643 L 439.91 86.64" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 601.608 86.64 L 661.608 52 L 840 52" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 91.64 L 840 91.64" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 163.64 L 840 163.64" fill="none" stroke="#c0392b" stroke-width="1"/>
+</svg>

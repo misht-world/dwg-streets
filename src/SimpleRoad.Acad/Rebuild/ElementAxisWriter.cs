@@ -58,13 +58,18 @@ internal static class ElementAxisWriter
                 tr.AddNewlyCreatedDBObject(axis, true);
             }
 
-            if (!axis.IsWriteEnabled)
+            // Ось на чертеже та же по форме — не перерисовывается: точки пользователя остаются, новые не появляются.
+            if (!SameShape(axis, main, path))
             {
-                axis.UpgradeOpen();
+                if (!axis.IsWriteEnabled)
+                {
+                    axis.UpgradeOpen();
+                }
+
+                GeometryConvert.WritePath(axis, path);
+                axis.Elevation = main.Elevation;
             }
 
-            GeometryConvert.WritePath(axis, path);
-            axis.Elevation = main.Elevation;
             AxisTag.Write(tr, db, axis, new AxisLink(mainHandle, e.Id));
             elements.Add(e with { AxisHandle = axis.Handle.ToString() });
         }
@@ -79,6 +84,24 @@ internal static class ElementAxisWriter
         }
 
         return street with { Elements = elements };
+    }
+
+    /// <summary>Ось на чертеже совпадает по форме с осью по профилю (и на той же отметке, что основная).</summary>
+    private static bool SameShape(Polyline axis, Polyline main, Path2 path)
+    {
+        if (axis.NumberOfVertices < 2 || axis.Elevation != main.Elevation)
+        {
+            return false;
+        }
+
+        try
+        {
+            return ElementAxes.Matches(GeometryConvert.ToPath2(axis), path);
+        }
+        catch (System.Exception ex) when (ex is GeometryException or System.ArgumentException)
+        {
+            return false;
+        }
     }
 
     private static bool IsLocked(Transaction tr, Entity entity) =>

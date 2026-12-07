@@ -286,12 +286,72 @@ public static class VariableOffset
                 }
                 catch (GeometryException)
                 {
-                    // Элемент исчезает при обрезке — замыкаем отрезком.
+                    // Кусок исчезает при обрезке — ниже ищется пересечение с более ранними кусками.
                 }
+            }
+
+            if (CutLoop(result, piece))
+            {
+                return;
             }
         }
 
         result.Add(new LineSeg(prev.End, next.Start));
         result.AddRange(piece);
+    }
+
+    /// <summary>Сколько кусков назад и вперёд от излома ищется пересечение (петля внутреннего угла).</summary>
+    private const int LoopSearch = 16;
+
+    /// <summary>
+    /// Внутренний угол излома, где кусок перед изломом короче выреза (профиль меняется у самого угла): эквидистанта
+    /// пересекает себя раньше — петля срезается по ближайшему к излому пересечению. Нет пересечения — <c>false</c>.
+    /// </summary>
+    private static bool CutLoop(List<Segment> result, List<Segment> piece)
+    {
+        for (var depth = 0; depth < LoopSearch; depth++)
+        {
+            for (var j = 0; j <= depth && j < piece.Count; j++)
+            {
+                var i = result.Count - 1 - (depth - j);
+                if (i < 0)
+                {
+                    continue;
+                }
+
+                foreach (var x in Intersections.Of(result[i], piece[j]))
+                {
+                    if (x.AlmostEquals(result[i].Start) && i == 0)
+                    {
+                        continue;
+                    }
+
+                    try
+                    {
+                        var head = x.AlmostEquals(result[i].Start) ? null : result[i].WithEnd(x);
+                        var tail = x.AlmostEquals(piece[j].End) ? null : piece[j].WithStart(x);
+                        result.RemoveRange(i, result.Count - i);
+                        if (head is not null)
+                        {
+                            result.Add(head);
+                        }
+
+                        if (tail is not null)
+                        {
+                            result.Add(tail);
+                        }
+
+                        result.AddRange(piece.Skip(j + 1));
+                        return true;
+                    }
+                    catch (GeometryException)
+                    {
+                        // Пересечение на самом конце куска — следующее.
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 }
