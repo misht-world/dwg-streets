@@ -25,6 +25,9 @@ public sealed class TemplateLibrary
     /// <summary>Раздел для файлов в корне библиотеки.</summary>
     public const string OtherSection = "Прочие";
 
+    /// <summary>Раздел проездов: улица с шаблоном отсюда — проезд, примыкает к другим улицам (<see cref="Model.Street.IsPassage"/>).</summary>
+    public const string PassageSection = "Проезды";
+
     private static readonly Regex OrderPrefix = new(@"^\d+[\s._-]*", RegexOptions.CultureInvariant);
 
     private readonly Dictionary<string, Item> _items = new(StringComparer.Ordinal);
@@ -92,6 +95,9 @@ public sealed class TemplateLibrary
 
     /// <summary>Раздел шаблона (имя без номера).</summary>
     public string? SectionOf(string id) => _items.TryGetValue(id, out var v) ? v.Section : null;
+
+    /// <summary>Шаблон из раздела «Проезды».</summary>
+    public bool IsPassage(string id) => string.Equals(SectionOf(id), PassageSection, StringComparison.CurrentCultureIgnoreCase);
 
     /// <summary>Добавить раздел-папку (если его ещё нет); возвращает имя раздела.</summary>
     public string AddSection(string folder)

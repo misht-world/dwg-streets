@@ -155,6 +155,8 @@ public class ModelJsonTests
             new[] { "Магистральные улицы городского значения", "Магистральные улицы районного значения", "Улицы местного значения", "Проезды" },
             library.Sections.Select(s => s.Name));
         Assert.Equal("Магистральные улицы районного значения", library.SectionOf("street_2x2_bike"));
+        Assert.True(library.IsPassage("passage_6"));
+        Assert.False(library.IsPassage("street_2x2_bike"));
         var axis = new Path2(new Segment[] { new LineSeg(new Vec2(0, 0), new Vec2(50, 0)) });
         foreach (var t in library.Templates)
         {

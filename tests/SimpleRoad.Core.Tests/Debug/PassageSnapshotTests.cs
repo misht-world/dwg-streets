@@ -1,9 +1,11 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using SimpleRoad.Core.Debug;
 using SimpleRoad.Core.Generation;
 using SimpleRoad.Core.Geometry;
 using SimpleRoad.Core.Model;
+using SimpleRoad.Core.Serialization;
 using SimpleRoad.Core.Tests.Generation;
 using Xunit;
 
@@ -12,11 +14,9 @@ namespace SimpleRoad.Core.Tests.Debug;
 /// <summary>SVG-снапшоты примыканий проездов: улица по умолчанию (кромка ±7, тротуар до ±13,25), проезд 6 м + тротуары 2 м.</summary>
 public class PassageSnapshotTests
 {
-    /// <summary>Шаблон «Проезд 6 м, тротуары 2 м» — как в <c>data/templates/4 Проезды/passage_6.json</c>.</summary>
-    internal static RoadTemplate Passage() => new(
-        "passage_6",
-        "Проезд 6 м, тротуары 2 м",
-        new[] { TemplateElement.Carriageway(new Lane(3)), TemplateElement.Of(ElementType.Sidewalk, 2) });
+    /// <summary>Поставляемый шаблон «Проезд 6 м, тротуары 2 м».</summary>
+    internal static RoadTemplate Passage() =>
+        TemplateLibrary.Parse(File.ReadAllText(Path.Combine(Snapshot.RepoRoot(), "data", "templates", "4 Проезды", "passage_6.json")));
 
     internal static Street PassageStreet(string id, double radius = Street.DefaultJoinRadius) =>
         StreetTemplates.NewStreet(id, id, Passage()) with { IsPassage = true, JoinRadius = radius };
