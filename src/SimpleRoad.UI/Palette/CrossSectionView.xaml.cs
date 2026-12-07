@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
-using System.Windows.Input;
 
 namespace SimpleRoad.UI.Palette;
 
@@ -15,19 +14,6 @@ public partial class CrossSectionView : UserControl
         Resources.Add("NotVisible", new NotVisibleConverter());
         Resources.Add("Number", new NumberConverter());
         InitializeComponent();
-    }
-
-    private void CommitOnEnter(object sender, KeyEventArgs e) => Commit(sender, e);
-
-    /// <summary>Enter в поле — значение принимается сразу (правка уходит на улицу), не дожидаясь ухода фокуса.</summary>
-    internal static void Commit(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter && sender is TextBox box)
-        {
-            box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
-            box.SelectAll();
-            e.Handled = true;
-        }
     }
 
     /// <summary><c>true</c> — скрыть.</summary>

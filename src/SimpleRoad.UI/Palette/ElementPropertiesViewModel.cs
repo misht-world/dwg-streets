@@ -297,7 +297,7 @@ public sealed class ElementPropertiesViewModel : Observable
         }
     }
 
-    /// <summary>Ширина, м; применяется при потере фокуса.</summary>
+    /// <summary>Ширина, м; применяется по Enter или при уходе из поля (<see cref="FieldCommit"/>).</summary>
     public string Width
     {
         get => _width;

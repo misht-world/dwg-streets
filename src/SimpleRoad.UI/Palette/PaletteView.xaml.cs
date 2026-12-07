@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Input;
 using System.Windows.Media;
 
 namespace SimpleRoad.UI.Palette;
@@ -13,8 +12,6 @@ public partial class PaletteView : UserControl
     {
         InitializeComponent();
     }
-
-    private void CommitOnEnter(object sender, KeyEventArgs e) => CrossSectionView.Commit(sender, e);
 
     /// <summary>«⋯» на плитке шаблона — то же меню, что по правой кнопке на плитке.</summary>
     private void OpenTileMenu(object sender, RoutedEventArgs e)

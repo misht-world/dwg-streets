@@ -30,6 +30,19 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </DataTemplate>
+        <!-- Поле: Enter — применить сразу, Esc — вернуть, уход из поля (и щелчок в чертёж) — применить;
+             пока не применено — жёлтое (как в CrossSectionView) -->
+        <Style x:Key="Field" TargetType="TextBox">
+            <Setter Property="Padding" Value="2,1" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="local:FieldCommit.IsEnabled" Value="True" />
+            <Style.Triggers>
+                <Trigger Property="local:FieldCommit.IsPending" Value="True">
+                    <Setter Property="Background" Value="#FFF4C2" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="TextBox" BasedOn="{StaticResource Field}" />
         <Style x:Key="Flat" TargetType="Button">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
@@ -83,9 +96,14 @@
 
                 <!-- Выбранная улица -->
                 <StackPanel Visibility="{Binding IsStreetMode, Converter={StaticResource Visible}}">
-                    <TextBox Text="{Binding RoadName, UpdateSourceTrigger=LostFocus}" Padding="2,1" FontSize="14" FontWeight="SemiBold"
-                             BorderThickness="0,0,0,1" Background="Transparent" ToolTip="Название улицы — можно изменить (Enter)"
-                             KeyDown="CommitOnEnter" Margin="0,0,0,6" />
+                    <TextBox Text="{Binding RoadName, UpdateSourceTrigger=LostFocus}" FontSize="14" FontWeight="SemiBold"
+                             BorderThickness="0,0,0,1" ToolTip="Название улицы — можно изменить (Enter)" Margin="0,0,0,6">
+                        <TextBox.Style>
+                            <Style TargetType="TextBox" BasedOn="{StaticResource Field}">
+                                <Setter Property="Background" Value="Transparent" />
+                            </Style>
+                        </TextBox.Style>
+                    </TextBox>
                 </StackPanel>
 
                 <!-- Крупный разрез: улицы (правки сразу в чертеже) или шаблона библиотеки -->
@@ -221,7 +239,8 @@
                     </StackPanel>
                     <DockPanel Margin="0,4,0,0" Visibility="{Binding HasWidth, Converter={StaticResource Visible}}">
                         <TextBlock Text="Ширина, м" Width="70" VerticalAlignment="Center" />
-                        <TextBox Text="{Binding Width, UpdateSourceTrigger=LostFocus}" Width="60" HorizontalAlignment="Left" Padding="2,1" />
+                        <TextBox Text="{Binding Width, UpdateSourceTrigger=LostFocus}" Width="60" HorizontalAlignment="Left"
+                                 ToolTip="Enter — применить" />
                     </DockPanel>
                 </StackPanel>
             </Border>
@@ -236,11 +255,8 @@
                             <Setter Property="FontSize" Value="11" />
                             <Setter Property="Margin" Value="0,0,0,2" />
                         </Style>
-                        <Style TargetType="TextBox">
-                            <Setter Property="Padding" Value="2,1" />
+                        <Style TargetType="TextBox" BasedOn="{StaticResource Field}">
                             <Setter Property="Width" Value="46" />
-                            <Setter Property="VerticalContentAlignment" Value="Center" />
-                            <EventSetter Event="KeyDown" Handler="CommitOnEnter" />
                         </Style>
                     </StackPanel.Resources>
                     <DockPanel>
