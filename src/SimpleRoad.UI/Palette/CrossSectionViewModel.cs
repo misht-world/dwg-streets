@@ -83,6 +83,7 @@ public sealed class CrossSectionViewModel : Observable
         AddLaneCommand = new RelayCommand(_ => Selected?.AddLane(), _ => Selected?.IsCarriageway == true);
         RemoveLaneCommand = new RelayCommand(p => RemoveLane(p as LaneViewModel), _ => Selected?.Lanes.Count > 1);
         SaveTemplateCommand = new RelayCommand(_ => SaveTemplate(), _ => !IsStreet && Errors.Count == 0 && Section is not null);
+        SaveAsNewCommand = new RelayCommand(_ => SaveTemplate(asNew: true), _ => !IsStreet && Errors.Count == 0 && Section is not null);
 
         LoadTemplate(template);
     }
@@ -147,8 +148,11 @@ public sealed class CrossSectionViewModel : Observable
 
     public RelayCommand SaveTemplateCommand { get; }
 
-    /// <summary>Id: прежний, пока имя не изменено; новое имя — новый шаблон с id из имени.</summary>
-    public string TemplateId => TemplateName.Trim() == _originalName ? _originalId : TemplateLibrary.IdFromName(TemplateName);
+    /// <summary>Сохранить новым шаблоном (на основе этого); исходный остаётся как был.</summary>
+    public RelayCommand SaveAsNewCommand { get; }
+
+    /// <summary>Id шаблона: «Сохранить» перезаписывает его и при новом имени; новый id — «Сохранить как новый».</summary>
+    public string TemplateId => _originalId;
 
     public string TemplateName
     {
@@ -464,11 +468,22 @@ public sealed class CrossSectionViewModel : Observable
         }
     }
 
-    private void SaveTemplate()
+    /// <param name="asNew">
+    /// <c>true</c> — «Сохранить как новый»: новый шаблон рядом с исходным (имя занято — «… (копия)»), дальше правится
+    /// он; <c>false</c> — исходный шаблон перезаписывается (тот же id, и при новом имени).
+    /// </param>
+    private void SaveTemplate(bool asNew = false)
     {
         try
         {
             var template = ToTemplate();
+            if (asNew)
+            {
+                template = Unique(template, _host.LoadLibrary().Sections.SelectMany(s => s.Templates).ToList());
+                _templateName = template.Name;
+                Raise(nameof(TemplateName));
+            }
+
             var file = _host.SaveToLibrary(template, Section!.Folder);
             _originalId = template.Id;
             _originalName = template.Name;
@@ -476,13 +491,21 @@ public sealed class CrossSectionViewModel : Observable
             _unsaved = false;
             Raise(nameof(Title));
             Raise(nameof(IsDirty));
-            _report($"«{template.Name}» сохранён в раздел «{Section.Name}»: {file}");
+            _report((asNew ? $"Новый шаблон «{template.Name}» сохранён" : $"«{template.Name}» сохранён") + $" в раздел «{Section.Name}»: {file}");
             _onSaved?.Invoke();
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
         {
             _report("Не удалось сохранить: " + ex.Message);
         }
+    }
+
+    /// <summary>Шаблон под своим именем, если имя и id свободны; иначе — «… (копия)», «… (копия 2)».</summary>
+    private static RoadTemplate Unique(RoadTemplate template, IReadOnlyCollection<RoadTemplate> existing)
+    {
+        var id = TemplateLibrary.IdFromName(template.Name);
+        var taken = existing.Any(t => string.Equals(t.Name, template.Name, StringComparison.CurrentCultureIgnoreCase) || t.Id == id);
+        return taken ? PaletteViewModel.Copy(template, existing) : template with { Id = id };
     }
 
     private void OnCollectionChanged(System.Collections.Specialized.NotifyCollectionChangedEventArgs e)

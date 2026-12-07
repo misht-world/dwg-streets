@@ -158,10 +158,12 @@
         <StackPanel Visibility="{Binding IsTemplate, Converter={StaticResource Visible}}">
             <DockPanel Margin="0,8,0,0">
                 <Button DockPanel.Dock="Right" Content="Сохранить" Command="{Binding SaveTemplateCommand}" Margin="4,0,0,0" FontWeight="SemiBold"
-                        ToolTip="В библиотеку, в выбранный раздел (своя копия в %APPDATA%\SimpleRoad\templates)" />
+                        ToolTip="Перезаписать этот шаблон в выбранном разделе (своя копия в %APPDATA%\SimpleRoad\templates)" />
                 <TextBlock Text="В раздел" Width="70" VerticalAlignment="Center" />
                 <ComboBox ItemsSource="{Binding Sections}" SelectedItem="{Binding Section}" DisplayMemberPath="Name" />
             </DockPanel>
+            <Button Content="Сохранить как новый" Command="{Binding SaveAsNewCommand}" HorizontalAlignment="Right" Margin="0,4,0,0"
+                    ToolTip="Новый шаблон на основе этого — с именем из поля «Имя» (занято — «… (копия)»); исходный не меняется" />
             <TextBlock Text="Есть несохранённые изменения" Foreground="#D35400" Margin="0,4,0,0"
                        Visibility="{Binding IsDirty, Converter={StaticResource Visible}}" />
         </StackPanel>

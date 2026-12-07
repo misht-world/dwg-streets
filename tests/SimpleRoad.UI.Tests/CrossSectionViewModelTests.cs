@@ -236,7 +236,7 @@ public class CrossSectionViewModelTests
     }
 
     [Fact]
-    public void SaveKeepsIdUntilRenamedAndGoesToChosenSection()
+    public void SaveOverwritesSaveAsNewMakesANewTemplate()
     {
         var saved = 0;
         var messages = new List<string>();
@@ -249,13 +249,26 @@ public class CrossSectionViewModelTests
         Assert.Equal(1, saved);
         Assert.False(vm.IsDirty);
 
+        // «Сохранить» с новым именем — тот же шаблон (тот же id), переименованный.
+        vm.TemplateName = "Две полосы узкие";
+        vm.SaveTemplateCommand.Execute(null);
+        Assert.Equal(("two", "Две полосы узкие"), (host.Saved[1].Template.Id, host.Saved[1].Template.Name));
+
+        // «Сохранить как новый» — новый шаблон в выбранном разделе, дальше правится он.
         vm.TemplateName = "Проезд 6 м";
         vm.Section = vm.Sections.Single(s => s.Name == "Проезды");
-        Assert.Equal("проезд_6_м", vm.TemplateId);
-        vm.SaveTemplateCommand.Execute(null);
-        Assert.Equal(("проезд_6_м", "3 Проезды"), (host.Saved[1].Template.Id, host.Saved[1].Folder));
-        Assert.Contains("Проезды", messages.Last());
+        vm.SaveAsNewCommand.Execute(null);
+        Assert.Equal(("проезд_6_м", "Проезд 6 м", "3 Проезды"), (host.Saved[2].Template.Id, host.Saved[2].Template.Name, host.Saved[2].Folder));
+        Assert.Contains("Новый шаблон", messages.Last());
         Assert.Equal("Проезд 6 м", vm.Title);
+        Assert.Equal("проезд_6_м", vm.TemplateId);
+
+        // Имя занято — «… (копия)».
+        vm.TemplateName = "Четыре полосы";
+        vm.SaveAsNewCommand.Execute(null);
+        Assert.Equal("Четыре полосы (копия)", host.Saved[3].Template.Name);
+        Assert.Equal("Четыре полосы (копия)", vm.TemplateName);
+        Assert.NotEqual("four", host.Saved[3].Template.Id);
     }
 
     [Fact]
