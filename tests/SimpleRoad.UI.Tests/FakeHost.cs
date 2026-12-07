@@ -34,8 +34,6 @@ internal sealed class FakeHost : IPaletteHost
 
     public List<(RoadTemplate Template, string Folder)> Saved { get; } = new();
 
-    public List<TemplateEditorViewModel> Editors { get; } = new();
-
     public string? DefaultId { get; set; }
 
     public void RequestPickRoad() => PickRequests++;
@@ -50,7 +48,13 @@ internal sealed class FakeHost : IPaletteHost
 
     public void RequestApplyToLines(RoadTemplate template, string? section) => AppliedToLines = (template, section);
 
-    public void RequestApply(string roadName, RoadTemplate template) => Applied = (roadName, template);
+    public void RequestApply(string roadName, RoadTemplate template)
+    {
+        Applied = (roadName, template);
+        ApplyCount++;
+    }
+
+    public int ApplyCount { get; private set; }
 
     /// <summary>Магистральные — «четыре», местные — «две» и сохранённые, проезды — пусто.</summary>
     public (IReadOnlyList<TemplateSection> Sections, IReadOnlyList<string> Errors) LoadLibrary() => (
@@ -71,8 +75,6 @@ internal sealed class FakeHost : IPaletteHost
         Saved.Add((template, sectionFolder));
         return "C:\\fake\\" + sectionFolder + "\\" + template.Id + ".json";
     }
-
-    public void ShowEditor(TemplateEditorViewModel editor) => Editors.Add(editor);
 
     public List<ElementTemplate> Elements { get; } = new()
     {

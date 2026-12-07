@@ -33,6 +33,10 @@ public class PaletteRenderTests
                 vm.LoadRoad("Ось 2A3F · 142.8 м", street);
                 Render(new PaletteView { DataContext = vm }, "palette_street.png");
 
+                // Выбрана проезжая часть в разрезе — её полосы.
+                vm.CrossSection!.SelectBand(vm.CrossSection.Bands.First(b => b.HasLanes));
+                Render(new PaletteView { DataContext = vm }, "palette_section.png");
+
                 // Вставка доп. полосы: отгоны в строке подсказки; платформа трамвая на улице без трамвая — приглушена.
                 host.Elements.Add(new Core.Model.ElementTemplate("tram_platform", "Платформа трамвая", Core.Model.AttachKind.TramPlatform, 4, 0, 0, 20, Core.Model.NeighborMode.Displace, Core.Model.Justification.Center));
                 vm.RefreshLibrary();
@@ -48,9 +52,13 @@ public class PaletteRenderTests
                 vm.LoadRoad("Ось 2A3F · 142.8 м", withArrows, arrows.Id, lanes);
                 Render(new PaletteView { DataContext = vm }, "palette_arrows.png");
 
-                var editor = new TemplateEditorViewModel(host, host.Templates[1], host.LoadLibrary().Sections, "Магистральные", "ул. Новая");
-                editor.Selected = editor.Left[1];
-                Render(new TemplateEditorView { DataContext = editor }, "editor.png");
+                // Шаблон библиотеки в палитре: «‹ Шаблоны», имя, «Сохранить».
+                vm.ClearSelection();
+                vm.EditTileCommand.Execute(vm.Sections[0].Tiles[0]);
+                vm.CrossSection!.Symmetric = false;
+                vm.CrossSection.SelectBand(vm.CrossSection.Bands.Last());
+                vm.CrossSection.Selected!.Width = 4;
+                Render(new PaletteView { DataContext = vm }, "palette_template.png");
             }
             catch (Exception ex)
             {

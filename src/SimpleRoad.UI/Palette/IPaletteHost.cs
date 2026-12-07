@@ -21,8 +21,9 @@ public interface IPaletteHost
     void RequestApplyToLines(RoadTemplate template, string? section);
 
     /// <summary>
-    /// Применить поперечник и название к выбранной в палитре улице и перестроить. Элементы, сдвинутые
-    /// пользователем осями, сохраняют свои профили.
+    /// Применить поперечник и название к выбранной в палитре улице и перестроить (один шаг Undo). Элементы,
+    /// сдвинутые пользователем осями, сохраняют свои профили. После — улица перечитывается в палитру
+    /// (<see cref="PaletteViewModel.LoadRoad"/>); после Undo/Redo — тоже.
     /// </summary>
     void RequestApply(string roadName, RoadTemplate template);
 
@@ -37,9 +38,6 @@ public interface IPaletteHost
 
     /// <summary>Запомнить шаблон улицы по умолчанию.</summary>
     void SaveDefaultTemplate(string templateId);
-
-    /// <summary>Показать окно редактора поперечника.</summary>
-    void ShowEditor(TemplateEditorViewModel editor);
 
     /// <summary>Шаблоны элементов (доп. полоса, карман) и ошибки чтения файлов.</summary>
     (IReadOnlyList<ElementTemplate> Templates, IReadOnlyList<string> Errors) LoadElements();

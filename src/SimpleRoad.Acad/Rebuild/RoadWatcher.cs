@@ -119,6 +119,7 @@ internal static class RoadWatcher
         if (UndoCommands.Contains(command))
         {
             q.Clear();
+            Commands.PaletteCommands.Refresh(doc);
             return;
         }
 
@@ -131,6 +132,8 @@ internal static class RoadWatcher
         {
             Process(doc, q);
         }
+
+        Commands.PaletteCommands.Refresh(doc);
     }
 
     private static void OnIdle(object? sender, EventArgs e)
@@ -146,6 +149,8 @@ internal static class RoadWatcher
         {
             Process(doc, q);
         }
+
+        Commands.PaletteCommands.Refresh(doc);
     }
 
     private static void Process(Document doc, Queue q)

@@ -154,9 +154,6 @@ public sealed class PaletteCommands : IPaletteHost
         Send("_SR_PALETTE_LINES ");
     }
 
-    public void ShowEditor(TemplateEditorViewModel editor) =>
-        Autodesk.AutoCAD.ApplicationServices.Application.ShowModelessWindow(new TemplateEditorWindow(editor));
-
     public void RequestApply(string roadName, RoadTemplate template)
     {
         _pending = (roadName, template);
@@ -219,7 +216,9 @@ public sealed class PaletteCommands : IPaletteHost
         if (_palette is null)
         {
             var host = new PaletteCommands();
-            _vm = new PaletteViewModel(host);
+            // Правки разреза одного действия (смена типа, назначения полосы) — одной командой: после события UI.
+            var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+            _vm = new PaletteViewModel(host, a => dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, a));
             _palette = new PaletteSet("Simple Road", PaletteId)
             {
                 Style = PaletteSetStyles.ShowCloseButton | PaletteSetStyles.ShowAutoHideButton | PaletteSetStyles.ShowPropertiesMenu,
@@ -365,13 +364,26 @@ public sealed class PaletteCommands : IPaletteHost
         doc.Editor.WriteMessage($"\nЭлемент {pending.ElementId} удалён (Undo — вернуть).");
     }
 
-    /// <summary>Модель дороги изменена не из палитры (ручками) — обновить палитру, если в ней эта ось.</summary>
-    internal static void RoadChanged(ObjectId axisId)
+    /// <summary>
+    /// Чертёж изменён не из палитры (Undo, Redo, правка ручками) — перечитать улицу, которую показывает палитра:
+    /// разрез и свойства должны совпадать с чертежом, иначе следующая правка вернёт отменённое.
+    /// </summary>
+    internal static void Refresh(Autodesk.AutoCAD.ApplicationServices.Document doc)
     {
-        if (_palette is not null && axisId == _axis && !axisId.IsErased)
+        if (_palette is null || _vm is null || _axis.IsNull || _axis.Database != doc.Database)
         {
-            LoadAxis(axisId, _elementId);
+            return;
         }
+
+        if (_axis.IsErased)
+        {
+            _axis = ObjectId.Null;
+            _elementId = null;
+            _vm.ClearSelection();
+            return;
+        }
+
+        LoadAxis(_axis, _elementId);
     }
 
     /// <summary>

@@ -64,16 +64,101 @@ public class PaletteViewModelTests
         Assert.True(vm.HasStreet);
         Assert.Equal("ул. Новая", vm.RoadName);
         Assert.Contains("Четыре полосы", vm.StreetTemplateInfo);
-        Assert.NotEmpty(vm.StreetPreview);
+        var section = vm.CrossSection!;
+        Assert.True(section.IsStreet);
+        Assert.NotEmpty(section.Bands);
 
         vm.RoadName = "ул. Старая";
         Assert.Equal("ул. Старая", host.Applied!.Value.Name);
-        Assert.Same(host.Templates[1], host.Applied.Value.Template);
+        Assert.True(host.Templates[1].SameAs(host.Applied.Value.Template));
+        Assert.Equal("ул. Старая", section.StreetName);
 
-        vm.EditStreetCommand.Execute(null);
-        var editor = Assert.Single(host.Editors);
-        Assert.Equal("ул. Старая", editor.StreetName);
-        Assert.Equal("Магистральные", editor.Section!.Name);
+        // Правка в разрезе — сразу на улицу, под новым названием.
+        section.Left[1].Lanes[0].Width = 3.25;
+        Assert.Equal(("ул. Старая", 3.25), (host.Applied.Value.Name, host.Applied.Value.Template.Left[1].Lanes[0].Width));
+
+        // Улица перечитана после применения — тот же разрез (выбор на месте); другая улица — свой разрез.
+        section.SelectBand(section.Bands.First(b => b.Side == Side.Right && b.Index == 3));
+        vm.LoadRoad("Ось 2A3F", street with { Name = "ул. Старая", Template = host.Applied.Value.Template });
+        Assert.Same(section, vm.CrossSection);
+        Assert.Same(section.Left[3], section.Selected);
+        vm.LoadRoad("Ось 77", StreetTemplates.NewStreet("s2", "пр. Мира", host.Templates[0]));
+        Assert.NotSame(section, vm.CrossSection);
+        Assert.Equal("пр. Мира", vm.CrossSection!.StreetName);
+    }
+
+    [Fact]
+    public void UndoInTheDrawingReloadsTheSectionKeepingTheSelection()
+    {
+        var host = new FakeHost();
+        var vm = new PaletteViewModel(host);
+        var street = StreetTemplates.NewStreet("s", "ул. Новая", host.Templates[1]);
+        vm.LoadRoad("Ось", street);
+        var section = vm.CrossSection!;
+        section.Selected = section.Left[2];
+        section.Left[2].Width = 4;
+        Assert.Equal(1, host.ApplyCount);
+
+        // Undo в чертеже: улица снова со старым поперечником — разрез тоже, выбран тот же газон.
+        vm.LoadRoad("Ось", street);
+        Assert.Equal(3, section.Left[2].Width);
+        Assert.Same(section.Left[2], section.Selected);
+        Assert.Equal(1, host.ApplyCount);
+    }
+
+    [Fact]
+    public void StreetCrossSectionGoesToTheLibraryAsANewTemplate()
+    {
+        var host = new FakeHost();
+        var vm = new PaletteViewModel(host);
+        vm.LoadRoad("Ось", StreetTemplates.NewStreet("s", "ул. Новая", host.Templates[1]) with { CategoryId = "Магистральные" });
+        vm.CrossSection!.Left[0].Width = 3;
+        vm.SaveStreetAsTemplateCommand.Execute(null);
+
+        // Режим шаблона: копия ещё не сохранена, улица больше не меняется.
+        Assert.Equal(PaletteMode.Template, vm.Mode);
+        var template = vm.CrossSection!;
+        Assert.False(template.IsStreet);
+        Assert.Equal("Четыре полосы (копия)", template.TemplateName);
+        Assert.Equal("Магистральные", template.Section!.Name);
+        Assert.True(template.IsDirty);
+        Assert.Contains("«Сохранить»", vm.Hint);
+        var applied = host.ApplyCount;
+        template.Left[0].Width = 2.5;
+        Assert.Equal(applied, host.ApplyCount);
+
+        template.SaveTemplateCommand.Execute(null);
+        var (saved, folder) = Assert.Single(host.Saved);
+        Assert.Equal(("Четыре полосы (копия)", 2.5, "1 Магистральные"), (saved.Name, saved.Left[0].Width, folder));
+        Assert.False(template.IsDirty);
+        Assert.Contains("сохранён", vm.Hint);
+
+        // «‹ Шаблоны» — снова улица.
+        vm.CloseTemplateCommand.Execute(null);
+        Assert.Equal(PaletteMode.Street, vm.Mode);
+        Assert.True(vm.CrossSection!.IsStreet);
+    }
+
+    [Fact]
+    public void UnsavedTemplateStaysOpenWhenSelectionChanges()
+    {
+        var host = new FakeHost();
+        var vm = new PaletteViewModel(host);
+        vm.EditTileCommand.Execute(vm.Sections[1].Tiles[0]);
+        Assert.Equal(PaletteMode.Template, vm.Mode);
+
+        // Не изменён — выбор улицы в чертеже закрывает шаблон.
+        var street = StreetTemplates.NewStreet("s", "ул. Новая", host.Templates[1]);
+        vm.LoadRoad("Ось", street);
+        Assert.Equal(PaletteMode.Street, vm.Mode);
+
+        // Изменён — остаётся открытым, пока не сохранят или не закроют.
+        vm.EditTileCommand.Execute(vm.Sections[1].Tiles[0]);
+        vm.CrossSection!.Left[1].Width = 2.5;
+        vm.ClearSelection();
+        Assert.Equal(PaletteMode.Template, vm.Mode);
+        vm.CloseTemplateCommand.Execute(null);
+        Assert.Equal(PaletteMode.Library, vm.Mode);
     }
 
     [Fact]
@@ -141,7 +226,8 @@ public class PaletteViewModelTests
         var vm = new PaletteViewModel(host);
         vm.LoadRoad("Ось 1F", null);
         Assert.False(vm.HasStreet);
-        Assert.False(vm.EditStreetCommand.CanExecute(null));
+        Assert.False(vm.SaveStreetAsTemplateCommand.CanExecute(null));
+        Assert.Null(vm.CrossSection);
         Assert.Contains("не улица", vm.AxisInfo);
         Assert.Equal(PaletteMode.Library, vm.Mode);
         Assert.Contains("не улица", vm.Hint);
@@ -155,8 +241,10 @@ public class PaletteViewModelTests
         var host = new FakeHost();
         var vm = new PaletteViewModel(host);
         vm.EditTileCommand.Execute(vm.Sections[1].Tiles[0]);
-        var editor = Assert.Single(host.Editors);
+        Assert.Equal(PaletteMode.Template, vm.Mode);
+        var editor = vm.CrossSection!;
         Assert.False(editor.IsStreet);
+        Assert.Equal("Две полосы", editor.Title);
         editor.TemplateName = "Мой";
         editor.SaveTemplateCommand.Execute(null);
         Assert.Equal(new[] { "Две полосы", "Мой" }, vm.Sections[1].Tiles.Select(t => t.Name));
@@ -175,8 +263,10 @@ public class PaletteViewModelTests
         Assert.True(copy.SameAs(host.Templates[0] with { Id = copy.Id, Name = copy.Name }));
         Assert.Equal(new[] { "Две полосы", "Две полосы (копия)" }, vm.Sections[1].Tiles.Select(t => t.Name));
 
-        // Окно копии: сохранение перезаписывает копию, а не оригинал.
-        var editor = Assert.Single(host.Editors);
+        // Разрез копии: сохранение перезаписывает копию, а не оригинал.
+        Assert.Equal(PaletteMode.Template, vm.Mode);
+        Assert.Contains("Создан", vm.Hint);
+        var editor = vm.CrossSection!;
         Assert.Equal(copy.Id, editor.TemplateId);
         Assert.Equal("Местные", editor.Section!.Name);
 

@@ -59,19 +59,23 @@ public enum PaletteMode
 
     /// <summary>Выбрана ось элемента — путь «улица › элемент» и свойства элемента.</summary>
     Element,
+
+    /// <summary>Шаблон библиотеки открыт для изменения («Изменить», «Дублировать») — его разрез и «Сохранить».</summary>
+    Template,
 }
 
 /// <summary>
 /// Палитра (docs/palette-plan.md): показывает то, что выбрано в чертеже (<see cref="Mode"/>); сверху — строка
-/// подсказки (<see cref="Hint"/>). Библиотека шаблонов: щелчок по плитке — шаблон к линиям; ☆ — шаблон по умолчанию
-/// для SR_STREET; «⋯» — дублировать, изменить.
+/// подсказки (<see cref="Hint"/>). Улица — крупный разрез (<see cref="CrossSection"/>), правки сразу в чертеже.
+/// Библиотека шаблонов: щелчок по плитке — шаблон к линиям; ☆ — шаблон по умолчанию для SR_STREET; «⋯» —
+/// дублировать, изменить (разрез шаблона в палитре).
 /// </summary>
 public sealed class PaletteViewModel : Observable
 {
-    /// <summary>Ширина схемы поперечника улицы, px.</summary>
-    public const double PreviewWidth = 300;
-
     private readonly IPaletteHost _host;
+    private readonly Action<Action>? _defer;
+    private CrossSectionViewModel? _streetSection;
+    private CrossSectionViewModel? _templateSection;
     private IReadOnlyList<TemplateSection> _library = Array.Empty<TemplateSection>();
     private string? _defaultId;
     private Street? _street;
@@ -80,15 +84,22 @@ public sealed class PaletteViewModel : Observable
     private string _status = string.Empty;
     private ElementPropertiesViewModel? _element;
 
-    public PaletteViewModel(IPaletteHost host)
+    /// <param name="host">Связь с AutoCAD.</param>
+    /// <param name="defer">
+    /// Отложить действие до конца текущего события UI (в AutoCAD — диспетчер WPF): правки разреза одного действия
+    /// уходят в чертёж одной командой. <c>null</c> — сразу.
+    /// </param>
+    public PaletteViewModel(IPaletteHost host, Action<Action>? defer = null)
     {
         _host = host;
+        _defer = defer;
         PickRoadCommand = new RelayCommand(_ => _host.RequestPickRoad());
         ApplyTileCommand = new RelayCommand(p => ApplyTile(p as TemplateTile), p => p is TemplateTile);
         SetDefaultCommand = new RelayCommand(p => SetDefault(p as TemplateTile), p => p is TemplateTile { IsDefault: false });
         EditTileCommand = new RelayCommand(p => EditTile(p as TemplateTile), p => p is TemplateTile);
         DuplicateTileCommand = new RelayCommand(p => DuplicateTile(p as TemplateTile), p => p is TemplateTile);
-        EditStreetCommand = new RelayCommand(_ => EditStreet(), _ => _street is not null);
+        SaveStreetAsTemplateCommand = new RelayCommand(_ => SaveStreetAsTemplate(), _ => _streetSection is not null);
+        CloseTemplateCommand = new RelayCommand(_ => CloseTemplate(), _ => _templateSection is not null);
         RefreshLibraryCommand = new RelayCommand(_ => RefreshLibrary());
         AddElementCommand = new RelayCommand(p => AddElement(p as ElementTile), p => p is ElementTile);
         BackToStreetCommand = new RelayCommand(_ => BackToStreet(), _ => _element is not null);
@@ -99,13 +110,31 @@ public sealed class PaletteViewModel : Observable
     }
 
     /// <summary>Что показывает палитра.</summary>
-    public PaletteMode Mode => _street is null ? PaletteMode.Library : _element is null ? PaletteMode.Street : PaletteMode.Element;
+    public PaletteMode Mode => _templateSection is not null ? PaletteMode.Template
+        : _street is null ? PaletteMode.Library
+        : _element is null ? PaletteMode.Street
+        : PaletteMode.Element;
 
     public bool IsLibraryMode => Mode == PaletteMode.Library;
 
     public bool IsStreetMode => Mode == PaletteMode.Street;
 
     public bool IsElementMode => Mode == PaletteMode.Element;
+
+    public bool IsTemplateMode => Mode == PaletteMode.Template;
+
+    /// <summary>
+    /// Крупный разрез: шаблона библиотеки (режим <see cref="PaletteMode.Template"/>) или выбранной улицы
+    /// (<see cref="PaletteMode.Street"/>); в остальных режимах не показывается.
+    /// </summary>
+    public CrossSectionViewModel? CrossSection => Mode switch
+    {
+        PaletteMode.Template => _templateSection,
+        PaletteMode.Street => _streetSection,
+        _ => null,
+    };
+
+    public bool HasCrossSection => CrossSection is not null;
 
     private bool _libraryExpanded = true;
 
@@ -120,7 +149,10 @@ public sealed class PaletteViewModel : Observable
     public string Hint => !string.IsNullOrEmpty(_status) ? _status : Mode switch
     {
         PaletteMode.Library => "Выберите ось улицы в чертеже или нарисуйте полилинию и щёлкните шаблон ниже.",
-        PaletteMode.Street => "Добавить — щёлкните плитку, затем точки в чертеже. Свойства элемента — выберите его ось.",
+        PaletteMode.Street => "Щёлкните полосу в разрезе — её свойства ниже, правки сразу на улице (Undo — назад). Добавить — плитка, затем точки в чертеже.",
+        PaletteMode.Template => _templateSection!.IsDirty
+            ? "Шаблон изменён — «Сохранить» запишет его в библиотеку. Улицы в чертеже не меняются."
+            : "Шаблон библиотеки: щёлкните полосу в разрезе — её свойства ниже. Улицы в чертеже не меняются.",
         _ => "Длина и место — ручками на оси в чертеже.",
     };
 
@@ -146,8 +178,6 @@ public sealed class PaletteViewModel : Observable
     }
 
     public ObservableCollection<SectionView> Sections { get; } = new();
-
-    public ObservableCollection<PreviewItem> StreetPreview { get; } = new();
 
     /// <summary>Шаблоны элементов: доп. полоса, карман.</summary>
     public ObservableCollection<ElementTile> ElementTiles { get; } = new();
@@ -195,13 +225,16 @@ public sealed class PaletteViewModel : Observable
         }
     }
 
-    /// <summary>Режим сменился: флаги режимов, подсказка, библиотека свёрнута при улице.</summary>
+    /// <summary>Режим сменился: флаги режимов, разрез, подсказка, библиотека свёрнута при улице.</summary>
     private void RaiseMode()
     {
         Raise(nameof(Mode));
         Raise(nameof(IsLibraryMode));
         Raise(nameof(IsStreetMode));
         Raise(nameof(IsElementMode));
+        Raise(nameof(IsTemplateMode));
+        Raise(nameof(CrossSection));
+        Raise(nameof(HasCrossSection));
         Raise(nameof(Hint));
         LibraryExpanded = Mode == PaletteMode.Library;
     }
@@ -220,7 +253,11 @@ public sealed class PaletteViewModel : Observable
 
     public RelayCommand DuplicateTileCommand { get; }
 
-    public RelayCommand EditStreetCommand { get; }
+    /// <summary>Поперечник улицы — в библиотеку: разрез нового шаблона (имя, раздел, «Сохранить»).</summary>
+    public RelayCommand SaveStreetAsTemplateCommand { get; }
+
+    /// <summary>«‹ Шаблоны»: закрыть шаблон библиотеки, палитра снова показывает выбранное в чертеже.</summary>
+    public RelayCommand CloseTemplateCommand { get; }
 
     public RelayCommand RefreshLibraryCommand { get; }
 
@@ -247,7 +284,14 @@ public sealed class PaletteViewModel : Observable
 
             _roadName = name;
             _street = _street with { Name = name };
-            _host.RequestApply(name, _street.Template);
+            if (_streetSection is not null)
+            {
+                _streetSection.StreetName = name;
+            }
+
+            // Разрез — источник поперечника (в нём могут быть ещё не применённые правки).
+            var template = _streetSection?.ToTemplate() is { } t && t.Validate().Count == 0 ? t : _street.Template;
+            _host.RequestApply(name, template);
             Raise(nameof(RoadName));
         }
     }
@@ -276,20 +320,27 @@ public sealed class PaletteViewModel : Observable
     public void LoadRoad(string axisInfo, Street? street, string? elementId = null, IReadOnlyList<LaneArrow>? lanes = null)
     {
         var before = Mode;
+        CloseCleanTemplate();
+        var sameStreet = street is not null && _street?.Id == street.Id && _streetSection is not null;
         _street = street;
+        if (street is null)
+        {
+            _streetSection = null;
+        }
+        else if (sameStreet)
+        {
+            _streetSection!.StreetName = street.Name;
+            _streetSection.Update(street.Template);
+        }
+        else
+        {
+            _streetSection = new CrossSectionViewModel(_host, street.Template, _library, street.CategoryId, street.Name, RefreshLibrary, m => Status = m, _defer);
+        }
+
         var element = street?.Elements.FirstOrDefault(e => e.Id == elementId);
         Element = element is null ? null : new ElementPropertiesViewModel(_host, element, m => Status = m, lanes);
         _roadName = street?.Name ?? string.Empty;
         AxisInfo = street is null ? axisInfo + " — не улица" : axisInfo;
-        StreetPreview.Clear();
-        if (street is not null)
-        {
-            foreach (var item in PreviewItem.Of(street.Template, PreviewWidth))
-            {
-                StreetPreview.Add(item);
-            }
-        }
-
         foreach (var tile in ElementTiles)
         {
             tile.Reason = street is null ? null : tile.Template.CannotAddReason(street);
@@ -299,20 +350,51 @@ public sealed class PaletteViewModel : Observable
         Raise(nameof(HasStreet));
         Raise(nameof(RoadName));
         Raise(nameof(StreetTemplateInfo));
-        if (Mode != before || street is null)
+        if (Mode != before || street is null || !sameStreet)
         {
             RaiseMode();
         }
     }
 
+    /// <summary>Выбор в чертеже сменился: несохранённый шаблон остаётся открытым, сохранённый — закрывается.</summary>
+    private void CloseCleanTemplate()
+    {
+        if (_templateSection is { IsDirty: false })
+        {
+            _templateSection = null;
+        }
+    }
+
+    private void OpenTemplate(CrossSectionViewModel section)
+    {
+        section.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(CrossSectionViewModel.IsDirty) && section == _templateSection)
+            {
+                Raise(nameof(Hint));
+            }
+        };
+        _templateSection = section;
+        Element = null;
+        RaiseMode();
+    }
+
+    private void CloseTemplate()
+    {
+        _templateSection = null;
+        Status = string.Empty;
+        RaiseMode();
+    }
+
     /// <summary>В чертеже ничего не выбрано — палитра показывает библиотеку.</summary>
     public void ClearSelection()
     {
+        CloseCleanTemplate();
+        _streetSection = null;
         _street = null;
         Element = null;
         _roadName = string.Empty;
         AxisInfo = "Улица не выбрана";
-        StreetPreview.Clear();
         Status = string.Empty;
         Raise(nameof(HasStreet));
         Raise(nameof(RoadName));
@@ -451,12 +533,13 @@ public sealed class PaletteViewModel : Observable
     {
         if (tile is not null)
         {
-            _host.ShowEditor(new TemplateEditorViewModel(_host, tile.Template, _library, tile.Section, onSaved: RefreshLibrary));
+            Status = string.Empty;
+            OpenTemplate(LibrarySection(tile.Template, tile.Section));
         }
     }
 
     /// <summary>
-    /// Копия шаблона в том же разделе (сразу сохраняется в пользовательскую библиотеку) и окно её изменения.
+    /// Копия шаблона в том же разделе (сразу сохраняется в пользовательскую библиотеку) и её разрез в палитре.
     /// </summary>
     private void DuplicateTile(TemplateTile? tile)
     {
@@ -479,9 +562,13 @@ public sealed class PaletteViewModel : Observable
         }
 
         RefreshLibrary();
+        OpenTemplate(LibrarySection(copy, section.Name));
         Status = $"Создан «{copy.Name}» в разделе «{section.Name}».";
-        _host.ShowEditor(new TemplateEditorViewModel(_host, copy, _library, section.Name, onSaved: RefreshLibrary));
     }
+
+    /// <summary>Разрез шаблона библиотеки (не улицы): правки копятся до «Сохранить».</summary>
+    private CrossSectionViewModel LibrarySection(RoadTemplate template, string? section) =>
+        new(_host, template, _library, section, onSaved: RefreshLibrary, report: m => Status = m);
 
     /// <summary>Копия шаблона с незанятыми именем («… (копия)», «… (копия 2)») и id.</summary>
     public static RoadTemplate Copy(RoadTemplate template, IReadOnlyCollection<RoadTemplate> existing)
@@ -499,11 +586,18 @@ public sealed class PaletteViewModel : Observable
         }
     }
 
-    private void EditStreet()
+    /// <summary>Поперечник улицы — новым шаблоном библиотеки: имя «… (копия)», раздел улицы; ещё не сохранён.</summary>
+    private void SaveStreetAsTemplate()
     {
-        if (_street is not null)
+        if (_streetSection is null)
         {
-            _host.ShowEditor(new TemplateEditorViewModel(_host, _street.Template, _library, _street.CategoryId, _street.Name, RefreshLibrary));
+            return;
         }
+
+        var copy = Copy(_streetSection.ToTemplate(), _library.SelectMany(s => s.Templates).ToList());
+        var section = LibrarySection(copy, _street?.CategoryId);
+        section.MarkUnsaved();
+        Status = string.Empty;
+        OpenTemplate(section);
     }
 }
