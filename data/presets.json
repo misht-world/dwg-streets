@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "comment": "Умолчания команд. Метры. null — не задано, команда спросит. Пользовательская копия: %APPDATA%/DwgStreets/presets.json.",
+  "comment": "Умолчания команд. Метры. null — не задано, команда спросит. Пользовательская копия: %APPDATA%/SimpleRoad/presets.json.",
   "axis": {
     "defaultRadius": 40,
     "source": "пользователь, 2026-12-06 (радиус оси при самом первом вводе)",

@@ -1,35 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Пакет автозагрузки AutoCAD. Папка DwgStreets.bundle копируется в %APPDATA%\Autodesk\ApplicationPlugins.
+<!-- Пакет автозагрузки AutoCAD. Папка SimpleRoad.bundle копируется в %APPDATA%\Autodesk\ApplicationPlugins.
      Две сборки: net48 для AutoCAD 2021–2024 (R24.x) и net8 для AutoCAD 2025+ (R25+).
      AppVersion подставляет scripts/build-bundle.ps1 из Directory.Build.props. -->
 <ApplicationPackage SchemaVersion="1.0"
                     AutodeskProduct="AutoCAD"
                     ProductType="Application"
-                    Name="DwgStreets"
+                    Name="Simple Road"
                     Description="Street planning by axis and cross-section template"
                     AppVersion="0.0.0"
                     ProductCode="{D1CD71E3-DCFC-4CC1-ADA6-D20360912686}"
                     UpgradeCodes="{00C46D32-0CEF-463F-B398-794C8454706A}">
-  <CompanyDetails Name="DwgStreets" />
+  <CompanyDetails Name="Simple Road" />
   <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R24.0" />
 
   <!-- AutoCAD 2021–2024 (и вертикали) на .NET Framework 4.8 -->
   <Components>
     <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R24.0" SeriesMax="R24.3" />
-    <ComponentEntry AppName="DwgStreets"
-                    ModuleName="./Contents/Win64/net48/DwgStreets.Acad.dll"
-                    AppDescription="Street planning: DS_* commands"
+    <ComponentEntry AppName="SimpleRoad"
+                    ModuleName="./Contents/Win64/net48/SimpleRoad.Acad.dll"
+                    AppDescription="Street planning: SR_* commands"
                     LoadOnAutoCADStartup="True">
-      <Commands GroupName="DWGSTREETS">
-        <Command Global="DS_HELLO" Local="DS_HELLO" />
-        <Command Global="DS_STREET" Local="DS_STREET" />
-        <Command Global="DS_REBUILD" Local="DS_REBUILD" />
-        <Command Global="DS_AXES" Local="DS_AXES" />
-        <Command Global="DS_PALETTE" Local="DS_PALETTE" />
-        <Command Global="DS_TEMPLATE" Local="DS_TEMPLATE" />
-        <Command Global="DS_RADII" Local="DS_RADII" />
-        <Command Global="DS_JUNCTION" Local="DS_JUNCTION" />
-        <Command Global="DS_MENU" Local="DS_MENU" />
+      <Commands GroupName="SIMPLEROAD">
+        <Command Global="SR_HELLO" Local="SR_HELLO" />
+        <Command Global="SR_STREET" Local="SR_STREET" />
+        <Command Global="SR_REBUILD" Local="SR_REBUILD" />
+        <Command Global="SR_AXES" Local="SR_AXES" />
+        <Command Global="SR_PALETTE" Local="SR_PALETTE" />
+        <Command Global="SR_TEMPLATE" Local="SR_TEMPLATE" />
+        <Command Global="SR_RADII" Local="SR_RADII" />
+        <Command Global="SR_JUNCTION" Local="SR_JUNCTION" />
+        <Command Global="SR_MENU" Local="SR_MENU" />
       </Commands>
     </ComponentEntry>
   </Components>
@@ -37,20 +37,20 @@
   <!-- AutoCAD 2025+ на .NET 8 -->
   <Components>
     <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R25.0" />
-    <ComponentEntry AppName="DwgStreets"
-                    ModuleName="./Contents/Win64/net8/DwgStreets.Acad.dll"
-                    AppDescription="Street planning: DS_* commands"
+    <ComponentEntry AppName="SimpleRoad"
+                    ModuleName="./Contents/Win64/net8/SimpleRoad.Acad.dll"
+                    AppDescription="Street planning: SR_* commands"
                     LoadOnAutoCADStartup="True">
-      <Commands GroupName="DWGSTREETS">
-        <Command Global="DS_HELLO" Local="DS_HELLO" />
-        <Command Global="DS_STREET" Local="DS_STREET" />
-        <Command Global="DS_REBUILD" Local="DS_REBUILD" />
-        <Command Global="DS_AXES" Local="DS_AXES" />
-        <Command Global="DS_PALETTE" Local="DS_PALETTE" />
-        <Command Global="DS_TEMPLATE" Local="DS_TEMPLATE" />
-        <Command Global="DS_RADII" Local="DS_RADII" />
-        <Command Global="DS_JUNCTION" Local="DS_JUNCTION" />
-        <Command Global="DS_MENU" Local="DS_MENU" />
+      <Commands GroupName="SIMPLEROAD">
+        <Command Global="SR_HELLO" Local="SR_HELLO" />
+        <Command Global="SR_STREET" Local="SR_STREET" />
+        <Command Global="SR_REBUILD" Local="SR_REBUILD" />
+        <Command Global="SR_AXES" Local="SR_AXES" />
+        <Command Global="SR_PALETTE" Local="SR_PALETTE" />
+        <Command Global="SR_TEMPLATE" Local="SR_TEMPLATE" />
+        <Command Global="SR_RADII" Local="SR_RADII" />
+        <Command Global="SR_JUNCTION" Local="SR_JUNCTION" />
+        <Command Global="SR_MENU" Local="SR_MENU" />
       </Commands>
     </ComponentEntry>
   </Components>

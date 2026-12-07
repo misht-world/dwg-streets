@@ -1,0 +1,281 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Autodesk.AutoCAD.DatabaseServices;
+using Autodesk.AutoCAD.EditorInput;
+using SimpleRoad.Acad.Convert;
+using SimpleRoad.Acad.Storage;
+using SimpleRoad.Core.Generation;
+using SimpleRoad.Core.Geometry;
+using SimpleRoad.Core.Model;
+using SimpleRoad.Core.Serialization;
+
+namespace SimpleRoad.Acad.Rebuild;
+
+/// <summary>Дорога чертежа: ось, модель, геометрия оси.</summary>
+internal sealed record RoadEntry(ObjectId AxisId, ObjectId SpaceId, Street Street, Path2 Path, double Elevation);
+
+/// <summary>
+/// Улицы и узлы вместе: перестроение дорог с обрезкой узлами и блоков узлов. Всё — в транзакции вызывающего, пакетно.
+/// Дорога зависит от всех своих узлов, узел — от всех своих дорог; дальше зависимость не распространяется.
+/// </summary>
+internal static class Network
+{
+    /// <summary>
+    /// Перестраивает дороги <paramref name="targets"/> (их модели могут быть новыми, ещё не записанными),
+    /// а также узлы, куда они входят, и остальные дороги этих узлов.
+    /// <paramref name="rethrow"/> — ошибки геометрии самих <paramref name="targets"/> пробрасываются (для команд).
+    /// </summary>
+    public static List<BuildResult> Rebuild(
+        Transaction tr, Database db, Editor ed, LayerConfig config, IEnumerable<(Polyline Axis, Street Street)> targets, bool rethrow = false)
+    {
+        var list = targets.ToList();
+        var ownCount = list.Count;
+        var errors = new List<string>();
+        var junctions = JunctionStorage.ReadAll(tr, db, errors);
+        foreach (var e in errors)
+        {
+            ed.WriteMessage($"\nSimple Road: {e}");
+        }
+
+        var affected = new List<Junction>();
+        var index = new Dictionary<string, RoadEntry>();
+        if (junctions.Count > 0)
+        {
+            index = Index(tr, db);
+            var ids = new HashSet<string>();
+            foreach (var (axis, road) in list)
+            {
+                if (RoadBuilder.IsCopy(axis, road))
+                {
+                    continue;
+                }
+
+                ids.Add(road.Id);
+                try
+                {
+                    index[road.Id] = new RoadEntry(axis.ObjectId, axis.OwnerId, road, GeometryConvert.ToPath2(axis), axis.Elevation);
+                }
+                catch (GeometryException)
+                {
+                    index.Remove(road.Id);
+                }
+            }
+
+            affected = junctions.Where(j => j.RoadIds.Any(ids.Contains)).ToList();
+            foreach (var rid in affected.SelectMany(j => j.RoadIds).Distinct())
+            {
+                if (ids.Add(rid) && index.TryGetValue(rid, out var entry))
+                {
+                    list.Add(((Polyline)tr.GetObject(entry.AxisId, OpenMode.ForRead), entry.Street));
+                }
+            }
+        }
+
+        var roads = index.ToDictionary(p => p.Key, p => new JunctionRoad(p.Value.Path, p.Value.Street));
+        var cache = new Dictionary<string, JunctionGeometry>();
+        JunctionGeometry Geometry(Junction j)
+        {
+            if (!cache.TryGetValue(j.Id, out var g))
+            {
+                g = JunctionGenerator.Generate(j, roads);
+                cache[j.Id] = g;
+            }
+
+            return g;
+        }
+
+        var results = new List<BuildResult>();
+        for (var i = 0; i < list.Count; i++)
+        {
+            var (axis, road) = list[i];
+            try
+            {
+                if (!axis.IsWriteEnabled)
+                {
+                    axis.UpgradeOpen();
+                }
+
+                var own = junctions.Where(j => j.RoadIds.Contains(road.Id)).Select(Geometry).ToList();
+                var result = RoadBuilder.Build(tr, axis, road, config, own);
+                RoadService.Report(ed, result);
+                results.Add(result);
+            }
+            catch (Exception ex) when (ex is GeometryException or JsonException)
+            {
+                if (rethrow && i < ownCount)
+                {
+                    throw;
+                }
+
+                ed.WriteMessage($"\nSimple Road: ось {axis.Handle}: {ex.Message}");
+            }
+        }
+
+        var forJunctions = results.Where(r => r.ForJunctions is not null && !r.IsCopy).ToDictionary(r => r.Street.Id, r => r.ForJunctions!);
+        foreach (var j in affected)
+        {
+            BuildJunction(tr, db, ed, config, j, Geometry(j), index, forJunctions);
+        }
+
+        AxesOnTop(tr, list.Select(t => t.Axis), results);
+        return results;
+    }
+
+    /// <summary>Перестраивает узлы, в которые входили дороги <paramref name="roadIds"/> (например, стёртые), и их остальные дороги.</summary>
+    public static void RebuildAround(Transaction tr, Database db, Editor ed, LayerConfig config, ICollection<string> roadIds)
+    {
+        var junctions = JunctionStorage.ReadAll(tr, db).Where(j => j.RoadIds.Any(roadIds.Contains)).ToList();
+        if (junctions.Count == 0)
+        {
+            return;
+        }
+
+        var index = Index(tr, db);
+        var targets = new List<(Polyline, Street)>();
+        foreach (var rid in junctions.SelectMany(j => j.RoadIds).Distinct())
+        {
+            if (index.TryGetValue(rid, out var entry))
+            {
+                targets.Add(((Polyline)tr.GetObject(entry.AxisId, OpenMode.ForRead), entry.Street));
+            }
+        }
+
+        // Узлы, у которых не осталось ни одной дороги, гасим (запись остаётся — для Undo).
+        foreach (var j in junctions.Where(j => !j.RoadIds.Any(index.ContainsKey)))
+        {
+            OutputBlock.Remove(tr, db, j.OutputBlockHandle);
+        }
+
+        Rebuild(tr, db, ed, config, targets);
+    }
+
+    /// <summary>Перестраивает узел и все его дороги (после создания или правки узла).</summary>
+    public static void RebuildJunction(Transaction tr, Database db, Editor ed, LayerConfig config, Junction junction)
+    {
+        var index = Index(tr, db);
+        var targets = junction.RoadIds
+            .Where(index.ContainsKey)
+            .Select(rid => ((Polyline)tr.GetObject(index[rid].AxisId, OpenMode.ForRead), index[rid].Street))
+            .ToList();
+        Rebuild(tr, db, ed, config, targets);
+    }
+
+    /// <summary>Ветви узлов, в которые входит дорога <paramref name="roadId"/> (стрелки манёвров в палитре).</summary>
+    public static List<JunctionArms> ArmsOf(Transaction tr, Database db, string roadId)
+    {
+        var junctions = JunctionStorage.ReadAll(tr, db).Where(j => j.RoadIds.Contains(roadId)).ToList();
+        if (junctions.Count == 0)
+        {
+            return new List<JunctionArms>();
+        }
+
+        var roads = Index(tr, db).ToDictionary(p => p.Key, p => new JunctionRoad(p.Value.Path, p.Value.Street));
+        return junctions.Select(j => JunctionArms.Of(JunctionGenerator.Generate(j, roads), roadId)).ToList();
+    }
+
+    /// <summary>Все дороги пространства модели по id (копии осей с чужим id пропускаются).</summary>
+    public static Dictionary<string, RoadEntry> Index(Transaction tr, Database db)
+    {
+        var result = new Dictionary<string, RoadEntry>();
+        var space = (BlockTableRecord)tr.GetObject(SymbolUtilityServices.GetBlockModelSpaceId(db), OpenMode.ForRead);
+        foreach (ObjectId id in space)
+        {
+            if (!id.ObjectClass.IsDerivedFrom(Autodesk.AutoCAD.Runtime.RXObject.GetClass(typeof(Polyline))))
+            {
+                continue;
+            }
+
+            var axis = (Polyline)tr.GetObject(id, OpenMode.ForRead);
+            try
+            {
+                if (StreetStorage.Read(tr, axis) is not { } road || RoadBuilder.IsCopy(axis, road))
+                {
+                    continue;
+                }
+
+                result[road.Id] = new RoadEntry(id, axis.OwnerId, road, GeometryConvert.ToPath2(axis), axis.Elevation);
+            }
+            catch (Exception ex) when (ex is GeometryException or JsonException)
+            {
+                // Ось не читается — в узлах её нет; ошибку покажет перестроение самой дороги.
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Оси улиц и элементов — поверх планов (заливки их не закрывают).</summary>
+    private static void AxesOnTop(Transaction tr, IEnumerable<Polyline> axes, List<BuildResult> results)
+    {
+        var bySpace = new Dictionary<ObjectId, ObjectIdCollection>();
+        void Add(ObjectId id)
+        {
+            if (id.IsNull || id.IsErased || tr.GetObject(id, OpenMode.ForRead) is not Entity entity)
+            {
+                return;
+            }
+
+            var space = entity.OwnerId;
+
+            if (!bySpace.TryGetValue(space, out var ids))
+            {
+                ids = new ObjectIdCollection();
+                bySpace[space] = ids;
+            }
+
+            ids.Add(id);
+        }
+
+        foreach (var axis in axes.Where(a => !a.IsErased))
+        {
+            Add(axis.ObjectId);
+            var street = results.FirstOrDefault(r => r.Street.AxisHandle == axis.Handle.ToString())?.Street;
+            foreach (var handle in street?.Elements.Select(e => e.AxisHandle).OfType<string>() ?? Enumerable.Empty<string>())
+            {
+                Add(Handles.Find(axis.Database, handle));
+            }
+        }
+
+        foreach (var pair in bySpace)
+        {
+            var space = (BlockTableRecord)tr.GetObject(pair.Key, OpenMode.ForRead);
+            var order = (DrawOrderTable)tr.GetObject(space.DrawOrderTableId, OpenMode.ForWrite);
+            order.MoveToTop(pair.Value);
+        }
+    }
+
+    private static void BuildJunction(
+        Transaction tr, Database db, Editor ed, LayerConfig config, Junction junction, JunctionGeometry geometry, Dictionary<string, RoadEntry> index,
+        IReadOnlyDictionary<string, FillRoad> roads)
+    {
+        var first = junction.RoadIds.Where(index.ContainsKey).Select(rid => index[rid]).FirstOrDefault();
+        if (first is null)
+        {
+            OutputBlock.Remove(tr, db, junction.OutputBlockHandle);
+            return;
+        }
+
+        var warnings = new List<string>();
+        List<Fill>? fills = null;
+        try
+        {
+            fills = Fills.Junction(geometry, roads);
+        }
+        catch (Exception ex) when (ex is GeometryException or InvalidOperationException or ArgumentException)
+        {
+            warnings.Add($"заливки узла не построены ({ex.Message})");
+        }
+
+        var handle = OutputBlock.Write(tr, db, first.SpaceId, junction.OutputBlockHandle, geometry.Curves, first.Elevation, config, fills: fills, warnings: warnings);
+        JunctionStorage.Write(tr, db, junction with { Point = geometry.Point, OutputBlockHandle = handle });
+        foreach (var w in geometry.Warnings.Concat(warnings))
+        {
+            ed.WriteMessage($"\nSimple Road: {Describe(junction, index)}: {w}");
+        }
+    }
+
+    /// <summary>«Узел ул. А × ул. Б» для сообщений.</summary>
+    public static string Describe(Junction junction, IReadOnlyDictionary<string, RoadEntry> index) =>
+        "узел " + string.Join(" × ", junction.RoadIds.Select(rid => index.TryGetValue(rid, out var e) && !string.IsNullOrEmpty(e.Street.Name) ? "«" + e.Street.Name + "»" : "?"));
+}

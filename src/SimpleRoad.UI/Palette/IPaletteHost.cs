@@ -1,0 +1,55 @@
+using System;
+using System.Collections.Generic;
+using SimpleRoad.Core.Model;
+using SimpleRoad.Core.Serialization;
+
+namespace SimpleRoad.UI.Palette;
+
+/// <summary>
+/// То, что палитре нужно от AutoCAD. Реализация — в SimpleRoad.Acad; в тестах — заглушка.
+/// Выбор объектов и запись в чертёж идут через команды AutoCAD (контекст документа, Undo).
+/// </summary>
+public interface IPaletteHost
+{
+    /// <summary>Попросить пользователя указать улицу; результат придёт в <see cref="PaletteViewModel.LoadRoad"/>.</summary>
+    void RequestPickRoad();
+
+    /// <summary>
+    /// Шаблон к линиям: пользователь выбирает полилинии, каждая становится улицей по шаблону (уже улица — меняет
+    /// шаблон; элементы, сдвинутые осями, сохраняют положение). <paramref name="section"/> — категория улицы.
+    /// </summary>
+    void RequestApplyToLines(RoadTemplate template, string? section);
+
+    /// <summary>
+    /// Применить поперечник и название к выбранной в палитре улице и перестроить. Элементы, сдвинутые
+    /// пользователем осями, сохраняют свои профили.
+    /// </summary>
+    void RequestApply(string roadName, RoadTemplate template);
+
+    /// <summary>Разделы библиотеки и ошибки чтения файлов.</summary>
+    (IReadOnlyList<TemplateSection> Sections, IReadOnlyList<string> Errors) LoadLibrary();
+
+    /// <summary>Сохранить шаблон в пользовательскую папку раздела <paramref name="sectionFolder"/>; возвращает путь к файлу.</summary>
+    string SaveToLibrary(RoadTemplate template, string sectionFolder);
+
+    /// <summary>Id шаблона, с которым SR_STREET строит новую улицу; <c>null</c> — не задан (берётся первый).</summary>
+    string? LoadDefaultTemplateId();
+
+    /// <summary>Запомнить шаблон улицы по умолчанию.</summary>
+    void SaveDefaultTemplate(string templateId);
+
+    /// <summary>Показать окно редактора поперечника.</summary>
+    void ShowEditor(TemplateEditorViewModel editor);
+
+    /// <summary>Шаблоны элементов (доп. полоса, карман) и ошибки чтения файлов.</summary>
+    (IReadOnlyList<ElementTemplate> Templates, IReadOnlyList<string> Errors) LoadElements();
+
+    /// <summary>
+    /// Добавить элемент: пользователь щёлкает точки у кромки проезжей части (команда SR_ADD). Доп. полоса:
+    /// <paramref name="taperFirst"/> / <paramref name="taperSecond"/> = false — без отгона у первой / второй точки.
+    /// </summary>
+    void RequestAddElement(ElementTemplate template, bool taperFirst = true, bool taperSecond = true);
+
+    /// <summary>Изменить элемент <paramref name="elementId"/> выбранной улицы и перестроить.</summary>
+    void RequestEditElement(string elementId, Func<Street, Street> change);
+}

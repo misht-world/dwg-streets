@@ -1,9 +1,9 @@
-﻿# Собирает плагин, пакет dist\DwgStreets.bundle и архив релиза dist\DwgStreets-v<версия>.zip.
+﻿# Собирает плагин, пакет dist\SimpleRoad.bundle и архив релиза dist\SimpleRoad-v<версия>.zip.
 # Версия берётся из <Version> в Directory.Build.props.
 #   powershell -ExecutionPolicy Bypass -File scripts\build-bundle.ps1
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$proj = Join-Path $root 'src\DwgStreets.Acad\DwgStreets.Acad.csproj'
+$proj = Join-Path $root 'src\SimpleRoad.Acad\SimpleRoad.Acad.csproj'
 
 $version = ([xml](Get-Content (Join-Path $root 'Directory.Build.props') -Raw)).Project.PropertyGroup.Version |
     Where-Object { $_ } | Select-Object -First 1
@@ -14,9 +14,9 @@ $appVersion = $Matches[1]
 dotnet build $proj -c Release
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 
-$bin = Join-Path $root 'src\DwgStreets.Acad\bin\Release'
+$bin = Join-Path $root 'src\SimpleRoad.Acad\bin\Release'
 $dist = Join-Path $root 'dist'
-$bundle = Join-Path $dist 'DwgStreets.bundle'
+$bundle = Join-Path $dist 'SimpleRoad.bundle'
 if (Test-Path $bundle) { Remove-Item $bundle -Recurse -Force }
 
 # Две сборки: net48 (AutoCAD 2021–2024) и net8 (AutoCAD 2025+)
@@ -25,7 +25,7 @@ foreach ($name in $targets.Keys) {
     $contents = Join-Path $bundle "Contents\Win64\$name"
     New-Item -ItemType Directory -Force $contents | Out-Null
     $out = Join-Path $bin $targets[$name]
-    Copy-Item (Join-Path $out 'DwgStreets.Acad.dll'), (Join-Path $out 'DwgStreets.Core.dll'), (Join-Path $out 'DwgStreets.UI.dll') $contents
+    Copy-Item (Join-Path $out 'SimpleRoad.Acad.dll'), (Join-Path $out 'SimpleRoad.Core.dll'), (Join-Path $out 'SimpleRoad.UI.dll') $contents
     Copy-Item (Join-Path $out 'data') $contents -Recurse
 }
 
@@ -35,13 +35,13 @@ $manifest = $manifest -replace 'AppVersion="[^"]*"', "AppVersion=`"$appVersion`"
 [IO.File]::WriteAllText((Join-Path $bundle 'PackageContents.xml'), $manifest, (New-Object Text.UTF8Encoding($false)))
 
 # Архив релиза: bundle + скрипты установки + readme + лицензия
-$stage = Join-Path $dist "DwgStreets-v$version"
+$stage = Join-Path $dist "SimpleRoad-v$version"
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force $stage | Out-Null
 Copy-Item $bundle $stage -Recurse
 Copy-Item (Join-Path $PSScriptRoot 'release\*') $stage
 Copy-Item (Join-Path $root 'LICENSE') $stage
-$zip = Join-Path $dist "DwgStreets-v$version.zip"
+$zip = Join-Path $dist "SimpleRoad-v$version.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
 # Не Compress-Archive: в Windows PowerShell 5.1 он пишет пути с '\', которые другие распаковщики
 # превращают в плоские имена файлов. Здесь записи идут с '/', как требует формат zip.

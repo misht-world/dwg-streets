@@ -1,6 +1,6 @@
-﻿# Удаляет плагин DwgStreets текущего пользователя (настройки в %APPDATA%\DwgStreets сохраняются).
+﻿# Удаляет плагин Simple Road текущего пользователя (настройки в %APPDATA%\SimpleRoad сохраняются).
 $ErrorActionPreference = 'Stop'
-$target = Join-Path $env:APPDATA 'Autodesk\ApplicationPlugins\DwgStreets.bundle'
+$target = Join-Path $env:APPDATA 'Autodesk\ApplicationPlugins\SimpleRoad.bundle'
 if (-not (Test-Path $target)) {
     Write-Host 'The plug-in is not installed.'
     return

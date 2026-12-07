@@ -1,26 +1,26 @@
-// Слои DwgStreets. Ключи — логические слои плагина; имя, цвет (ACI), тип линии и прозрачность можно поменять.
+// Слои SimpleRoad. Ключи — логические слои плагина; имя, цвет (ACI), тип линии и прозрачность можно поменять.
 // Незаданные ключи берутся по умолчанию. Тип линии ищется в acadiso.lin / acad.lin; если не найден — Continuous.
 {
-  "Road":        { "name": "DS_STREET",        "color": 7,  "linetype": "Continuous" },
-  "Axes":        { "name": "DS_AXES",        "color": 4,  "linetype": "DASHDOT" },
-  "Carriageway": { "name": "DS_CARRIAGEWAY", "color": 7,  "linetype": "Continuous" },
-  "Lane":        { "name": "DS_LANE",        "color": 8,  "linetype": "DASHED" },
-  "LaneBus":     { "name": "DS_LANE_BUS",    "color": 30, "linetype": "DASHED" },
-  "Median":      { "name": "DS_MEDIAN",      "color": 3,  "linetype": "Continuous" },
-  "Green":       { "name": "DS_GREEN",       "color": 3,  "linetype": "Continuous" },
-  "Sidewalk":    { "name": "DS_SIDEWALK",    "color": 32, "linetype": "Continuous" },
-  "Bike":        { "name": "DS_BIKE",        "color": 1,  "linetype": "Continuous" },
-  "Tram":        { "name": "DS_TRAM",        "color": 6,  "linetype": "Continuous" },
-  "Stop":        { "name": "DS_STOP",        "color": 5,  "linetype": "Continuous" },
-  "Check":       { "name": "DS_CHECK",       "color": 1,  "linetype": "Continuous" },
-  "Driveway":    { "name": "DS_DRIVEWAY",    "color": 7,  "linetype": "Continuous" },
-  "DrivewayCurb":{ "name": "DS_DRIVEWAY_CURB", "color": 8, "linetype": "Continuous" },
-  "Crossing":    { "name": "DS_CROSSING",    "color": 8,  "linetype": "DASHED" },
+  "Road":        { "name": "SR_STREET",        "color": 7,  "linetype": "Continuous" },
+  "Axes":        { "name": "SR_AXES",        "color": 4,  "linetype": "DASHDOT" },
+  "Carriageway": { "name": "SR_CARRIAGEWAY", "color": 7,  "linetype": "Continuous" },
+  "Lane":        { "name": "SR_LANE",        "color": 8,  "linetype": "DASHED" },
+  "LaneBus":     { "name": "SR_LANE_BUS",    "color": 30, "linetype": "DASHED" },
+  "Median":      { "name": "SR_MEDIAN",      "color": 3,  "linetype": "Continuous" },
+  "Green":       { "name": "SR_GREEN",       "color": 3,  "linetype": "Continuous" },
+  "Sidewalk":    { "name": "SR_SIDEWALK",    "color": 32, "linetype": "Continuous" },
+  "Bike":        { "name": "SR_BIKE",        "color": 1,  "linetype": "Continuous" },
+  "Tram":        { "name": "SR_TRAM",        "color": 6,  "linetype": "Continuous" },
+  "Stop":        { "name": "SR_STOP",        "color": 5,  "linetype": "Continuous" },
+  "Check":       { "name": "SR_CHECK",       "color": 1,  "linetype": "Continuous" },
+  "Driveway":    { "name": "SR_DRIVEWAY",    "color": 7,  "linetype": "Continuous" },
+  "DrivewayCurb":{ "name": "SR_DRIVEWAY_CURB", "color": 8, "linetype": "Continuous" },
+  "Crossing":    { "name": "SR_CROSSING",    "color": 8,  "linetype": "DASHED" },
   // Разметка (зебра переходов, чёрточки велопереездов): полилинии с шириной; цвет — как «АД_ОДД_Разметка» образца.
-  "Marking":     { "name": "DS_MARKING",     "color": 7,  "linetype": "Continuous" },
+  "Marking":     { "name": "SR_MARKING",     "color": 7,  "linetype": "Continuous" },
   // Заливки (сплошные, под линиями). transparency — прозрачность слоя, %.
-  "FillCarriageway": { "name": "DS_FILL_CARRIAGEWAY", "color": 252, "transparency": 20 },
-  "FillSidewalk":    { "name": "DS_FILL_SIDEWALK",    "color": 41,  "transparency": 20 },
-  "FillBike":        { "name": "DS_FILL_BIKE",        "color": 144, "transparency": 0 },
-  "FillGreen":       { "name": "DS_FILL_GREEN",       "color": 83,  "transparency": 20 }
+  "FillCarriageway": { "name": "SR_FILL_CARRIAGEWAY", "color": 252, "transparency": 20 },
+  "FillSidewalk":    { "name": "SR_FILL_SIDEWALK",    "color": 41,  "transparency": 20 },
+  "FillBike":        { "name": "SR_FILL_BIKE",        "color": 144, "transparency": 0 },
+  "FillGreen":       { "name": "SR_FILL_GREEN",       "color": 83,  "transparency": 20 }
 }
