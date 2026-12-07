@@ -59,17 +59,18 @@ public class SidewalkAlongBikeTests
     public void SidewalkBehindTheBikeLaneIsRoundedConcentrically()
     {
         // Улица по умолчанию: тротуар 3 м за велодорожкой. У боковых проездов велодорожка — R 10 у тротуара, кромка
-        // тротуара — тем же центром R 7.
+        // тротуара — тем же центром R 7; с внешней стороны поворота (велодорожка R 10 у проезжей части) — R 15,5.
         var g = Generate(StreetSnapshotTests.DefaultTemplate(), s => SideRoadTests.SideRoad().Create(s, Side.Right, 200, 50, 170));
         Assert.Empty(g.Warnings);
         Near.Equal(3, Width(g.Curves, 10.25, 13.25), 1e-6);
 
         var sidewalkArcs = g.Curves.Where(c => c.Layer == OutputLayer.Sidewalk).SelectMany(c => c.Path.Segments).OfType<ArcSeg>().ToList();
-        Assert.Equal(2, sidewalkArcs.Count);
+        Assert.Equal(4, sidewalkArcs.Count);
+        Assert.Equal(2, sidewalkArcs.Count(a => Math.Abs(a.Radius - (DesignRadii.Bike - 3)) < 1e-6));
+        Assert.Equal(2, sidewalkArcs.Count(a => Math.Abs(a.Radius - (DesignRadii.Bike + 2.5 + 3)) < 1e-6));
         var bikeArcs = g.Curves.Where(c => c.Layer == OutputLayer.Bike).SelectMany(c => c.Path.Segments).OfType<ArcSeg>().ToList();
         foreach (var arc in sidewalkArcs)
         {
-            Near.Equal(DesignRadii.Bike - 3, arc.Radius, 1e-6);
             Assert.Contains(bikeArcs, b => b.Center.AlmostEquals(arc.Center, 1e-6) && Math.Abs(b.Radius - DesignRadii.Bike) < 1e-6);
         }
     }

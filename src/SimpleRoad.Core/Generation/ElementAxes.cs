@@ -116,7 +116,19 @@ public static class ElementAxes
             ? PiecewiseLinear.Parallel(Attached.Below(street, element, length) + Attached.Island(street, element.Side, length) + span.Offset, PiecewiseLinear.Constant(element.AxisShift))
             : element.IsAttached
             ? Attached.Below(street, element, length) + Attached.Island(street, element.Side, length) + (span.Offset * element.OutwardFraction) + PiecewiseLinear.Constant(element.AxisShift)
-            : PiecewiseLinear.Parallel(Attached.Shift(street, element.Side, length), span.Offset);
+            : OverBase(Attached.Shift(street, element.Side, length), span.Offset, Nominal(street, element));
+
+    /// <summary>
+    /// Смещение оси обычного элемента: параллель сдвинутой основы <paramref name="base"/> на номинальное смещение
+    /// элемента (на отходе и отгибе ширины и промежутки поперёк те же) плюс отклонение профиля от номинала по нормали
+    /// к основной оси — так ось, отредактированная на чертеже, переходит в профиль и обратно точно, без лишних точек.
+    /// </summary>
+    public static PiecewiseLinear OverBase(PiecewiseLinear @base, PiecewiseLinear offset, double nominal) =>
+        PiecewiseLinear.Parallel(@base, PiecewiseLinear.Constant(nominal)) + offset - PiecewiseLinear.Constant(nominal);
+
+    /// <summary>Номинальное смещение оси обычного элемента (см. <see cref="StreetTemplates.NominalOffsets"/>).</summary>
+    private static double Nominal(Street street, StreetElement element) =>
+        StreetTemplates.NominalOffsets(street).TryGetValue(element.Id, out var v) ? v : element.Profile.Points[0].Offset;
 
     /// <summary>Оси всех элементов улицы (id элемента → путь).</summary>
     public static IReadOnlyDictionary<string, Path2> BuildAll(Path2 main, Street street)
@@ -220,9 +232,14 @@ public static class ElementAxes
         var samples = OffsetProfile.Sample(main, drawn);
         if (!element.IsAttached)
         {
-            // Смещение оси — по нормали к сдвигу соседей (обратное к построению по профилю).
-            var shift = Attached.Shift(street, element.Side, length);
-            return OffsetProfile.FromSamples(samples.Select(p => new ProfilePoint(p.S, PiecewiseLinear.ParallelDistance(shift, p.S, (p.Offset - edge) * sign))), length, tolerance);
+            // Обратное к построению по профилю (OverBase): отклонение от номинальной оси со сдвигом соседей. В изломах
+            // сдвига — тоже точки, чтобы профиль повторял нарисованную ось точно.
+            var nominal = Nominal(street, element);
+            var over = OverBase(Attached.Shift(street, element.Side, length), PiecewiseLinear.Constant(nominal), nominal);
+            return OffsetProfile.FromSamples(
+                WithBreaks(samples, over).Select(p => new ProfilePoint(p.S, ((p.Offset - edge) * sign) - over.At(p.S) + nominal)),
+                length,
+                tolerance);
         }
 
         var below = element.IsIsland
@@ -250,6 +267,26 @@ public static class ElementAxes
         // Ось по внутренней кромке лежит на кромке проезжей части: ширину по ней не узнать. Берутся только концы оси —
         // профиль сдвигается и растягивается между ними, длины отгонов сохраняются.
         return Stretched(element.Profile, length, samples.Min(p => p.S), samples.Max(p => p.S));
+    }
+
+    /// <summary>Выборки оси плюс точки в изломах <paramref name="f"/> внутри них (смещение — по соседним выборкам).</summary>
+    private static List<ProfilePoint> WithBreaks(List<ProfilePoint> samples, PiecewiseLinear f)
+    {
+        var sorted = samples.OrderBy(p => p.S).ToList();
+        var result = new List<ProfilePoint>(sorted);
+        foreach (var x in f.BreaksWithin(sorted[0].S, sorted[sorted.Count - 1].S))
+        {
+            var i = sorted.FindIndex(p => p.S > x);
+            if (i <= 0 || sorted[i].S - sorted[i - 1].S <= Tolerance.Eps)
+            {
+                continue;
+            }
+
+            var (a, b) = (sorted[i - 1], sorted[i]);
+            result.Add(new ProfilePoint(x, a.Offset + ((b.Offset - a.Offset) * (x - a.S) / (b.S - a.S))));
+        }
+
+        return result;
     }
 
     /// <summary>

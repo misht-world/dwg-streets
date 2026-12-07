@@ -61,6 +61,23 @@ public static class StreetTemplates
         return result;
     }
 
+    /// <summary>
+    /// Номинальные смещения осей обычных элементов улицы от основной кромки (id → смещение): по шаблону, с учётом
+    /// положения оси элемента. Элемент не из шаблона — смещение начала его профиля.
+    /// </summary>
+    public static Dictionary<string, double> NominalOffsets(Street street)
+    {
+        var own = street.Elements.Where(e => !e.IsAttached && !e.IsCross).ToList();
+        var defaults = Match(own, ElementsOf(street.Template));
+        var result = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var e in own)
+        {
+            result[e.Id] = defaults.TryGetValue(e, out var d) ? d.Profile.Points[0].Offset + e.AxisFromCenter : e.Profile.Points[0].Offset;
+        }
+
+        return result;
+    }
+
     /// <summary>Улица по шаблону: основная часть и элементы с осями по шаблону.</summary>
     public static Street NewStreet(string id, string name, RoadTemplate template) =>
         new(id, name, template) { Elements = ElementsOf(template) };

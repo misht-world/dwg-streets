@@ -290,6 +290,7 @@ public sealed class CrossSection
             stack.LastOrDefault(x => !x.Width.IsZeroOn(a, b))?.Type ?? coreType;
 
         var displacement = Attached.Displacement(street, side, Length);
+        var nominal = StreetTemplates.NominalOffsets(street);
         var placed = new List<Placed>();
         for (var i = 0; i < street.Elements.Count; i++)
         {
@@ -305,10 +306,10 @@ public sealed class CrossSection
                 continue;
             }
 
-            // Ось — по нормали к сдвинутой основе (на съезде бокового проезда промежутки те же поперёк), кромки — по
-            // нормали к самой оси: на изломе оси ширина та же поперёк элемента.
+            // Ось — от сдвинутой основы (ElementAxes.OverBase: на съезде и обходе промежутки те же поперёк), кромки —
+            // по нормали к самой оси: на изломе оси ширина та же поперёк элемента.
             var (inner, outer) = e.Extent(0);
-            var axis = PiecewiseLinear.Parallel(baseEdge + displacement, span.Offset);
+            var axis = ElementAxes.OverBase(baseEdge + displacement, span.Offset, nominal.TryGetValue(e.Id, out var n) ? n : e.Profile.Points[0].Offset);
             placed.Add(new Placed(
                 e,
                 i,
@@ -353,7 +354,7 @@ public sealed class CrossSection
                     var name = previous < 0
                         ? (typePrev == ElementType.Carriageway ? "проезжую часть" : "площадку остановки")
                         : Invariant($"{placed[previous].Element.Id} ({typePrev})");
-                    _warnings.Add(Invariant($"Элемент {placed[k].Element.Id} ({type}) заходит на {name} около {Math.Max(a, 0):0} м от начала оси."));
+                    _warnings.Add(Invariant($"Элемент {placed[k].Element.Id} ({type}) заходит на {name} около {(gapA <= gapB ? a : b):0} м от начала оси."));
                 }
 
                 if (GapFill.IsNarrowIsland(typePrev, type, Math.Max(gapA, gapB)))

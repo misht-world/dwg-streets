@@ -344,17 +344,19 @@ public static class Attached
 
     /// <summary>
     /// Внутренняя кромка ближайшего к оси обычного (не заполняющего) элемента стороны в точке <paramref name="s"/>,
-    /// от основной кромки наружу, без сдвигов; нет элементов — +∞.
+    /// от основной кромки наружу, без сдвигов; нет элементов — +∞. Смещение оси — номинальное (по шаблону), не по
+    /// профилю: сдвиг не зависит от правки осей элементов, и ось, нарисованная на обходе, ложится точно.
     /// </summary>
     private static (double Inner, ElementType? Type) InnermostOuter(Street street, Side side, double length, double s)
     {
         var best = double.PositiveInfinity;
         ElementType? type = null;
+        var nominal = StreetTemplates.NominalOffsets(street);
         foreach (var e in street.Elements.Where(x => x.Side == side && !x.IsAttached && !x.IsCross && !StreetTemplates.IsFill(x.Type)))
         {
             if (e.Profile.On(length) is { } span && s >= span.From - Tolerance.Eps && s <= span.To + Tolerance.Eps)
             {
-                var inner = span.Offset.At(s) + e.Extent(0).Inner;
+                var inner = (nominal.TryGetValue(e.Id, out var n) ? n : span.Offset.At(s)) + e.Extent(0).Inner;
                 if (inner < best)
                 {
                     (best, type) = (inner, e.Type);

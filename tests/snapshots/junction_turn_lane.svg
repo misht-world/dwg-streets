@@ -2,7 +2,7 @@
 <title>Крест 90°, доп. полоса справа на подходе (20 м → узел), R=12</title>
 <rect width="100%" height="100%" fill="#ffffff"/>
 <text x="8" y="16" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#7f8c8d">Крест 90°, доп. полоса справа на подходе (20 м → узел), R=12 · 1 м = 5 px</text>
-<path d="M 40 527.5 L 135.494 527.5 A 35 35 0 0 1 139.55 527.736 L 287.529 545 L 423.125 545" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 527.5 L 135.494 527.5 A 35 35 0 0 1 139.55 527.736 L 283.054 544.478 A 77.5 77.5 0 0 0 292.035 545 L 423.125 545" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 556.875 545 L 940 545" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 40 512.5 L 135.494 512.5 A 50 50 0 0 1 141.288 512.837 L 284.792 529.579 A 62.5 62.5 0 0 0 292.035 530 L 412.5 530" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 567.5 530 L 940 530" fill="none" stroke="#c0392b" stroke-width="1"/>
