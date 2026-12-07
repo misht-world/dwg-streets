@@ -76,6 +76,21 @@ public class JunctionSnapshotTests
     }
 
     [Fact]
+    public void TurnLaneAfterAxisRotation()
+    {
+        // Доп. полоса доведена до оси «a» (без отгона), потом ось «b» повёрнута на 10° вокруг нижнего конца:
+        // точка узла ушла на 2,3 м дальше конца полосы. Углы — от кромок у начала закругления.
+        var bAxis = Line(0, -100, 0, 100);
+        var b = StreetTemplates.NewStreet("b", "b", StreetSnapshotTests.DefaultTemplate());
+        b = Generation.AttachedTests.With(b, Generation.AttachedTests.ExtraLane().Create(b, Side.Right, 200, 30, 100, taperFirst: true, taperSecond: false));
+        var turned = new Vec2(0, -100) + (Vec2.FromAngle(80 * System.Math.PI / 180) * 200);
+        var roads = Roads(("a", Line(-90, 0, 90, 0), StreetSnapshotTests.DefaultTemplate()));
+        roads["b"] = new JunctionRoad(new Path2(new Segment[] { new LineSeg(bAxis.Start, turned) }), b);
+        var point = JunctionGenerator.IntersectionPoints(roads["a"].Axis, roads["b"].Axis).Single();
+        Snapshot.Match("junction_lane_after_rotation", Render("Ось «b» повёрнута на 10°: доп. полоса кончается за 2,3 м до точки узла, углы сходятся", roads, new Junction("j", point, new[] { "a", "b" }, 12)));
+    }
+
+    [Fact]
     public void CrossWithSideRoad()
     {
         // Улица по умолчанию с боковым проездом справа через перекрёсток: угол — от кромки проезда R 12,

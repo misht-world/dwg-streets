@@ -204,6 +204,34 @@ public class JunctionTests
 
     private static bool Close(Vec2 a, Vec2 b) => a.DistanceTo(b) < 1e-6;
 
+    /// <summary>
+    /// Доп. полоса, доведённая до оси другой улицы, после правки оси кончается не в точке узла (за 3 м до неё или
+    /// за ней): сопряжение строится по поперечнику у начала закругления — дуги касаются линий ветви, торец полосы
+    /// в зоне узла срезается, висящих концов нет.
+    /// </summary>
+    [Theory]
+    [InlineData(97)]
+    [InlineData(103)]
+    public void LaneEndingOffThePointStillMeetsTheCorner(double laneEnd)
+    {
+        var roads = Cross();
+        var b = roads["b"].Street;
+        roads["b"] = roads["b"] with { Street = AttachedTests.With(b, AttachedTests.ExtraLane().Create(b, Side.Right, 200, 20, laneEnd, taperFirst: true, taperSecond: false)) };
+        var j = JunctionGenerator.Generate(new Junction("j", Vec2.Zero, new[] { "a", "b" }, 10), roads);
+        Assert.Empty(j.Warnings);
+
+        // Юго-восточный угол — от кромки полосы (3.5 + 3.5), северо-восточный — от кромки без полосы.
+        var curbs = j.Corners.Select(c => Assert.IsType<ArcSeg>(c.Curb)).ToList();
+        Assert.Contains(curbs, c => c.Center.AlmostEquals(new Vec2(17, -13.5), 1e-6));
+        Assert.Contains(curbs, c => c.Center.AlmostEquals(new Vec2(13.5, 13.5), 1e-6));
+
+        var all = Trimmed(roads, "a", j).Concat(Trimmed(roads, "b", j)).Concat(j.Curves)
+            .Where(c => c.Role is RoadGenerator.Roles.Edge or RoadGenerator.Roles.Corner or RoadGenerator.Roles.Cap).ToList();
+        var ends = all.SelectMany(c => new[] { (Curve: c, P: c.Path.Start), (Curve: c, P: c.Path.End) }).ToList();
+        var dangling = ends.Where(e => e.P.DistanceTo(Vec2.Zero) < 40 && !ends.Any(o => !ReferenceEquals(o.Curve, e.Curve) && Close(o.P, e.P))).ToList();
+        Assert.Empty(dangling);
+    }
+
     [Fact]
     public void LevelsAreMatchedByElementType()
     {

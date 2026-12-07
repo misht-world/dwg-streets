@@ -242,10 +242,9 @@ public static class JunctionGenerator
             return new JunctionCorner(key, a.Angle, angle, 0, null);
         }
 
-        var (pairs, unmatchedA, unmatchedB) = Match(levelsA, levelsB);
         if (angle > Math.PI)
         {
-            Outer(a, levelsA, b, levelsB, pairs, curves);
+            Outer(a, levelsA, b, levelsB, Match(levelsA, levelsB).Pairs, curves);
             return new JunctionCorner(key, a.Angle, angle, 0, null);
         }
 
@@ -261,6 +260,8 @@ public static class JunctionGenerator
             return new JunctionCorner(key, a.Angle, angle, 0, null);
         }
 
+        (levelsA, levelsB) = AtTangents(a, sideA, levelsA, b, sideB, levelsB, radius);
+        var (pairs, unmatchedA, unmatchedB) = Match(levelsA, levelsB);
         ArcSeg? curb = null;
         double curbA = 0, curbB = 0;
         foreach (var (ia, ib) in pairs)
@@ -427,6 +428,38 @@ public static class JunctionGenerator
         return best;
     }
 
+    /// <summary>
+    /// Поперечники ветвей у начала закругления: сопряжение касается линий там, а не в точке узла. Поперечник у узла
+    /// может быть другим — например, доп. полоса, доведённая до оси другой улицы, после поворота оси кончается
+    /// чуть раньше точки узла или заходит за неё; всё между узлом и началом закругления всё равно срезается.
+    /// Начало закругления зависит от поперечника — уточняется несколько раз; не сходится — остаётся последнее удачное.
+    /// </summary>
+    private static (IReadOnlyList<Level> A, IReadOnlyList<Level> B) AtTangents(
+        Arm a, Side sideA, IReadOnlyList<Level> levelsA, Arm b, Side sideB, IReadOnlyList<Level> levelsB, double radius)
+    {
+        var fillet = Fillet(a, levelsA[0].Offset, b, levelsB[0].Offset, radius);
+        for (var pass = 0; pass < 4 && fillet is { } f; pass++)
+        {
+            var nextA = a.Levels(sideA, a.D0 + (a.Dir * (f.TA + Probe)));
+            var nextB = b.Levels(sideB, b.D0 + (b.Dir * (f.TB + Probe)));
+            if (nextA is null || nextB is null || (Same(nextA, levelsA) && Same(nextB, levelsB)))
+            {
+                break;
+            }
+
+            fillet = Fillet(a, nextA[0].Offset, b, nextB[0].Offset, radius);
+            if (fillet is not null)
+            {
+                (levelsA, levelsB) = (nextA, nextB);
+            }
+        }
+
+        return (levelsA, levelsB);
+    }
+
+    private static bool Same(IReadOnlyList<Level> x, IReadOnlyList<Level> y) =>
+        x.Count == y.Count && x.Zip(y, (p, q) => p.Type == q.Type && Math.Abs(p.Offset - q.Offset) <= 1e-6).All(e => e);
+
     private static void CheckConstant(Arm arm, Side side, IReadOnlyList<Level> levels, double t, string label, List<string> warnings)
     {
         var far = arm.Levels(side, arm.D0 + (arm.Dir * t));
@@ -497,7 +530,7 @@ public static class JunctionGenerator
         var d = arm.D0 + (arm.Dir * Probe);
         d = Math.Max(0, Math.Min(arm.Cs.Length, d));
 
-        // Границы обрезки поперёк: со стороны угла — до кромки, с «глухой» стороны — до внутренней кромки крайней проезжей части.
+        // Границы поперёк: со стороны угла — до кромки, с «глухой» стороны — до внутренней кромки крайней проезжей части.
         double Limit(Side side, ArmSide info)
         {
             var group = arm.Cs.OutermostCarriagewayAt(side, d);
@@ -509,20 +542,30 @@ public static class JunctionGenerator
             return info.CurbT is not null ? group[group.Count - 1].OuterOffset.At(d) : group[0].InnerOffset.At(d);
         }
 
+        // Срезается до кромки у узла или у начала закругления — что дальше от оси (торец доп. полосы,
+        // не доведённой до точки узла, срезается).
+        double Wider(double limit, ArmSide info, int sign)
+        {
+            var corner = info.CurbT is not null && info.Levels.Count > 0 ? info.Levels.Min(l => l.AbsOffset) : 0;
+            return corner > Math.Abs(limit) ? corner * sign : limit;
+        }
+
         // Разметка — до конца радиуса; переходы рисуются осями поперечных тротуаров и велопереездов.
+        var lower = Limit(Side.Right, right);
+        var upper = Limit(Side.Left, left);
         arm.Trim.InteriorT = t;
-        arm.Trim.Lo = Limit(Side.Right, right);
-        arm.Trim.Hi = Limit(Side.Left, left);
+        arm.Trim.Lo = Wider(lower, right, -1);
+        arm.Trim.Hi = Wider(upper, left, 1);
         if (!(t > Tolerance.Eps) || !arm.Within(t))
         {
             return;
         }
 
-        // Торцы: непрерывные промежутки из не-проезжих элементов внутри [Lo, Hi].
+        // Торцы: непрерывные промежутки из не-проезжих элементов между кромками у узла.
         var slots = arm.Cs.Right.Reverse().Concat(arm.Cs.Left)
             .Where(s => s.Width.At(d) > Tolerance.Eps)
             .Select(s => (Slot: s, Lo: Math.Min(s.InnerOffset.At(d), s.OuterOffset.At(d)), Hi: Math.Max(s.InnerOffset.At(d), s.OuterOffset.At(d))))
-            .Where(s => s.Lo >= arm.Trim.Lo - Tolerance.Eps && s.Hi <= arm.Trim.Hi + Tolerance.Eps)
+            .Where(s => s.Lo >= lower - Tolerance.Eps && s.Hi <= upper + Tolerance.Eps)
             .ToList();
         var station = arm.D0 + (arm.Dir * t);
         var edge = CrossingEdge(arm, arms);
