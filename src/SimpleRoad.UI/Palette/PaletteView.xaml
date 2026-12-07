@@ -170,6 +170,10 @@
                         <TextBlock Text="Ось элемента — элемент стоит на месте, переезжает ось" Foreground="#888" FontSize="11" Margin="0,0,0,2" />
                         <ContentControl Content="{Binding AxisSegments}" ContentTemplate="{StaticResource Segments}" />
                     </StackPanel>
+                    <StackPanel Margin="0,6,0,0" Visibility="{Binding IsCrossStrip, Converter={StaticResource Visible}}">
+                        <TextBlock Text="Ось элемента — переход стоит на месте, переезжает ось" Foreground="#888" FontSize="11" Margin="0,0,0,2" />
+                        <ContentControl Content="{Binding CrossAxisSegments}" ContentTemplate="{StaticResource Segments}" />
+                    </StackPanel>
                     <StackPanel Margin="0,6,0,0" Visibility="{Binding IsAttached, Converter={StaticResource Visible}}">
                         <TextBlock Text="Тротуар, газон и др. снаружи" Foreground="#888" FontSize="11" Margin="0,0,0,2" />
                         <ContentControl Content="{Binding NeighborSegments}" ContentTemplate="{StaticResource Segments}" />

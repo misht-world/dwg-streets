@@ -320,10 +320,11 @@ public sealed record ElementTemplate(
         var side = end + start >= 0 ? Side.Left : Side.Right;
         var bike = Kind == AttachKind.BikeCrossing;
         var element = Kind == AttachKind.Arrows ? TemplateElement.Carriageway(new Lane(Width)) : TemplateElement.Of(bike ? ElementType.Bike : ElementType.Sidewalk, Width);
-        return new(StreetTemplates.NextId(street.Elements, side), side, element, OffsetProfile.Constant(0))
+        var created = new StreetElement(StreetTemplates.NextId(street.Elements, side), side, element, OffsetProfile.Constant(0))
         {
             Attach = Kind,
             Neighbors = Neighbors,
+            Justification = Kind == AttachKind.Arrows ? Justification.Center : Justification,
             Cross = new CrossPlacement(s, angle, end)
             {
                 Start = start,
@@ -332,6 +333,11 @@ public sealed record ElementTemplate(
                 Corners = bike ? CornerKind.Radius : CornerKind.Cut,
             },
         };
+
+        // Ось шаблона по краю — щёлкнутая прямая и есть этот край, полоса рядом с ней.
+        return Generation.CrossSidewalks.AxisShift(created) == 0
+            ? created
+            : Generation.CrossSidewalks.FromAxis(main, created, new Path2(new Segment[] { new LineSeg(p0, p1) }));
     }
 
     /// <summary>Стоянка (участок полной ширины) кармана своей стороны, в который попал щелчок; нет — <c>null</c>.</summary>

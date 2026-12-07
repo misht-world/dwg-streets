@@ -222,8 +222,10 @@ public static class ElementEdits
     /// <summary>Элемент с новым положением оси; элемент на месте.</summary>
     public static StreetElement Justified(StreetElement e, Justification justification)
     {
+        // Присоединённый — ось считается от кромки; поперечный — положение у середины полосы (см.
+        // CrossSidewalks.AxisShift): полоса на месте, ось переезжает при построении.
         var moved = e with { Justification = justification };
-        return e.IsAttached ? moved : moved with { Profile = Shifted(e.Profile, moved.AxisFromCenter - e.AxisFromCenter) };
+        return e.IsAttached || e.IsCross ? moved : moved with { Profile = Shifted(e.Profile, moved.AxisFromCenter - e.AxisFromCenter) };
     }
 
     /// <summary>Соседи присоединённого элемента: сдвигать или занимать газон.</summary>

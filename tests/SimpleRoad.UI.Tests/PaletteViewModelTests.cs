@@ -346,13 +346,21 @@ public class PaletteViewModelTests
         Assert.Null(host.Edits[^1].Change(withDw).Elements.Single(e => e.Id == dw.Id).Cross!.Boundary);
         Assert.False(vm.Element.HasBoundary);
 
-        // Поперечный тротуар: ни оси, ни углов.
+        // Поперечный тротуар: ни оси продольного элемента, ни углов; своя ось — край к началу / центр / край к концу.
         var path = new SimpleRoad.Core.Geometry.Path2(new SimpleRoad.Core.Geometry.Segment[] { new SimpleRoad.Core.Geometry.LineSeg(new(0, 0), new(200, 0)) });
         var cross = host.Elements[5].CreateCrossSidewalk(street, path, new(100, -15), new(100, 15));
-        vm.LoadRoad("Ось", street with { Elements = street.Elements.Append(cross).ToList() }, cross.Id);
+        var withCross = street with { Elements = street.Elements.Append(cross).ToList() };
+        vm.LoadRoad("Ось", withCross, cross.Id);
         Assert.StartsWith("Поперечный тротуар", vm.Element!.Title);
         Assert.False(vm.Element.IsDriveway);
         Assert.False(vm.Element.IsLongitudinal);
+        Assert.True(vm.Element.IsCrossStrip);
+        Assert.Equal(1, vm.Element.CrossAxisPosition);
+        vm.Element.CrossAxisSegments[0].IsSelected = true;
+        var edited = host.Edits[^1].Change(withCross).Elements.Single(e => e.Id == cross.Id);
+        Assert.Equal((Justification.Left, cross.Cross), (edited.Justification, edited.Cross));
+        Assert.Equal(0, vm.Element.CrossAxisPosition);
+        Assert.Contains("по краю к началу улицы", vm.Status);
     }
 
     [Fact]

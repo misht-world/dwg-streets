@@ -67,6 +67,19 @@ public static class CrossSidewalks
         return (main.PointAt(s), (t * Math.Cos(a)) + (t.PerpLeft * Math.Sin(a)));
     }
 
+    /// <summary>
+    /// Где ось перехода (велопереезда) относительно середины полосы, м — поперёк полосы к началу улицы (замечание 1б):
+    /// ось по краю к началу улицы (<see cref="Justification.Left"/>, слева, если смотреть вдоль оси на левую сторону
+    /// улицы) — +½ ширины, по краю к концу (<see cref="Justification.Right"/>) — −½, по центру — 0. Положение
+    /// (<see cref="CrossPlacement"/>) — у середины полосы: переключили — полоса на месте, переезжает ось.
+    /// </summary>
+    public static double AxisShift(StreetElement e) => !e.IsCrossStrip ? 0 : e.Justification switch
+    {
+        Justification.Left => e.Element.TotalWidth / 2,
+        Justification.Right => -e.Element.TotalWidth / 2,
+        _ => 0,
+    };
+
     /// <summary>Ось на плане: от начала до конца; <c>null</c> — вне основной оси или нулевой длины.</summary>
     public static Path2? Axis(Path2 main, StreetElement e)
     {
@@ -75,14 +88,26 @@ public static class CrossSidewalks
             return null;
         }
 
-        return new Path2(new Segment[] { new LineSeg(f.Origin + (f.Dir * c.Start), f.Origin + (f.Dir * c.Length)) });
+        var shift = f.Dir.PerpLeft * AxisShift(e);
+        return new Path2(new Segment[] { new LineSeg(f.Origin + (f.Dir * c.Start) + shift, f.Origin + (f.Dir * c.Length) + shift) });
     }
 
-    /// <summary>Поперечный тротуар по оси, отредактированной на чертеже.</summary>
+    /// <summary>Поперечный тротуар по оси, отредактированной на чертеже (ось по краю — середина полосы рядом).</summary>
     public static StreetElement FromAxis(Path2 main, StreetElement e, Path2 drawn)
     {
         var c = e.Cross ?? throw new GeometryException($"Элемент {e.Id} — не поперечный.");
-        var (s, angle, start, end) = Place(main, drawn.Start, drawn.End, c.S);
+        var (p0, p1) = (drawn.Start, drawn.End);
+        if (AxisShift(e) is var shift && Math.Abs(shift) > Tolerance.Eps)
+        {
+            var (s0, angle0, _, _) = Place(main, p0, p1, c.S);
+            if (Frame(main, c with { S = s0, Angle = angle0 }) is { } f)
+            {
+                var back = f.Dir.PerpLeft * -shift;
+                (p0, p1) = (p0 + back, p1 + back);
+            }
+        }
+
+        var (s, angle, start, end) = Place(main, p0, p1, c.S);
         return e with { Cross = c with { S = s, Angle = angle, Start = start, Length = end } };
     }
 

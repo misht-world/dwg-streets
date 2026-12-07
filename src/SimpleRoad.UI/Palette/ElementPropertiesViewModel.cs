@@ -92,6 +92,7 @@ public sealed class ElementPropertiesViewModel : Observable
             .Select(l => new LaneArrowRow(l, bothSides, SetManeuver))
             .ToList();
         AxisSegments = SwitchOption.List(AxisOptions, () => AxisPosition, v => AxisPosition = v);
+        CrossAxisSegments = SwitchOption.List(CrossAxisOptions, () => CrossAxisPosition, v => CrossAxisPosition = v);
         NeighborSegments = SwitchOption.List(NeighborChoices, () => NeighborIndex, v => NeighborIndex = v);
         CornerSegments = SwitchOption.List(CornerChoices, () => CornerIndex, v => CornerIndex = v);
     }
@@ -113,6 +114,16 @@ public sealed class ElementPropertiesViewModel : Observable
         ("Внутр. кромка", "Ось — по кромке элемента ближе к оси улицы"),
         ("Центр", "Ось — посередине элемента"),
         ("Внешн. кромка", "Ось — по кромке элемента дальше от оси улицы"),
+    };
+
+    /// <summary>Переключатель «ось перехода (велопереезда)»: край к началу улицы / центр / край к концу.</summary>
+    public IReadOnlyList<SwitchOption> CrossAxisSegments { get; }
+
+    private static readonly (string, string)[] CrossAxisOptions =
+    {
+        ("Край к началу", "Ось — по краю ближе к началу улицы (против хода её оси)"),
+        ("Центр", "Ось — посередине"),
+        ("Край к концу", "Ось — по краю ближе к концу улицы"),
     };
 
     private static readonly (string, string)[] NeighborChoices =
@@ -281,6 +292,26 @@ public sealed class ElementPropertiesViewModel : Observable
         }
     }
 
+    /// <summary>
+    /// Переход, велопереезд: 0 — ось по краю к началу улицы, 1 — по центру, 2 — по краю к концу. Полоса на месте,
+    /// переезжает ось (<see cref="CrossSidewalks.AxisShift"/>).
+    /// </summary>
+    public int CrossAxisPosition
+    {
+        get => _element.Justification switch { Justification.Left => 0, Justification.Right => 2, _ => 1 };
+        set
+        {
+            if (value == CrossAxisPosition || value is < 0 or > 2 || !IsCrossStrip)
+            {
+                return;
+            }
+
+            var justification = value switch { 0 => Justification.Left, 2 => Justification.Right, _ => Justification.Center };
+            Edit(s => ElementEdits.SetJustification(s, _element.Id, justification), e => ElementEdits.Justified(e, justification));
+            _status($"Ось {_element.Id}: {(value == 1 ? "по центру" : value == 0 ? "по краю к началу улицы" : "по краю к концу улицы")}.");
+        }
+    }
+
     /// <summary>0 — сдвигать соседей, 1 — занимать газон, 2 — огибать (порядок <see cref="NeighborMode"/>).</summary>
     public int NeighborIndex
     {
@@ -350,7 +381,7 @@ public sealed class ElementPropertiesViewModel : Observable
         Raise(nameof(AxisPosition));
         Raise(nameof(NeighborIndex));
         Raise(nameof(CornerIndex));
-        foreach (var segment in AxisSegments.Concat(NeighborSegments).Concat(CornerSegments))
+        foreach (var segment in AxisSegments.Concat(CrossAxisSegments).Concat(NeighborSegments).Concat(CornerSegments))
         {
             segment.Refresh();
         }
