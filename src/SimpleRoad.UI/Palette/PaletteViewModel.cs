@@ -92,6 +92,7 @@ public sealed class PaletteViewModel : Observable
         RefreshLibraryCommand = new RelayCommand(_ => RefreshLibrary());
         AddElementCommand = new RelayCommand(p => AddElement(p as ElementTile), p => p is ElementTile);
         BackToStreetCommand = new RelayCommand(_ => BackToStreet(), _ => _element is not null);
+        DeleteElementCommand = new RelayCommand(_ => DeleteElement(), _ => _element is not null);
 
         _defaultId = _host.LoadDefaultTemplateId();
         RefreshLibrary();
@@ -125,6 +126,9 @@ public sealed class PaletteViewModel : Observable
 
     /// <summary>Назад от элемента к его улице.</summary>
     public RelayCommand BackToStreetCommand { get; }
+
+    /// <summary>Удалить выбранный элемент (как ERASE его оси; Undo — вернуть).</summary>
+    public RelayCommand DeleteElementCommand { get; }
 
     private string _libraryFilter = string.Empty;
 
@@ -314,6 +318,19 @@ public sealed class PaletteViewModel : Observable
         Raise(nameof(RoadName));
         Raise(nameof(StreetTemplateInfo));
         RaiseMode();
+    }
+
+    private void DeleteElement()
+    {
+        if (_element is not { } element)
+        {
+            return;
+        }
+
+        _host.RequestDeleteElement(element.Id);
+        Element = null;
+        RaiseMode();
+        Status = $"{element.Title} — удалено. Вернуть — Undo (Ctrl+Z).";
     }
 
     private void BackToStreet()

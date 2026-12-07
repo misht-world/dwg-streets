@@ -34,6 +34,7 @@ public sealed class PaletteCommands : IPaletteHost
     private static (string Name, RoadTemplate Template)? _pending;
     private static (RoadTemplate Template, string? Section)? _pendingLines;
     private static (ObjectId Axis, string ElementId, Func<Street, Street> Change)? _pendingEdit;
+    private static (ObjectId Axis, string ElementId)? _pendingDelete;
 
     /// <summary>Элемент, ось которого выбрана в палитре; <c>null</c> — выбрана основная ось.</summary>
     private static string? _elementId;
@@ -309,6 +310,60 @@ public sealed class PaletteCommands : IPaletteHost
 
     /// <summary>Палитра вернулась от элемента к улице.</summary>
     public void ShowStreet() => _elementId = null;
+
+    public void RequestDeleteElement(string elementId)
+    {
+        _pendingDelete = (_axis, elementId);
+        _elementId = null;
+        Send("_SR_PALETTE_DELETE ");
+    }
+
+    /// <summary>
+    /// «Удалить» в палитре: стирается ось элемента — дальше как ERASE (элемент снимается с улицы, связанная площадка
+    /// кармана — вместе с ним, улица перестраивается по окончании команды). Оси нет — элемент снимается с модели.
+    /// </summary>
+    [CommandMethod("SIMPLEROAD", "SR_PALETTE_DELETE", CommandFlags.Modal | CommandFlags.NoHistory)]
+    public void PaletteDelete()
+    {
+        var doc = AcApp.DocumentManager.MdiActiveDocument;
+        if (doc is null || _pendingDelete is not { } pending)
+        {
+            return;
+        }
+
+        _pendingDelete = null;
+        if (pending.Axis.IsNull || pending.Axis.IsErased || pending.Axis.Database != doc.Database)
+        {
+            doc.Editor.WriteMessage("\nУлица не выбрана или в другом чертеже — выберите ось элемента.");
+            return;
+        }
+
+        var erased = false;
+        using (var tr = doc.Database.TransactionManager.StartTransaction())
+        {
+            var street = StreetStorage.Read(tr, tr.GetObject(pending.Axis, OpenMode.ForRead));
+            var element = street?.Elements.FirstOrDefault(e => e.Id == pending.ElementId);
+            if (element?.AxisHandle is { } handle && Handles.Find(doc.Database, handle) is { IsNull: false, IsErased: false } id)
+            {
+                tr.GetObject(id, OpenMode.ForWrite).Erase();
+                erased = true;
+            }
+
+            tr.Commit();
+        }
+
+        if (!erased)
+        {
+            var result = RoadService.Assign(doc, pending.Axis, existing =>
+                existing is null ? throw new GeometryException("Модель улицы не читается.") : ElementAxes.Without(existing, new[] { pending.ElementId }));
+            if (result is not null)
+            {
+                RoadService.Report(doc.Editor, result);
+            }
+        }
+
+        doc.Editor.WriteMessage($"\nЭлемент {pending.ElementId} удалён (Undo — вернуть).");
+    }
 
     /// <summary>Модель дороги изменена не из палитры (ручками) — обновить палитру, если в ней эта ось.</summary>
     internal static void RoadChanged(ObjectId axisId)

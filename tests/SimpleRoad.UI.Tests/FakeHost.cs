@@ -44,6 +44,10 @@ internal sealed class FakeHost : IPaletteHost
 
     public void ShowStreet() => StreetRequests++;
 
+    public List<string> Deleted { get; } = new();
+
+    public void RequestDeleteElement(string elementId) => Deleted.Add(elementId);
+
     public void RequestApplyToLines(RoadTemplate template, string? section) => AppliedToLines = (template, section);
 
     public void RequestApply(string roadName, RoadTemplate template) => Applied = (roadName, template);

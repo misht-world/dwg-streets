@@ -13,6 +13,22 @@
             <Setter Property="Margin" Value="0,10,0,4" />
             <Setter Property="Foreground" Value="#34495E" />
         </Style>
+        <!-- Переключатель: все варианты видны, выбран один (вместо выпадающего списка) -->
+        <DataTemplate x:Key="Segments">
+            <ItemsControl ItemsSource="{Binding}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Rows="1" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <ToggleButton Content="{Binding Label}" ToolTip="{Binding Tip}" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                      Padding="4,2" Margin="0,0,-1,0" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </DataTemplate>
         <Style x:Key="Flat" TargetType="Button">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
@@ -121,22 +137,24 @@
             <Border Margin="0,6,0,0" Padding="6" Background="White" BorderBrush="#DDD" BorderThickness="1"
                     Visibility="{Binding IsElementMode, Converter={StaticResource Visible}}">
                 <StackPanel DataContext="{Binding Element}">
-                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="#34495E" />
-                    <DockPanel Margin="0,4,0,0" Visibility="{Binding IsLongitudinal, Converter={StaticResource Visible}}">
-                        <TextBlock Text="Ось" Width="70" VerticalAlignment="Center" />
-                        <ComboBox ItemsSource="{Binding AxisPositions}" SelectedIndex="{Binding AxisPosition}"
-                                  ToolTip="Элемент стоит на месте, переезжает только его ось" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Удалить" Padding="8,1"
+                                Command="{Binding DataContext.DeleteElementCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                ToolTip="Удалить элемент с улицы (как ERASE его оси); вернуть — Undo" />
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="#34495E" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
-                    <DockPanel Margin="0,4,0,0" Visibility="{Binding IsAttached, Converter={StaticResource Visible}}">
-                        <TextBlock Text="Соседи" Width="70" VerticalAlignment="Center" />
-                        <ComboBox ItemsSource="{Binding NeighborOptions}" SelectedIndex="{Binding NeighborIndex}"
-                                  ToolTip="Сдвигать — тротуар и др. отъезжают на ширину; газон — элемент занимает газон" />
-                    </DockPanel>
-                    <DockPanel Margin="0,4,0,0" Visibility="{Binding IsDriveway, Converter={StaticResource Visible}}">
-                        <TextBlock Text="Углы" Width="70" VerticalAlignment="Center" />
-                        <ComboBox ItemsSource="{Binding CornerOptions}" SelectedIndex="{Binding CornerIndex}"
-                                  ToolTip="Сопряжение кромок въезда с кромкой проезжей части: закругления R или срезы" />
-                    </DockPanel>
+                    <StackPanel Margin="0,6,0,0" Visibility="{Binding IsLongitudinal, Converter={StaticResource Visible}}">
+                        <TextBlock Text="Ось элемента — элемент стоит на месте, переезжает ось" Foreground="#888" FontSize="11" Margin="0,0,0,2" />
+                        <ContentControl Content="{Binding AxisSegments}" ContentTemplate="{StaticResource Segments}" />
+                    </StackPanel>
+                    <StackPanel Margin="0,6,0,0" Visibility="{Binding IsAttached, Converter={StaticResource Visible}}">
+                        <TextBlock Text="Тротуар, газон и др. снаружи" Foreground="#888" FontSize="11" Margin="0,0,0,2" />
+                        <ContentControl Content="{Binding NeighborSegments}" ContentTemplate="{StaticResource Segments}" />
+                    </StackPanel>
+                    <StackPanel Margin="0,6,0,0" Visibility="{Binding IsDriveway, Converter={StaticResource Visible}}">
+                        <TextBlock Text="Углы у проезжей части" Foreground="#888" FontSize="11" Margin="0,0,0,2" />
+                        <ContentControl Content="{Binding CornerSegments}" ContentTemplate="{StaticResource Segments}" />
+                    </StackPanel>
                     <CheckBox Margin="0,4,0,0" Content="{Binding ZebraLabel}" IsChecked="{Binding Zebra}"
                               Visibility="{Binding IsCrossStrip, Converter={StaticResource Visible}}"
                               ToolTip="Снять — разметки на проезжей части нет; переход и его пунктир остаются" />
@@ -146,61 +164,54 @@
                     <CheckBox Margin="0,4,0,0" Content="До границы участка" IsChecked="{Binding HasBoundary}"
                               Visibility="{Binding HasBoundary, Converter={StaticResource Visible}}"
                               ToolTip="Снять — въезд больше не дотягивается до границы, длина — по его оси" />
-                    <StackPanel Margin="0,4,0,0" Visibility="{Binding IsArrows, Converter={StaticResource Visible}}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="64" />
-                                <ColumnDefinition Width="26" />
-                                <ColumnDefinition Width="26" />
-                                <ColumnDefinition Width="26" />
-                                <ColumnDefinition Width="26" />
-                                <ColumnDefinition Width="26" />
-                                <ColumnDefinition Width="26" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="1" Text="↑" ToolTip="Прямо" HorizontalAlignment="Center" />
-                            <TextBlock Grid.Column="2" Text="←" ToolTip="Налево" HorizontalAlignment="Center" />
-                            <TextBlock Grid.Column="3" Text="→" ToolTip="Направо" HorizontalAlignment="Center" />
-                            <TextBlock Grid.Column="4" Text="↖" ToolTip="Плавно налево" HorizontalAlignment="Center" />
-                            <TextBlock Grid.Column="5" Text="↗" ToolTip="Плавно направо" HorizontalAlignment="Center" />
-                            <TextBlock Grid.Column="6" Text="↶" ToolTip="Разворот" HorizontalAlignment="Center" />
-                        </Grid>
+                    <StackPanel Margin="0,6,0,0" Visibility="{Binding IsArrows, Converter={StaticResource Visible}}">
+                        <TextBlock Text="Манёвры по полосам (слева направо по ходу)" Foreground="#888" FontSize="11" Margin="0,0,0,2" />
                         <ItemsControl ItemsSource="{Binding Lanes}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid Margin="0,2,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="64" />
-                                            <ColumnDefinition Width="26" />
-                                            <ColumnDefinition Width="26" />
-                                            <ColumnDefinition Width="26" />
-                                            <ColumnDefinition Width="26" />
-                                            <ColumnDefinition Width="26" />
-                                            <ColumnDefinition Width="26" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center"
+                                    <DockPanel Margin="0,2,0,0">
+                                        <TextBlock Text="{Binding Name}" Width="58" VerticalAlignment="Center"
                                                    ToolTip="Полосы — слева направо по ходу движения" />
-                                        <CheckBox Grid.Column="1" IsChecked="{Binding Straight}" HorizontalAlignment="Center" ToolTip="Прямо" />
-                                        <CheckBox Grid.Column="2" IsChecked="{Binding Left}" HorizontalAlignment="Center" ToolTip="Налево" />
-                                        <CheckBox Grid.Column="3" IsChecked="{Binding Right}" HorizontalAlignment="Center" ToolTip="Направо" />
-                                        <CheckBox Grid.Column="4" IsChecked="{Binding SlightLeft}" HorizontalAlignment="Center" ToolTip="Плавно налево" />
-                                        <CheckBox Grid.Column="5" IsChecked="{Binding SlightRight}" HorizontalAlignment="Center" ToolTip="Плавно направо" />
-                                        <CheckBox Grid.Column="6" IsChecked="{Binding UTurn}" HorizontalAlignment="Center" ToolTip="Разворот" />
-                                        <StackPanel Grid.Column="7" Orientation="Horizontal" Margin="4,0,0,0">
-                                            <TextBlock Text="{Binding State}" Foreground="#888" FontSize="11" VerticalAlignment="Center" />
-                                            <Button Content="Авто" Margin="4,0,0,0" Padding="4,0" Command="{Binding AutoCommand}"
+                                        <StackPanel Orientation="Horizontal">
+                                            <StackPanel.Resources>
+                                                <Style TargetType="ToggleButton">
+                                                    <Setter Property="Width" Value="26" />
+                                                    <Setter Property="Height" Value="24" />
+                                                    <Setter Property="FontSize" Value="14" />
+                                                    <Setter Property="Margin" Value="0,0,2,0" />
+                                                </Style>
+                                            </StackPanel.Resources>
+                                            <ToggleButton Content="↑" IsChecked="{Binding Straight}" ToolTip="Прямо" />
+                                            <ToggleButton Content="←" IsChecked="{Binding Left}" ToolTip="Налево" />
+                                            <ToggleButton Content="→" IsChecked="{Binding Right}" ToolTip="Направо" />
+                                            <ToggleButton Content="↖" IsChecked="{Binding SlightLeft}" ToolTip="Плавно налево" />
+                                            <ToggleButton Content="↗" IsChecked="{Binding SlightRight}" ToolTip="Плавно направо" />
+                                            <ToggleButton Content="↶" IsChecked="{Binding UTurn}" ToolTip="Разворот" />
+                                            <!-- Задано вручную — «Авто» возвращает манёвры по перекрёстку; иначе — пометка «авто» -->
+                                            <Button Content="Авто" Margin="2,0,0,0" Padding="4,0" Command="{Binding AutoCommand}"
                                                     Visibility="{Binding IsManual, Converter={StaticResource Visible}}"
-                                                    ToolTip="Вернуть манёвры по перекрёстку впереди" />
+                                                    ToolTip="Задано вручную. Вернуть манёвры по перекрёстку впереди" />
+                                            <TextBlock Text="авто" Foreground="#888" FontSize="11" VerticalAlignment="Center" Margin="4,0,0,0"
+                                                       ToolTip="Манёвры — по перекрёстку впереди">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsManual}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
                                         </StackPanel>
-                                    </Grid>
+                                    </DockPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <TextBlock Text="Линия не пересекает полос проезжей части — сдвиньте её ручками."
                                    Foreground="#C0392B" FontSize="11" TextWrapping="Wrap"
                                    Visibility="{Binding NoLanes, Converter={StaticResource Visible}}" />
-                        <TextBlock Text="Все галочки сняты — на полосе нет стрелки. Разворот сам не ставится."
+                        <TextBlock Text="Ни один манёвр не нажат — на полосе нет стрелки. Разворот сам не ставится."
                                    Foreground="#888" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0" />
                     </StackPanel>
                     <DockPanel Margin="0,4,0,0" Visibility="{Binding HasWidth, Converter={StaticResource Visible}}">

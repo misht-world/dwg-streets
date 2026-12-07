@@ -91,7 +91,42 @@ public sealed class ElementPropertiesViewModel : Observable
             .ThenBy(l => Math.Abs(l.Index))
             .Select(l => new LaneArrowRow(l, bothSides, SetManeuver))
             .ToList();
+        AxisSegments = Segment.List(AxisOptions, () => AxisPosition, v => AxisPosition = v);
+        NeighborSegments = Segment.List(NeighborChoices, () => NeighborIndex, v => NeighborIndex = v);
+        CornerSegments = Segment.List(CornerChoices, () => CornerIndex, v => CornerIndex = v);
     }
+
+    /// <summary>Id элемента на улице.</summary>
+    public string Id => _element.Id;
+
+    /// <summary>Переключатель «положение оси»: все варианты видны.</summary>
+    public IReadOnlyList<Segment> AxisSegments { get; }
+
+    /// <summary>Переключатель «соседи».</summary>
+    public IReadOnlyList<Segment> NeighborSegments { get; }
+
+    /// <summary>Переключатель «углы въезда».</summary>
+    public IReadOnlyList<Segment> CornerSegments { get; }
+
+    private static readonly (string, string)[] AxisOptions =
+    {
+        ("Внутр. кромка", "Ось — по кромке элемента ближе к оси улицы"),
+        ("Центр", "Ось — посередине элемента"),
+        ("Внешн. кромка", "Ось — по кромке элемента дальше от оси улицы"),
+    };
+
+    private static readonly (string, string)[] NeighborChoices =
+    {
+        ("Сдвигать", "Тротуар, велодорожка и др. отъезжают на ширину элемента"),
+        ("Занять газон", "Элемент занимает газон, соседи на месте"),
+        ("Огибать", "Соседи огибают элемент, отходя ровно до его внешней кромки"),
+    };
+
+    private static readonly (string, string)[] CornerChoices =
+    {
+        ("Закругления", "Кромки въезда сопрягаются с кромкой проезжей части радиусами"),
+        ("Срезы", "Кромки въезда сопрягаются срезами"),
+    };
 
     /// <summary>Стрелки: полосы, пересечённые линией, с манёврами (автоматически или вручную).</summary>
     public IReadOnlyList<LaneArrowRow> Lanes { get; }
@@ -315,6 +350,11 @@ public sealed class ElementPropertiesViewModel : Observable
         Raise(nameof(AxisPosition));
         Raise(nameof(NeighborIndex));
         Raise(nameof(CornerIndex));
+        foreach (var segment in AxisSegments.Concat(NeighborSegments).Concat(CornerSegments))
+        {
+            segment.Refresh();
+        }
+
         Raise(nameof(Zebra));
         Raise(nameof(ZebraOnBike));
     }

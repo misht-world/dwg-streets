@@ -51,6 +51,12 @@ public interface IPaletteHost
     /// </summary>
     void RequestAddElement(ElementTemplate template, ElementAddOptions? options = null);
 
+    /// <summary>
+    /// Удалить элемент <paramref name="elementId"/> выбранной улицы — как ERASE его оси (связанная площадка кармана —
+    /// вместе с ним); один шаг Undo.
+    /// </summary>
+    void RequestDeleteElement(string elementId);
+
     /// <summary>Палитра вернулась от элемента к его улице («‹ улица»): дальше показывать улицу без элемента.</summary>
     void ShowStreet();
 

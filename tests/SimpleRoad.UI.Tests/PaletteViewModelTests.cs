@@ -312,6 +312,38 @@ public class PaletteViewModelTests
         Assert.Equal("Тротуар L2 · слева", vm.Element.Title);
     }
 
+    [Fact]
+    public void PropertiesAreSwitchesAndElementCanBeDeleted()
+    {
+        var host = new FakeHost();
+        var vm = new PaletteViewModel(host);
+        var street = StreetTemplates.NewStreet("id", "ул. Новая", host.Templates[1]);
+        var lane = host.Elements[0].Create(street, Side.Right, 200, 50, 150);
+        street = street with { Elements = street.Elements.Append(lane).ToList() };
+        vm.LoadRoad("Ось", street, lane.Id);
+        var e = vm.Element!;
+
+        // Все варианты видны, выбран текущий; щелчок по другому — правка в чертёж, отметка переезжает.
+        Assert.Equal(new[] { "Внутр. кромка", "Центр", "Внешн. кромка" }, e.AxisSegments.Select(x => x.Label));
+        Assert.Equal(new[] { false, true, false }, e.AxisSegments.Select(x => x.IsSelected));
+        e.NeighborSegments[1].IsSelected = true;
+        Assert.Equal(NeighborMode.FillGreen, Assert.Single(host.Edits).Change(street).Elements.Single(x => x.Id == lane.Id).Neighbors);
+        Assert.Equal(new[] { false, true, false }, e.NeighborSegments.Select(x => x.IsSelected));
+
+        // Щелчок по выбранному (снять отметку) ничего не меняет.
+        e.NeighborSegments[1].IsSelected = false;
+        Assert.Single(host.Edits);
+        Assert.True(e.NeighborSegments[1].IsSelected);
+
+        // «Удалить» — запрос в чертёж, палитра — к улице, в подсказке — как вернуть.
+        Assert.True(vm.DeleteElementCommand.CanExecute(null));
+        vm.DeleteElementCommand.Execute(null);
+        Assert.Equal(lane.Id, Assert.Single(host.Deleted));
+        Assert.Equal(PaletteMode.Street, vm.Mode);
+        Assert.Contains("Undo", vm.Hint);
+        Assert.False(vm.DeleteElementCommand.CanExecute(null));
+    }
+
     /// <summary>Линия стрелок: две полосы справа (вторая — вручную «налево и разворот»).</summary>
     internal static (Street Street, StreetElement Arrows, LaneArrow[] Lanes) ArrowsSample(FakeHost host)
     {
