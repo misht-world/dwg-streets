@@ -52,4 +52,11 @@ public sealed record OutputCurve(Path2 Path, OutputLayer Layer, string Role)
 public sealed record RoadGeometry(
     System.Collections.Generic.IReadOnlyList<Strip> Strips,
     System.Collections.Generic.IReadOnlyList<OutputCurve> Curves,
-    System.Collections.Generic.IReadOnlyList<string> Warnings);
+    System.Collections.Generic.IReadOnlyList<string> Warnings)
+{
+    /// <summary>
+    /// Невидимые замыкания для заливок: торцы поперечных элементов (переход, велопереезд, въезд) за улицей, где их
+    /// кромки уходят на территорию и висят.
+    /// </summary>
+    public System.Collections.Generic.IReadOnlyList<Path2> Closures { get; init; } = System.Array.Empty<Path2>();
+}

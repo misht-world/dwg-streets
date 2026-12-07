@@ -157,9 +157,10 @@ public static class CrossSidewalks
         l.Role is RoadGenerator.Roles.CenterLine or RoadGenerator.Roles.LaneDivider or RoadGenerator.Roles.BikeCenter;
 
     /// <summary>
-    /// Поперечные тротуары и велопереезды улицы на плане. Покрытие полосы (вне пунктира) — в <paramref name="strips"/>.
+    /// Поперечные тротуары и велопереезды улицы на плане. Покрытие полосы (вне пунктира) — в <paramref name="strips"/>,
+    /// невидимые торцы полосы на территории — в <paramref name="closures"/>.
     /// </summary>
-    internal static void Apply(Path2 main, Street street, CrossSection cs, List<RoadGenerator.Line> lines, List<OutputCurve> output, List<string> warnings, List<Strip>? strips = null, MarkingStyle? marking = null)
+    internal static void Apply(Path2 main, Street street, CrossSection cs, List<RoadGenerator.Line> lines, List<OutputCurve> output, List<string> warnings, List<Strip>? strips = null, MarkingStyle? marking = null, List<Path2>? closures = null)
     {
         // Полосы улицы (для соседства: переход вплотную к велопереезду — общая кромка одна, сопряжения не залезают).
         var bands = new List<Band>();
@@ -172,6 +173,7 @@ public static class CrossSidewalks
             }
         }
 
+        var coverage = new List<Strip>();
         foreach (var e in street.Elements.Where(x => x.IsCrossStrip))
         {
             var c = e.Cross!;
@@ -270,20 +272,46 @@ public static class CrossSidewalks
                         continue;
                     }
 
-                    foreach (var part in Subtract(from, to, removed[k]).Select(r => path.Sub(r.From, r.To)))
+                    foreach (var (p0, p1) in Subtract(from, to, removed[k]))
                     {
-                        // Внутри соседней полосы не рисуется; общая кромка — один раз: у велопереезда (лента велодорожки
-                        // главная), между полосами одного типа — у идущей раньше, если она её там рисует.
-                        var mid = part.PointAt(part.Length / 2);
-                        if (others.Any(o => o.Contains(mid, strict: true) || (o.Contains(mid, strict: false) && SharedBy(o, bike, bands.IndexOf(o) < index, LookIn(SlotAt(main, cs, c.S, mid), o.Bike)))))
+                        // Внутри соседней полосы не рисуется (сходящиеся полосы — до пересечения кромок); велопереезд
+                        // лежит поверх перехода — его кромки идут насквозь. Общая кромка — один раз: у велопереезда
+                        // (лента велодорожки главная), между полосами одного типа — у идущей раньше, если она её там рисует.
+                        var (start, end) = (path.PointAt(p0), path.PointAt(p1));
+                        var mid = path.PointAt((p0 + p1) / 2);
+                        var hidden = others
+                            .Where(o => o.Bike || !bike)
+                            .Select(o => o.Span(start, end, strict: !SharedBy(o, bike, bands.IndexOf(o) < index, LookIn(SlotAt(main, cs, c.S, mid), o.Bike))))
+                            .OfType<(double From, double To)>();
+                        foreach (var (q0, q1) in Subtract(0, p1 - p0, hidden))
                         {
-                            continue;
+                            var part = path.Sub(p0 + q0, p0 + q1);
+                            output.Add(look == Look.Dash
+                                ? new OutputCurve(part, OutputLayer.Crossing, RoadGenerator.Roles.Crossing)
+                                : new OutputCurve(part, layer, role));
                         }
-
-                        output.Add(look == Look.Dash
-                            ? new OutputCurve(part, OutputLayer.Crossing, RoadGenerator.Roles.Crossing)
-                            : new OutputCurve(part, layer, role));
                     }
+                }
+            }
+
+            // Концы полосы, где кромки уходят на территорию и висят: невидимый торец для заливок. Перекрытые полосы
+            // одного типа замыкаются как одна: торец внутри соседней не идёт, общий (полосы вровень) — у идущей
+            // раньше; велопереезд поверх перехода — торец перехода до кромки велопереезда.
+            foreach (var (end, first) in new[] { (a, true), (b, false) })
+            {
+                if (closures is null || pieces.Any(p => p.Count == 0 || (first ? p[0] : p[p.Count - 1]).Look != Look.Edge))
+                {
+                    continue;
+                }
+
+                var (from, to) = (end + (across * (width / 2)), end - (across * (width / 2)));
+                var hidden = others
+                    .Where(o => o.Bike || !bike)
+                    .Select(o => o.Span(from, to, strict: o.Bike == bike && bands.IndexOf(o) > index))
+                    .OfType<(double From, double To)>();
+                foreach (var (u0, u1) in Subtract(0, width, hidden))
+                {
+                    closures.Add(new Path2(new Segment[] { new LineSeg(from + ((to - from) * (u0 / width)), from + ((to - from) * (u1 / width))) }));
                 }
             }
 
@@ -297,11 +325,14 @@ public static class CrossSidewalks
                 {
                     new LineSeg(p + w, q + w), new LineSeg(q + w, q - w), new LineSeg(q - w, p - w), new LineSeg(p - w, p + w),
                 });
-                strips?.Add(new Strip(bike ? ElementType.Bike : ElementType.Sidewalk, e.Side, -1, 0, 0, contour, contour, contour));
+                coverage.Add(new Strip(bike ? ElementType.Bike : ElementType.Sidewalk, e.Side, -1, 0, 0, contour, contour, contour));
             }
 
             output.AddRange(Marks(main, cs, c, axisPath, edges, bike, width, f.Dir, marking ?? MarkingStyle.Default));
         }
+
+        // Велопереезд поверх перехода: перекрытие в заливке — его (покрытия берутся с конца).
+        strips?.AddRange(coverage.Where(x => x.Type != ElementType.Bike).Concat(coverage.Where(x => x.Type == ElementType.Bike)));
     }
 
     /// <summary>
@@ -360,6 +391,43 @@ public static class CrossSidewalks
             var t = (p - Start).Dot(Dir);
             var n = Math.Abs((p - Start).Dot(Dir.PerpLeft));
             return t > -Eps && t < Length + Eps && (strict ? n < Half - Eps : n <= Half + Eps);
+        }
+
+        /// <summary>
+        /// Участок отрезка <paramref name="from"/>–<paramref name="to"/> (от начала, м) внутри полосы:
+        /// <paramref name="strict"/> — не на её контуре, иначе — с контуром.
+        /// </summary>
+        public (double From, double To)? Span(Vec2 from, Vec2 to, bool strict)
+        {
+            const double Eps = 1e-3;
+            var length = from.DistanceTo(to);
+            if (length <= Tolerance.Eps)
+            {
+                return null;
+            }
+
+            // Концы участка — точно на контуре (стыкуются с кромкой соседней полосы); строгость важна только для
+            // отрезка, идущего по самому контуру (общая кромка, торцы вровень).
+            var d = (to - from) * (1 / length);
+            var (lo, hi) = (0.0, length);
+            foreach (var (axis, min, max) in new[] { (Dir, 0.0, Length), (Dir.PerpLeft, -Half, Half) })
+            {
+                var (f0, f1) = ((from - Start).Dot(axis), d.Dot(axis));
+                if (Math.Abs(f1) < 1e-12)
+                {
+                    if (strict ? f0 <= min + Eps || f0 >= max - Eps : f0 < min - Eps || f0 > max + Eps)
+                    {
+                        return null;
+                    }
+
+                    continue;
+                }
+
+                var (u0, u1) = ((min - f0) / f1, (max - f0) / f1);
+                (lo, hi) = (Math.Max(lo, Math.Min(u0, u1)), Math.Min(hi, Math.Max(u0, u1)));
+            }
+
+            return hi - lo > Tolerance.Eps ? (lo, hi) : null;
         }
     }
 

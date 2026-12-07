@@ -83,14 +83,15 @@ public static class RoadGenerator
         Roundings.AlongBike(lines, bends, warnings);
         Roundings.WedgeNoses(lines, extra);
         var surfaces = new List<Strip>();
-        Crossings.Apply(axis, road, cs, lines, extra, warnings, parcels, surfaces);
-        CrossSidewalks.Apply(axis, road, cs, lines, extra, warnings, surfaces, marking ?? MarkingStyle.Default);
+        var closures = new List<Path2>();
+        Crossings.Apply(axis, road, cs, lines, extra, warnings, parcels, surfaces, closures);
+        CrossSidewalks.Apply(axis, road, cs, lines, extra, warnings, surfaces, marking ?? MarkingStyle.Default, closures);
         LaneArrows.Apply(axis, road, cs, junctions, extra, warnings, marking ?? MarkingStyle.Default);
         BusLanes.Apply(axis, cs, junctions, extra, marking ?? MarkingStyle.Default);
 
         var curves = lines.SelectMany(l => l.Parts().Select(p => new OutputCurve(p, l.Layer, l.Role))).ToList();
         curves.AddRange(extra);
-        return new RoadGeometry(Strips(cs, intervals, builder).Concat(surfaces).ToList(), curves, warnings);
+        return new RoadGeometry(Strips(cs, intervals, builder).Concat(surfaces).ToList(), curves, warnings) { Closures = closures };
     }
 
     /// <summary>Места отхода и возврата боковых проездов (не на концах улицы).</summary>

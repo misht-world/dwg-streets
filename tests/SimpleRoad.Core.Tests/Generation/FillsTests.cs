@@ -17,6 +17,15 @@ public class FillsTests
 {
     private static double Sum(IEnumerable<Fill> fills, ElementType? type = null) => fills.Where(f => type is null || f.Type == type).Sum(f => f.Area);
 
+    /// <summary>Тип заливки в точке (ровно одна заливка) или <c>null</c> — не залито.</summary>
+    private static ElementType? TypeAt(IEnumerable<Fill> fills, double x, double y)
+    {
+        var p = new Vec2(x, y);
+        var at = fills.Where(f => Faces.Contains(Faces.Polygon(f.Outer), p) && !f.Holes.Any(h => Faces.Contains(Faces.Polygon(h), p))).ToList();
+        Assert.True(at.Count <= 1, $"({x}; {y}) залита {at.Count} раз");
+        return at.Count == 0 ? null : at[0].Type;
+    }
+
     [Fact]
     public void StraightStreetIsFilledElementByElement()
     {
@@ -43,6 +52,71 @@ public class FillsTests
 
         // Всё вместе: полосы по 26,5 м, углы — по наружной линии тротуара (R 12 − 6,25 = 5,75).
         Near.Equal((200 * 26.5) + (180 * 26.5) - (26.5 * 26.5) + (4 * fillet * 5.75 * 5.75), Sum(fills), 1e-3);
+    }
+
+    [Fact]
+    public void CrossingsSideBySideKeepEverythingFilled()
+    {
+        // Улица 200 × 26,5 и полосы за ней по 8,75 м с обеих сторон: внахлёст 28,5–33,5, 68–72, 72,3–74,8, 108–114,5.
+        var (fills, _, warnings) = FillSnapshotTests.Build(FillSnapshotTests.SideBySide(), null);
+        Assert.Empty(warnings);
+        Near.Equal((200 * 26.5) + ((5 + 4 + 2.5 + 6.5) * 8.75 * 2), Sum(fills), 1e-3);
+        foreach (var y in new[] { 1.0, -1.0 })
+        {
+            foreach (var x in new[] { 15.0, 50, 90, 150 })
+            {
+                Assert.Equal(ElementType.Sidewalk, TypeAt(fills, x, y * 11.75));
+                Assert.Equal(ElementType.Bike, TypeAt(fills, x, y * 9));
+            }
+
+            Assert.Equal(ElementType.Sidewalk, TypeAt(fills, 31, y * 18));
+            Assert.Equal(ElementType.Sidewalk, TypeAt(fills, 70, y * 18));
+            Assert.Null(TypeAt(fills, 72.15, y * 18));
+            Assert.Equal(ElementType.Bike, TypeAt(fills, 73.55, y * 18));
+            Assert.Equal(ElementType.Sidewalk, TypeAt(fills, 110, y * 18));
+            Assert.Equal(ElementType.Bike, TypeAt(fills, 113.25, y * 18));
+        }
+    }
+
+    [Fact]
+    public void CrossingsConvergingOnACurveStaySeparate()
+    {
+        // Внутренняя сторона — слева (центр дуги (60; 60)). Кромки перехода и велопереезда пересекаются в 16,7 м от оси.
+        var roads = FillSnapshotTests.OnACurve();
+        var (fills, _, _) = FillSnapshotTests.Build(roads, null);
+        var axis = roads["c"].Axis;
+        Vec2 At(double s, double offset) => axis.PointAt(s) + (axis.TangentAt(s).PerpLeft * offset);
+        var mid = 60 + (60 * Math.PI / 4);
+        foreach (var offset in new[] { 1.0, -1.0 })
+        {
+            var (bike, walk) = (At(20, offset * 9), At(20, offset * 11.75));
+            Assert.Equal(ElementType.Bike, TypeAt(fills, bike.X, bike.Y));
+            Assert.Equal(ElementType.Sidewalk, TypeAt(fills, walk.X, walk.Y));
+        }
+
+        var (beforeCross, overlap, bikeEnd) = (At(mid, 15), At(mid + 4.5, 20), At(mid + 4.5, -20));
+        Assert.Equal(ElementType.Sidewalk, TypeAt(fills, beforeCross.X, beforeCross.Y));
+        Assert.Equal(ElementType.Bike, TypeAt(fills, overlap.X, overlap.Y));
+        Assert.Equal(ElementType.Bike, TypeAt(fills, bikeEnd.X, bikeEnd.Y));
+    }
+
+    [Fact]
+    public void BikeCrossingInTheRadiusZoneKeepsTheArmFilled()
+    {
+        var (roads, junction) = FillSnapshotTests.AtTheRadius();
+        var (fills, _, warnings) = FillSnapshotTests.Build(roads, junction);
+        Assert.Equal(3, warnings.Count(w => w.Contains("зону закругления")));
+        foreach (var k in new[] { 1.0, -1.0 })
+        {
+            Assert.Equal(ElementType.Bike, TypeAt(fills, k * 60, 9));
+            Assert.Equal(ElementType.Sidewalk, TypeAt(fills, k * 60, 11.75));
+            Assert.Equal(ElementType.Bike, TypeAt(fills, k * 60, -9));
+            Assert.Equal(ElementType.Sidewalk, TypeAt(fills, k * 60, -11.75));
+            Assert.Equal(ElementType.Bike, TypeAt(fills, k * 9, -60));
+            Assert.Equal(ElementType.Sidewalk, TypeAt(fills, k * 11.75, -60));
+            Assert.Equal(ElementType.Bike, TypeAt(fills, k * 20, 18));
+            Assert.Equal(ElementType.Sidewalk, TypeAt(fills, k * 22.5, 18));
+        }
     }
 
     [Fact]

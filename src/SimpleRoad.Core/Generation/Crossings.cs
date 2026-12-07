@@ -206,7 +206,7 @@ public static class Crossings
     /// Въезды улицы на плане: кромки (<see cref="OutputLayer.Driveway"/>), вырезы в линиях за кромкой проезжей части,
     /// пунктир границ тротуара и велодорожки через въезд (<see cref="OutputLayer.Crossing"/>), покрытие въезда —
     /// в <paramref name="strips"/>. Границы участков — handle → путь (<paramref name="boundaries"/>); кромки въезда
-    /// обрываются на границе.
+    /// обрываются на границе. Торец въезда на территории (кромки там висят) — невидимый, в <paramref name="closures"/>.
     /// </summary>
     internal static void Apply(
         Path2 main,
@@ -216,7 +216,8 @@ public static class Crossings
         List<OutputCurve> output,
         List<string> warnings,
         IReadOnlyDictionary<string, Path2>? boundaries,
-        List<Strip>? strips = null)
+        List<Strip>? strips = null,
+        List<Path2>? closures = null)
     {
         foreach (var e in street.Elements.Where(x => x.Attach == AttachKind.Driveway))
         {
@@ -338,10 +339,15 @@ public static class Crossings
                 }
             }
 
-            // Конец въезда внутри улицы (не дошёл до территории) — прямой торец.
+            // Конец въезда внутри улицы (не дошёл до территории) — прямой торец; на территории — невидимый.
+            var cap = new Path2(new Segment[] { new LineSeg(ends[0], ends[1]) });
             if (SlotAt(main, cs, e.Side, f.S, ends[0]) is not null || SlotAt(main, cs, e.Side, f.S, ends[1]) is not null)
             {
-                output.Add(new OutputCurve(new Path2(new Segment[] { new LineSeg(ends[0], ends[1]) }), OutputLayer.Driveway, RoadGenerator.Roles.Cap));
+                output.Add(new OutputCurve(cap, OutputLayer.Driveway, RoadGenerator.Roles.Cap));
+            }
+            else if (ends[0].DistanceTo(ends[1]) > Tolerance.Eps)
+            {
+                closures?.Add(cap);
             }
         }
     }

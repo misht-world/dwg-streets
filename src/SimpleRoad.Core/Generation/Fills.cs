@@ -43,9 +43,9 @@ public static class Fills
     {
         var trims = junctions.Select(j => j.Trims.TryGetValue(roadId, out var t) ? t : null).OfType<RoadTrim>().ToList();
         var paths = trimmed.Where(IsBoundary).Select(c => c.Path).ToList();
-        paths.AddRange(trims.SelectMany(t => t.Cuts));
+        paths.AddRange(trims.SelectMany(t => t.Cuts).Select(Across));
         paths.AddRange(EndCaps(axis, paths));
-        paths.AddRange(OuterEnds(trimmed.Where(IsBoundary).ToList(), paths));
+        paths.AddRange(geometry.Closures);
 
         var strips = Contours(geometry);
         var result = new List<Fill>();
@@ -91,9 +91,9 @@ public static class Fills
                 continue;
             }
 
-            foreach (var c in road.Trimmed.Where(IsBoundary))
+            foreach (var path in road.Trimmed.Where(IsBoundary).Select(c => c.Path).Concat(road.Geometry.Closures))
             {
-                foreach (var run in Within(c.Path, box))
+                foreach (var run in Within(path, box))
                 {
                     sources.Add(null);
                     paths.Add(run);
@@ -154,6 +154,24 @@ public static class Fills
         }
     }
 
+    /// <summary>За улицу разрез ветви продолжается на столько, м (лишнее отбрасывается как висячее).</summary>
+    private const double CutReach = 50;
+
+    /// <summary>
+    /// Разрез ветви, продолженный за улицу: поперечная полоса (переход, велопереезд, въезд), заходящая в зону узла
+    /// (о ней предупреждение), делится им, и заливки улицы за разрезом не уходят через неё в узел.
+    /// </summary>
+    private static Path2 Across(Path2 cut)
+    {
+        if (cut.Segments.Count != 1 || cut.Segments[0] is not LineSeg line)
+        {
+            return cut;
+        }
+
+        var d = (line.End - line.Start) * (1 / line.Length);
+        return new Path2(new Segment[] { new LineSeg(line.Start - (d * CutReach), line.End + (d * CutReach)) });
+    }
+
     /// <summary>
     /// Невидимые торцы на концах оси: от крайней до крайней линии, кончающейся на нормали к оси в её конце
     /// (если улица кончается в узле, линий там нет — торца нет).
@@ -173,50 +191,6 @@ public static class Fills
             }
         }
     }
-
-    /// <summary>Наибольшее расстояние между внешними концами кромок одного поперечного элемента, м.</summary>
-    private const double CrossEndReach = 30;
-
-    /// <summary>
-    /// Невидимые замыкания внешних концов поперечных элементов (въезд, поперечный тротуар, велопереезд): их кромки
-    /// уходят за улицу и висят; висячие концы попарно (ближайшие) соединяются отрезком.
-    /// </summary>
-    private static IEnumerable<Path2> OuterEnds(List<OutputCurve> curves, List<Path2> all)
-    {
-        var ends = curves
-            .Where(c => c.Role is RoadGenerator.Roles.Driveway or RoadGenerator.Roles.CrossSidewalk or RoadGenerator.Roles.BikeCrossing
-                or RoadGenerator.Roles.CrossCorner or RoadGenerator.Roles.Chamfer)
-            .SelectMany(c => new[] { (c.Path, P: c.Path.Start), (c.Path, P: c.Path.End) })
-            .Where(e => !all.Any(o => !ReferenceEquals(o, e.Path) && In(o.Bounds.Expand(Faces.Snap), e.P)
-                                      && o.PointAt(o.ClosestParameter(e.P)).DistanceTo(e.P) <= Faces.Snap))
-            .Select(e => e.P)
-            .ToList();
-        var used = new bool[ends.Count];
-        for (var i = 0; i < ends.Count; i++)
-        {
-            if (used[i])
-            {
-                continue;
-            }
-
-            var best = -1;
-            for (var j = 0; j < ends.Count; j++)
-            {
-                if (j != i && !used[j] && ends[i].DistanceTo(ends[j]) <= CrossEndReach && (best < 0 || ends[i].DistanceTo(ends[j]) < ends[i].DistanceTo(ends[best])))
-                {
-                    best = j;
-                }
-            }
-
-            if (best >= 0)
-            {
-                used[i] = used[best] = true;
-                yield return new Path2(new[] { new LineSeg(ends[i], ends[best]) });
-            }
-        }
-    }
-
-    private static bool In(BBox b, Vec2 p) => p.X >= b.MinX && p.X <= b.MaxX && p.Y >= b.MinY && p.Y <= b.MaxY;
 
     /// <summary>Контуры элементов и покрытий улицы как многоугольники; покрытия (переходы, въезды) — первыми.</summary>
     private static List<(ElementType Type, List<Vec2> Polygon)> Contours(RoadGeometry geometry) =>

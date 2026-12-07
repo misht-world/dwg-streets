@@ -69,6 +69,87 @@ public class FillSnapshotTests
         Snapshot.Match("fills_junction_median", Render("Заливки: разделительная с торцом, доп. полоса до узла", roads, new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
     }
 
+    [Fact]
+    public void CrossingsSideBySide() =>
+        Snapshot.Match("fills_crossings_side_by_side", Render("Переходы рядом: внахлёст на 1 м, с велопереездом через 0,3 м и вплотную — заливки не пропадают", SideBySide(), null));
+
+    [Fact]
+    public void CrossingsOnACurve() =>
+        Snapshot.Match("fills_crossings_curve", Render("Кривая R 60: переход и велопереезд сходятся на внутренней стороне — велопереезд поверх перехода", OnACurve(), null));
+
+    [Fact]
+    public void CrossingsAtTheRadius()
+    {
+        var (roads, junction) = AtTheRadius();
+        Snapshot.Match("fills_crossings_radius", Render("Т-узел R 12: велопереезды на 1 м в зоне закругления — ветви залиты", roads, junction));
+    }
+
+    /// <summary>
+    /// Прямая улица по умолчанию: переходы 3 м на 30 и 32 м (внахлёст), переход 4 м на 70 м и велопереезд через 0,3 м,
+    /// переход 4 м на 110 м и велопереезд вплотную.
+    /// </summary>
+    internal static Dictionary<string, JunctionRoad> SideBySide()
+    {
+        var walk = CrossSidewalkTests.CrossSidewalk();
+        var wide = walk with { Width = 4 };
+        var bike = CrossSidewalkTests.BikeCrossing();
+        var s = StreetTemplates.NewStreet("s", "s", StreetSnapshotTests.DefaultTemplate());
+        s = Across(Straight, s, walk, 30);
+        s = Across(Straight, s, walk, 32);
+        s = Across(Straight, s, wide, 70);
+        s = Across(Straight, s, bike, 73.55);
+        s = Across(Straight, s, wide, 110);
+        s = Across(Straight, s, bike, 113.25);
+        return new() { ["s"] = new(Straight, s) };
+    }
+
+    /// <summary>Кривая R 60 влево на 90°: переход 4 м посередине дуги, велопереезд на 4,5 м дальше.</summary>
+    internal static Dictionary<string, JunctionRoad> OnACurve()
+    {
+        var axis = Bend(60, 90);
+        var mid = 60 + (60 * System.Math.PI / 4);
+        var s = StreetTemplates.NewStreet("c", "c", StreetSnapshotTests.DefaultTemplate());
+        s = Across(axis, s, CrossSidewalkTests.CrossSidewalk() with { Width = 4 }, mid);
+        s = Across(axis, s, CrossSidewalkTests.BikeCrossing(), mid + 4.5);
+        return new() { ["c"] = new(axis, s) };
+    }
+
+    /// <summary>Т-узел R 12 (кромка ±7, радиус кончается в 19 м): на каждой ветви велопереезд 18–20,5 м, переход вплотную за ним.</summary>
+    internal static (Dictionary<string, JunctionRoad> Roads, Junction Junction) AtTheRadius()
+    {
+        var t = StreetSnapshotTests.DefaultTemplate();
+        var roads = JunctionSnapshotTests.Roads(("a", JunctionSnapshotTests.Line(-90, 0, 90, 0), t), ("b", JunctionSnapshotTests.Line(0, -90, 0, 0), t));
+        var walk = CrossSidewalkTests.CrossSidewalk() with { Width = 4 };
+        var bike = CrossSidewalkTests.BikeCrossing();
+        var a = roads["a"];
+        var s = a.Street;
+        foreach (var k in new[] { 1, -1 })
+        {
+            s = Across(a.Axis, s, bike, 90 + (k * 19.25));
+            s = Across(a.Axis, s, walk, 90 + (k * 22.5));
+        }
+
+        roads["a"] = a with { Street = s };
+        var b = roads["b"];
+        roads["b"] = b with { Street = Across(b.Axis, Across(b.Axis, b.Street, bike, 90 - 19.25), walk, 90 - 22.5) };
+        return (roads, new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12));
+    }
+
+    /// <summary>Поперечная полоса поперёк оси в точке <paramref name="s"/>, по 22 м в стороны.</summary>
+    internal static Street Across(Path2 axis, Street street, ElementTemplate template, double s)
+    {
+        var at = axis.PointAt(s);
+        var dir = axis.TangentAt(s).PerpLeft;
+        return ElementEdits.Add(axis, street, template, at - (dir * 22), at + (dir * 22)).Street;
+    }
+
+    /// <summary>Прямая 60 м → дуга R <paramref name="radius"/> влево на <paramref name="degrees"/>° → прямая 60 м.</summary>
+    internal static Path2 Bend(double radius, double degrees)
+    {
+        var arc = new ArcSeg(new Vec2(60, radius), radius, -System.Math.PI / 2, degrees * System.Math.PI / 180);
+        return new Path2(new Segment[] { new LineSeg(new Vec2(0, 0), new Vec2(60, 0)), arc, new LineSeg(arc.End, arc.End + (arc.EndTangent * 60)) });
+    }
+
     /// <summary>Заливки улиц и узла (если есть) под линиями.</summary>
     internal static string Render(string title, Dictionary<string, JunctionRoad> roads, Junction? junction)
     {
