@@ -154,6 +154,11 @@ public sealed class CrossSection
     {
         var list = _slots[side];
         var at = list.FindLastIndex(x => x.Type == ElementType.TramBed) + 1;
+
+        // Газон у полотна по шаблону: платформы встают в него, отгиб добавляется к нему же (клиньев нет).
+        var lawn = at > 0 && at < list.Count && Attached.IslandCore(street.Template, side).Lawn > Tolerance.Eps ? list[at] : null;
+        var platforms = PiecewiseLinear.Zero;
+        var bends = PiecewiseLinear.Zero;
         for (var i = 0; i < street.Elements.Count; i++)
         {
             var e = street.Elements[i];
@@ -175,9 +180,23 @@ public sealed class CrossSection
                 continue;
             }
 
-            var wedges = (Attached.IslandBend(street, e, Length) - platform).ClampNonNegative();
+            var bend = Attached.IslandBend(street, e, Length);
             list.Insert(at++, new Slot(side, e.Type, _nextGroup++, platform, new SlotAttr(e.Element, null, i, e.Id)));
+            if (lawn is not null)
+            {
+                platforms += platform;
+                bends += bend;
+                continue;
+            }
+
+            var wedges = (bend - platform).ClampNonNegative();
             list.Insert(at++, new Slot(side, ElementType.Median, _nextGroup++, wedges, new SlotAttr(TemplateElement.Of(ElementType.Median, 0), null, i, e.Id)));
+        }
+
+        if (lawn is not null)
+        {
+            lawn.Width = (lawn.Width + bends - platforms).ClampNonNegative();
+            at++;
         }
 
         if (Attached.IslandBaseLine(street, side, Length) is { } line && at > 0)

@@ -43,7 +43,7 @@ public static class Attached
 
     /// <summary>
     /// Отгиб основной кромки островными платформами трамвая стороны: наружная кромка проезжей части по шаблону
-    /// сдвигается на него (линии за платформой — параллели кромки платформы, ширины поперёк те же).
+    /// сдвигается на него (линии за газоном у полотна — параллели его кромки, ширины поперёк те же).
     /// </summary>
     public static PiecewiseLinear Island(Street street, Side side, double length)
     {
@@ -52,28 +52,31 @@ public static class Attached
             return PiecewiseLinear.Zero;
         }
 
-        var (bedOuter, after) = IslandCore(street.Template, side);
-        return PiecewiseLinear.Parallel(line, PiecewiseLinear.Constant(after)) - PiecewiseLinear.Constant(bedOuter + after);
+        var (bedOuter, after, lawn) = IslandCore(street.Template, side);
+        return PiecewiseLinear.Parallel(line, PiecewiseLinear.Constant(after - lawn)) - PiecewiseLinear.Constant(bedOuter + after);
     }
 
     /// <summary>
-    /// Наружная кромка островного блока стороны от оси (без знака): кромка трамвайного полотна плюс отгибы платформ;
-    /// платформ или полотна нет — <c>null</c>. От неё параллелями откладывается основная часть за полотном.
+    /// Наружная кромка островного блока стороны от оси (без знака): кромка трамвайного полотна, газон у него по шаблону
+    /// и отгибы платформ; платформ или полотна нет — <c>null</c>. От неё параллелями откладывается основная часть дальше.
     /// </summary>
     internal static PiecewiseLinear? IslandBaseLine(Street street, Side side, double length)
     {
         var islands = street.Elements.Where(x => x.IsIsland && x.Side == side).ToList();
-        var (bedOuter, _) = IslandCore(street.Template, side);
+        var (bedOuter, _, lawn) = IslandCore(street.Template, side);
         if (islands.Count == 0 || double.IsNaN(bedOuter))
         {
             return null;
         }
 
-        return PiecewiseLinear.Constant(bedOuter) + PiecewiseLinear.Sum(islands.Select(x => IslandBend(street, x, length)));
+        return PiecewiseLinear.Constant(bedOuter + lawn) + PiecewiseLinear.Sum(islands.Select(x => IslandBend(street, x, length)));
     }
 
-    /// <summary>Наружная кромка последнего трамвайного полотна основной части (нет — NaN) и ширина основной части за ним.</summary>
-    private static (double BedOuter, double After) IslandCore(RoadTemplate template, Side side)
+    /// <summary>
+    /// Наружная кромка последнего трамвайного полотна основной части (нет — NaN), ширина основной части за ним и
+    /// газона (разделительной) сразу за полотном по шаблону (нет — 0).
+    /// </summary>
+    internal static (double BedOuter, double After, double Lawn) IslandCore(RoadTemplate template, Side side)
     {
         var core = StreetTemplates.CoreOf(template, side);
         var bed = -1;
@@ -85,17 +88,40 @@ public static class Attached
             }
         }
 
-        return bed < 0 ? (double.NaN, 0) : (core.Take(bed + 1).Sum(x => x.TotalWidth), core.Skip(bed + 1).Sum(x => x.TotalWidth));
+        if (bed < 0)
+        {
+            return (double.NaN, 0, 0);
+        }
+
+        var lawn = bed + 1 < core.Count && core[bed + 1].Type is ElementType.Green or ElementType.Median ? core[bed + 1].TotalWidth : 0;
+        return (core.Take(bed + 1).Sum(x => x.TotalWidth), core.Skip(bed + 1).Sum(x => x.TotalWidth), lawn);
+    }
+
+    /// <summary>
+    /// На сколько отгибается проезжая часть для платформы шириной <paramref name="width"/>: сначала платформа занимает
+    /// газон у полотна, оставляя от него не меньше <see cref="GapFill.MinIsland"/>; отгиб — на остаток
+    /// (пользователь, 2026-12-07: «на бульваре — брать место из газона»).
+    /// </summary>
+    public static double IslandBendWidth(RoadTemplate template, Side side, double width)
+    {
+        var lawn = IslandCore(template, side).Lawn;
+        var room = Math.Max(0, lawn - GapFill.MinIsland);
+        return Math.Max(0, width - room);
     }
 
     /// <summary>
     /// Длина перехода отгиба на ширину <paramref name="width"/>: обратная кривая из двух дуг — у прямой радиус
     /// <see cref="BendRadius"/> плюс ширина основной части за полотном (центр снаружи — наименьший радиус у наружной
     /// кромки проезжей части), у платформы — <see cref="BendRadius"/> (центр внутри — наименьший у кромки платформы).
-    /// Не короче <paramref name="bendLength"/> (тогда между дугами — прямая).
+    /// Не короче <paramref name="bendLength"/> (тогда между дугами — прямая). Отгиба нет — 0.
     /// </summary>
     public static double IslandTransition(Street street, Side side, double width, double bendLength)
     {
+        if (width <= Tolerance.Eps)
+        {
+            return 0;
+        }
+
         var (ra, rb) = BendRadii(street.Template, side);
         var sum = ra + rb;
         var cos = Math.Max(-1, 1 - (width / sum));
@@ -105,10 +131,14 @@ public static class Attached
     private static (double Ra, double Rb) BendRadii(RoadTemplate template, Side side)
     {
         var r = BendRadius(template);
-        return (r + IslandCore(template, side).After, r);
+        var (_, after, lawn) = IslandCore(template, side);
+        return (r + after - lawn, r);
     }
 
-    /// <summary>Отгиб одной платформы: ширина на её участке, переходы — обратные кривые (<see cref="IslandTransition"/>).</summary>
+    /// <summary>
+    /// Отгиб одной платформы: на её участке — ширина платформы за вычетом места в газоне у полотна
+    /// (<see cref="IslandBendWidth"/>), переходы — обратные кривые (<see cref="IslandTransition"/>).
+    /// </summary>
     internal static PiecewiseLinear IslandBend(Street street, StreetElement e, double length)
     {
         if (e.Profile.On(length) is not { } span)
@@ -116,7 +146,7 @@ public static class Attached
             return PiecewiseLinear.Zero;
         }
 
-        var w = Math.Max(0, span.Offset.At((span.From + span.To) / 2));
+        var w = IslandBendWidth(street.Template, e.Side, Math.Max(0, span.Offset.At((span.From + span.To) / 2)));
         if (w <= Tolerance.Eps)
         {
             return PiecewiseLinear.Zero;

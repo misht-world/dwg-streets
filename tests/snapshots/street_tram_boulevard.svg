@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="244" viewBox="0 0 880 244">
+<title>Бульвар с трамваем (газон 6 м у полотна): остановка по центру, платформы 4 × 20 м в газоне, проезжая часть прямая</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="8" y="16" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#7f8c8d">Бульвар с трамваем (газон 6 м у полотна): остановка по центру, платформы 4 × 20 м в газоне, проезжая часть прямая · 1 м = 4 px</text>
+<path d="M 40 122 L 840 122 L 840 107 L 40 107 L 40 122" fill="#d7bde2"/>
+<path d="M 400 107 L 480 107 L 480 91 L 400 91 L 400 107" fill="#fae5d3"/>
+<path d="M 40 107 L 400 107 L 400 91 L 480 91 L 480 107 L 840 107 L 840 83 L 40 83 L 40 107" fill="#abebc6"/>
+<path d="M 40 83 L 840 83 L 840 55 L 40 55 L 40 83" fill="#d5d8dc"/>
+<path d="M 40 55 L 840 55 L 840 52 L 40 52 L 40 55" fill="#abebc6"/>
+<path d="M 40 52 L 840 52 L 840 40 L 40 40 L 40 52" fill="#fae5d3"/>
+<path d="M 40 122 L 840 122 L 840 137 L 40 137 L 40 122" fill="#d7bde2"/>
+<path d="M 400 137 L 480 137 L 480 153 L 400 153 L 400 137" fill="#fae5d3"/>
+<path d="M 40 137 L 400 137 L 400 153 L 480 153 L 480 137 L 840 137 L 840 161 L 40 161 L 40 137" fill="#abebc6"/>
+<path d="M 40 161 L 840 161 L 840 189 L 40 189 L 40 161" fill="#d5d8dc"/>
+<path d="M 40 189 L 840 189 L 840 192 L 40 192 L 40 189" fill="#abebc6"/>
+<path d="M 40 192 L 840 192 L 840 204 L 40 204 L 40 192" fill="#fae5d3"/>
+<path d="M 40 204 L 840 204" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 192 L 840 192" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 189 L 840 189" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 175 L 840 175" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 40 161 L 840 161" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 137 L 840 137" fill="none" stroke="#8e44ad" stroke-width="1"/>
+<path d="M 40 107 L 840 107" fill="none" stroke="#8e44ad" stroke-width="1"/>
+<path d="M 40 83 L 840 83" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 69 L 840 69" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 40 55 L 840 55" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 52 L 840 52" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 40 L 840 40" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 400 153 L 480 153" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 400 91 L 480 91" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 115.6 L 840 115.6" fill="none" stroke="#8e44ad" stroke-width="1"/>
+<path d="M 40 128.4 L 840 128.4" fill="none" stroke="#8e44ad" stroke-width="1"/>
+<path d="M 400 107 L 400 91" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 480 107 L 480 91" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 400 137 L 400 153" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 480 137 L 480 153" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 46 L 840 46" fill="none" stroke="#2980b9" stroke-width="0.8" stroke-dasharray="2 3"/>
+<path d="M 40 198 L 840 198" fill="none" stroke="#2980b9" stroke-width="0.8" stroke-dasharray="2 3"/>
+<path d="M 400 145 L 480 145" fill="none" stroke="#2980b9" stroke-width="0.8" stroke-dasharray="2 3"/>
+<path d="M 400 99 L 480 99" fill="none" stroke="#2980b9" stroke-width="0.8" stroke-dasharray="2 3"/>
+<path d="M 40 122 L 840 122" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
+</svg>

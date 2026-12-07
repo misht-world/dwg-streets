@@ -129,6 +129,49 @@ public class TramPlatformTests
     }
 
     [Fact]
+    public void OnABoulevardThePlatformTakesTheLawn()
+    {
+        // Газон 6 м у полотна (пользователь, 2026-12-07: «брать место из газона»): платформа 4 м встаёт в него, газона
+        // остаётся 2 м, проезжая часть прямая; отгибов нет — платформа помещается и у самого начала улицы.
+        var street = StreetTemplates.NewStreet("s", "", StreetSnapshotTests.TramBoulevard());
+        Near.Equal(0, Attached.IslandBendWidth(street.Template, Side.Right, 4), 1e-9);
+        (street, _) = ElementEdits.Add(Straight, street, Platform(), new Vec2(5, -3));
+        var cs = CrossSection.Build(street, Straight.Length);
+        Assert.Empty(cs.Warnings);
+        var lanes = cs.Right.Where(x => x.Type == ElementType.Carriageway).ToList();
+        Assert.All(new[] { 1.0, 15, 50, 199 }, s => Near.Equal(-9.75, lanes[0].InnerOffset.At(s), 1e-9));
+        var lawn = cs.Right.First(x => x.Type == ElementType.Green);
+        Near.Equal(2, lawn.Width.At(15), 1e-9);
+        Near.Equal(-7.75, lawn.InnerOffset.At(15), 1e-9);
+        Near.Equal(6, lawn.Width.At(50), 1e-9);
+        Assert.DoesNotContain(cs.Right, x => x.Type == ElementType.Median && !x.Width.IsZero);
+        Assert.Empty(RoadGenerator.Generate(Straight, street).Warnings);
+    }
+
+    [Fact]
+    public void NarrowLawnKeepsItsMinimumAndTheRestBends()
+    {
+        // Газон 2 м: платформа берёт 1,25 м (газона остаётся 0,75), проезжая часть отгибается на 2,75 м.
+        var street = StreetTemplates.NewStreet("s", "", StreetSnapshotTests.TramBoulevard(2));
+        Near.Equal(2.75, Attached.IslandBendWidth(street.Template, Side.Right, 4), 1e-9);
+        (street, _) = ElementEdits.Add(Straight, street, Platform(), new Vec2(50, -3));
+        var cs = CrossSection.Build(street, Straight.Length);
+        Assert.Empty(cs.Warnings);
+        var lanes = cs.Right.Where(x => x.Type == ElementType.Carriageway).ToList();
+        var lawn = cs.Right.First(x => x.Type == ElementType.Green);
+        Near.Equal(-(3.75 + 2 + 2.75), lanes[0].InnerOffset.At(60), 1e-9);
+        Near.Equal(0.75, lawn.Width.At(60), 1e-9);
+        Near.Equal(-5.75, lanes[0].InnerOffset.At(10), 1e-9);
+
+        // Переход — по отгибу 2,75 м: радиусы те же (R 40 у кромок проезжей части), переход короче.
+        var l = Attached.IslandTransition(street, Side.Right, 2.75, 15);
+        Near.Equal(87 * Math.Sqrt(1 - Math.Pow(1 - (2.75 / 87), 2)), l, 1e-9);
+        Near.Equal(-5.75, lanes[0].InnerOffset.At(50 - l - 0.5), 1e-9);
+        Near.Equal(2, lawn.Width.At(50 - l - 0.5), 1e-9);
+        Assert.Empty(RoadGenerator.Generate(Straight, street).Warnings);
+    }
+
+    [Fact]
     public void BendRadiusComesFromTheTemplate()
     {
         // Минимальный радиус шаблона 100 м — переход длиннее: 207·sin(arccos(1 − 4/207)).

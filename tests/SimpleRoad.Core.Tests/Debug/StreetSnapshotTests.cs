@@ -125,6 +125,51 @@ public class StreetSnapshotTests
     }
 
     [Fact]
+    public void TramCentralStation()
+    {
+        // Остановка трамвая по центру: платформы друг напротив друга, 90…110 м (слева — по своему ходу, щелчок в 110 м).
+        var street = StreetTemplates.NewStreet("s", "", TramTests.TramTemplate());
+        street = ElementEdits.Add(Straight, street, TramPlatformTests.Platform(), new Vec2(90, -3)).Street;
+        street = ElementEdits.Add(Straight, street, TramPlatformTests.Platform(), new Vec2(110, 3)).Street;
+        Snapshot.Match("street_tram_station", RoadSnapshotTests.Render("Остановка трамвая по центру: платформы 4 × 20 м друг напротив друга, проезжая часть отгибается с обеих сторон", Straight, street, elementAxes: true));
+    }
+
+    /// <summary>Бульвар с трамваем: полотно по центру, газон <paramref name="lawn"/> м между полотном и проезжей частью.</summary>
+    internal static RoadTemplate TramBoulevard(double lawn = 6) => TemplateLibrary.Parse("""
+        {
+          "id": "boulevard_tram", "name": "Бульвар с трамваем", "symmetric": true,
+          "left": [
+            { "type": "TramBed", "width": 3.75, "trackSpacing": 3.2 },
+            { "type": "Green", "width": LAWN },
+            { "type": "Carriageway", "lanes": [ { "width": 3.5, "usage": "General" }, { "width": 3.5, "usage": "General" } ] },
+            { "type": "Green", "width": 0.75 },
+            { "type": "Sidewalk", "width": 3.0 }
+          ]
+        }
+        """.Replace("LAWN", lawn.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+
+    [Fact]
+    public void TramBoulevardStation()
+    {
+        // Бульвар: газон 6 м между полотном и проезжей частью; остановка по центру, как выше. Платформы встают в газон
+        // (его остаётся 2 м), проезжая часть прямая.
+        var street = StreetTemplates.NewStreet("s", "", TramBoulevard());
+        street = ElementEdits.Add(Straight, street, TramPlatformTests.Platform(), new Vec2(90, -3)).Street;
+        street = ElementEdits.Add(Straight, street, TramPlatformTests.Platform(), new Vec2(110, 3)).Street;
+        Snapshot.Match("street_tram_boulevard", RoadSnapshotTests.Render("Бульвар с трамваем (газон 6 м у полотна): остановка по центру, платформы 4 × 20 м в газоне, проезжая часть прямая", Straight, street, elementAxes: true));
+    }
+
+    [Fact]
+    public void TramNarrowBoulevardStation()
+    {
+        // Газон 2 м: платформы берут из него 1,25 м (остаётся 0,75), проезжая часть отгибается на остаток 2,75 м.
+        var street = StreetTemplates.NewStreet("s", "", TramBoulevard(2));
+        street = ElementEdits.Add(Straight, street, TramPlatformTests.Platform(), new Vec2(90, -3)).Street;
+        street = ElementEdits.Add(Straight, street, TramPlatformTests.Platform(), new Vec2(110, 3)).Street;
+        Snapshot.Match("street_tram_boulevard_narrow", RoadSnapshotTests.Render("Бульвар с газоном 2 м: платформы берут 1,25 м газона, проезжая часть отгибается на 2,75 м", Straight, street, elementAxes: true));
+    }
+
+    [Fact]
     public void StopPlatforms()
     {
         var street = StreetTemplates.NewStreet("s", "", DefaultTemplate());
