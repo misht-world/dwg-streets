@@ -218,6 +218,12 @@ internal static class RoadService
             ed.WriteMessage($"\nСтарая модель не читается ({ex.Message}) — будет заменена.");
         }
 
+        // Ось становится улицей — на слой основных осей (не печатается).
+        if (existing is null)
+        {
+            axis.LayerId = LayerManager.Ensure(tr, doc.Database, config.StreetAxis);
+        }
+
         try
         {
             var results = Network.Rebuild(tr, doc.Database, ed, config, new[] { (axis, make(existing)) }, rethrow: true);

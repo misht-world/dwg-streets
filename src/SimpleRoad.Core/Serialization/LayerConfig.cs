@@ -5,8 +5,8 @@ using SimpleRoad.Core.Generation;
 
 namespace SimpleRoad.Core.Serialization;
 
-/// <summary>Настройки слоя: имя, цвет ACI, тип линии, прозрачность (%, 0 — непрозрачный).</summary>
-public sealed record LayerStyle(string Name, short Color, string Linetype, int Transparency = 0);
+/// <summary>Настройки слоя: имя, цвет ACI, тип линии, прозрачность (%, 0 — непрозрачный), выводится ли на печать.</summary>
+public sealed record LayerStyle(string Name, short Color, string Linetype, int Transparency = 0, bool Plot = true);
 
 /// <summary>
 /// Соответствие логических слоёв (<see cref="OutputLayer"/>) реальным слоям чертежа (layers.json).
@@ -19,6 +19,9 @@ public sealed class LayerConfig
 
     /// <summary>Слой вспомогательных осей элементов (скрывается командой SR_AXES).</summary>
     public const string AxesKey = "Axes";
+
+    /// <summary>Слой основных осей улиц: ось переносится на него, когда становится улицей.</summary>
+    public const string StreetAxisKey = "StreetAxis";
 
     private readonly Dictionary<string, LayerStyle> _styles;
 
@@ -37,6 +40,8 @@ public sealed class LayerConfig
     public LayerStyle Road => _styles[RoadKey];
 
     public LayerStyle Axes => _styles[AxesKey];
+
+    public LayerStyle StreetAxis => _styles[StreetAxisKey];
 
     /// <summary>Слой заливки типа <paramref name="type"/> (см. <see cref="Fills.Kind"/>); не заливается — <c>null</c>.</summary>
     public LayerStyle? Fill(Model.ElementType type) => Fills.Kind(type) is { } kind ? _styles["Fill" + kind] : null;
@@ -62,7 +67,8 @@ public sealed class LayerConfig
                 o.OptString("name") ?? current.Name,
                 (short)o.OptNumber("color", current.Color),
                 o.OptString("linetype") ?? current.Linetype,
-                Math.Max(0, Math.Min(90, (int)o.OptNumber("transparency", current.Transparency))));
+                Math.Max(0, Math.Min(90, (int)o.OptNumber("transparency", current.Transparency))),
+                o.OptBool("plot", current.Plot));
         }
 
         return new LayerConfig(styles);
@@ -72,7 +78,8 @@ public sealed class LayerConfig
     private static Dictionary<string, LayerStyle> Defaults() => new(StringComparer.Ordinal)
     {
         [RoadKey] = new("SR_STREET", 7, "Continuous"),
-        [AxesKey] = new("SR_AXES", 4, "DASHDOT"),
+        [AxesKey] = new("SR_AXES", 4, "DASHDOT", Plot: false),
+        [StreetAxisKey] = new("SR_STREET_AXIS", 1, "DASHDOT", Plot: false),
         [nameof(OutputLayer.Carriageway)] = new("SR_CARRIAGEWAY", 7, "Continuous"),
         [nameof(OutputLayer.Lane)] = new("SR_LANE", 8, "DASHED"),
         [nameof(OutputLayer.LaneBus)] = new("SR_LANE_BUS", 30, "DASHED"),

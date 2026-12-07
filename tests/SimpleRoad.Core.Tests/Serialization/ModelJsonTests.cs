@@ -220,6 +220,13 @@ public class ModelJsonTests
         Assert.Equal("SR_TRAM", shipped[OutputLayer.Tram].Name);
         Assert.Equal(("SR_FILL_SIDEWALK", (short)41, 20), (shipped.Fill(ElementType.Sidewalk)!.Name, shipped.Fill(ElementType.Sidewalk)!.Color, shipped.Fill(ElementType.Sidewalk)!.Transparency));
         Assert.Equal(0, shipped.Fill(ElementType.Bike)!.Transparency);
+
+        // Оси (основные и элементов) не печатаются; остальные слои — печатаются; "plot" можно поменять.
+        Assert.Equal(("SR_STREET_AXIS", false), (shipped.StreetAxis.Name, shipped.StreetAxis.Plot));
+        Assert.False(shipped.Axes.Plot);
+        Assert.False(LayerConfig.Default.Axes.Plot);
+        Assert.True(shipped[OutputLayer.Carriageway].Plot);
+        Assert.True(LayerConfig.Parse("{\"Axes\":{\"plot\":true}}").Axes.Plot);
     }
 
     [Fact]

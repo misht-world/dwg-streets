@@ -82,6 +82,7 @@ internal static class LayerManager
             Name = name,
             Color = Color.FromColorIndex(ColorMethod.ByAci, style.Color),
             LinetypeObjectId = Linetype(tr, db, style.Linetype),
+            IsPlottable = style.Plot,
         };
 
         table.UpgradeOpen();

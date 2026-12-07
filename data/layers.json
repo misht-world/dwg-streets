@@ -1,8 +1,11 @@
 // Слои SimpleRoad. Ключи — логические слои плагина; имя, цвет (ACI), тип линии и прозрачность можно поменять.
 // Незаданные ключи берутся по умолчанию. Тип линии ищется в acadiso.lin / acad.lin; если не найден — Continuous.
+// "plot": false — слой не выводится на печать (оси). Настройки применяются к новым слоям: существующие не меняются.
 {
   "Road":        { "name": "SR_STREET",        "color": 7,  "linetype": "Continuous" },
-  "Axes":        { "name": "SR_AXES",        "color": 4,  "linetype": "DASHDOT" },
+  // Основные оси улиц (полилиния переносится сюда, когда становится улицей) и оси элементов — не печатаются.
+  "StreetAxis":  { "name": "SR_STREET_AXIS", "color": 1,  "linetype": "DASHDOT", "plot": false },
+  "Axes":        { "name": "SR_AXES",        "color": 4,  "linetype": "DASHDOT", "plot": false },
   "Carriageway": { "name": "SR_CARRIAGEWAY", "color": 7,  "linetype": "Continuous" },
   "Lane":        { "name": "SR_LANE",        "color": 8,  "linetype": "DASHED" },
   "LaneBus":     { "name": "SR_LANE_BUS",    "color": 30, "linetype": "DASHED" },
