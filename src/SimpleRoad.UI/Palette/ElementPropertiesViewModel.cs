@@ -54,7 +54,8 @@ public sealed class ElementPropertiesViewModel : Observable
         var bothSides = list.Select(l => l.Side).Distinct().Count() > 1;
         Lanes = list
             .OrderBy(l => l.Side == Side.Right ? 0 : 1)
-            .ThenBy(l => l.Index)
+            .ThenBy(l => l.Bike ? 1 : 0)
+            .ThenBy(l => Math.Abs(l.Index))
             .Select(l => new LaneArrowRow(l, bothSides, SetManeuver))
             .ToList();
     }

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1080" height="646.25" viewBox="0 0 1080 646.25">
-<title>Стрелки манёвров у Т-узла: по полосам автоматически, у одной полосы — разворот вручную</title>
+<title>Стрелки манёвров у Т-узла: по полосам автоматически, у одной полосы — разворот вручную; на велодорожке — в половину</title>
 <rect width="100%" height="100%" fill="#ffffff"/>
-<text x="8" y="16" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#7f8c8d">Стрелки манёвров у Т-узла: по полосам автоматически, у одной полосы — разворот вручную · 1 м = 5 px</text>
+<text x="8" y="16" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#7f8c8d">Стрелки манёвров у Т-узла: по полосам автоматически, у одной полосы — разворот вручную; на велодорожке — в половину · 1 м = 5 px</text>
 <path d="M 40 606.25 L 1040 606.25" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 40 591.25 L 1040 591.25" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 40 578.75 L 1040 578.75" fill="none" stroke="#c0392b" stroke-width="1"/>
@@ -22,6 +22,10 @@
 <path d="M 40 495 L 445 495" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 635 495 L 1040 495" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 40 585 L 1040 585" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 315 587.75 L 325.75 587.75 L 325.75 588.5 L 315 588.5 L 315 587.75" fill="#ffffff" stroke="#7f8c8d" stroke-width="0.3"/>
+<path d="M 325.75 586.875 L 327.5 588.125 L 325.75 589.375 L 325.75 586.875" fill="#ffffff" stroke="#7f8c8d" stroke-width="0.3"/>
+<path d="M 315 582.25 L 304.25 582.25 L 304.25 581.5 L 315 581.5 L 315 582.25" fill="#ffffff" stroke="#7f8c8d" stroke-width="0.3"/>
+<path d="M 304.25 583.125 L 302.5 581.875 L 304.25 580.625 L 304.25 583.125" fill="#ffffff" stroke="#7f8c8d" stroke-width="0.3"/>
 <path d="M 315 565.5 L 336.5 565.5 L 336.5 567 L 315 567 L 315 565.5" fill="#ffffff" stroke="#7f8c8d" stroke-width="0.3"/>
 <path d="M 336.5 563.75 L 340 566.25 L 336.5 568.75 L 336.5 563.75" fill="#ffffff" stroke="#7f8c8d" stroke-width="0.3"/>
 <path d="M 315 549.375 L 336.5 549.375 L 336.5 550.875 L 315 550.875 L 315 549.375" fill="#ffffff" stroke="#7f8c8d" stroke-width="0.3"/>

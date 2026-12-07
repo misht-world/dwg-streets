@@ -23,7 +23,8 @@ public sealed class LaneArrowRow : Observable
         _auto = lane.Auto;
         _manual = lane.Manual;
         _apply = apply;
-        Name = bothSides ? $"{(lane.Side == Side.Left ? "Слева" : "Справа")} {lane.Index + 1}" : $"Полоса {lane.Index + 1}";
+        var what = lane.Bike ? (lane.Reverse ? "Вело встречн." : "Вело") : $"{lane.Index + 1}";
+        Name = bothSides ? $"{(lane.Side == Side.Left ? "Слева" : "Справа")} {what}" : lane.Bike ? what : $"Полоса {what}";
         AutoCommand = new RelayCommand(_ => SetManual(null), _ => IsManual);
     }
 

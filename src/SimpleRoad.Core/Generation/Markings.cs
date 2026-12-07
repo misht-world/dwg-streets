@@ -24,6 +24,12 @@ public sealed record MarkingStyle(double ZebraStripe, double ZebraStep, double B
     /// <summary>Стрелка: ширина основания наконечника, м.</summary>
     public double ArrowHeadWidth { get; init; } = 1.0;
 
+    /// <summary>
+    /// Стрелка на велодорожке — та же форма в этом масштабе (пользователь, 2026-12-07: «в половину»; длина 2,5 м,
+    /// наконечник 0,35 × 0,5 м).
+    /// </summary>
+    public double BikeArrowScale { get; init; } = 0.5;
+
     /// <summary>Буква «А» полосы ОТ: высота вдоль полосы, м (пользователь, 2026-12-07).</summary>
     public double BusLetterHeight { get; init; } = 5.0;
 

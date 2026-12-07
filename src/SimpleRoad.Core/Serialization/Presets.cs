@@ -54,6 +54,7 @@ public sealed record Presets(AxisPreset Axis, StreetPreset Street)
             ArrowStem = Positive(m, "arrowStem") ?? d.ArrowStem,
             ArrowHeadLength = Positive(m, "arrowHeadLength") ?? d.ArrowHeadLength,
             ArrowHeadWidth = Positive(m, "arrowHeadWidth") ?? d.ArrowHeadWidth,
+            BikeArrowScale = Positive(m, "bikeArrowScale") ?? d.BikeArrowScale,
             BusLetterHeight = Positive(m, "busLetterHeight") ?? d.BusLetterHeight,
             BusLetterWidth = Positive(m, "busLetterWidth") ?? d.BusLetterWidth,
             BusLetterGap = Positive(m, "busLetterGap") ?? d.BusLetterGap,

@@ -167,11 +167,49 @@ public class LaneArrowsTests
     }
 
     [Fact]
+    public void BikePathGetsHalfSizeArrowsBothWays()
+    {
+        // Линия через всю правую сторону: 2 полосы и велодорожка в два направления (2,5 м, 7,75…10,25 м от оси):
+        // на её половинах — по стрелке «прямо» в половину; внешняя — по ходу стороны, у оси — навстречу.
+        var (street, id) = WithArrows(to: -12);
+        var e = street.Elements.Single(x => x.Id == id);
+        var arrows = LaneArrows.Resolve(Straight, street, e, null);
+        Assert.Equal(4, arrows.Count);
+        var bikes = arrows.Where(a => a.Bike).OrderBy(a => a.Tail.Y).ToList();
+        Assert.Equal(2, bikes.Count);
+        Assert.All(bikes, a => Assert.Equal((Maneuver.Straight, 1.25), (a.Kinds, a.Width)));
+        Near.Equal(new Vec2(150, -9.625), bikes[0].Tail, 1e-6);
+        Near.Equal(new Vec2(1, 0), bikes[0].Direction, 1e-9);
+        Assert.False(bikes[0].Reverse);
+        Near.Equal(new Vec2(150, -8.375), bikes[1].Tail, 1e-6);
+        Near.Equal(new Vec2(-1, 0), bikes[1].Direction, 1e-9);
+        Assert.True(bikes[1].Reverse);
+
+        // Нарисовано: стрелка «прямо» длиной 2,5 м, стержень 0,15, наконечник 0,35 × 0,5.
+        var g = RoadGenerator.Generate(Straight, street);
+        Assert.Empty(g.Warnings);
+        var drawn = g.Curves.Where(c => c.Role == RoadGenerator.Roles.Arrow && c.Path.Start.Y < -7.75).ToList();
+        Assert.Equal(4, drawn.Count);
+        var outer = drawn.Where(c => Math.Abs(c.Path.Start.Y + 9.625) < 1e-6).ToList();
+        var stem = outer.Single(c => c.EndWidth is null);
+        var head = outer.Single(c => c.EndWidth == 0);
+        Near.Equal(0.15, stem.Width, 1e-9);
+        Near.Equal(0.5, head.Width, 1e-9);
+        Near.Equal(0.35, head.Path.Length, 1e-9);
+        Near.Equal(150 + 2.5, head.Path.End.X, 1e-6);
+
+        // Правка: встречную стрелку убрать — остаётся одна.
+        var edited = ElementEdits.SetManeuver(street, id, Side.Right, LaneArrows.BikeIndex(0, reverse: true), Maneuver.None);
+        var saved = StreetSerializer.Deserialize(StreetSerializer.Serialize(edited));
+        Assert.Equal(2, RoadGenerator.Generate(Straight, saved).Curves.Count(c => c.Role == RoadGenerator.Roles.Arrow && c.Path.Start.Y < -7.75));
+    }
+
+    [Fact]
     public void LineOutsideTheCarriagewayWarns()
     {
         var street = StreetTemplates.NewStreet("s", "", StreetSnapshotTests.DefaultTemplate());
         var edge = StreetTemplates.EdgeOf(street.Template, Side.Right);
-        var (with, _) = ElementEdits.Add(Straight, street, Arrows(), new Vec2(150, -edge - 2), new Vec2(150, -edge - 4));
+        var (with, _) = ElementEdits.Add(Straight, street, Arrows(), new Vec2(150, -edge - 7), new Vec2(150, -edge - 9));
         Assert.Contains(RoadGenerator.Generate(Straight, with).Warnings, w => w.Contains("не пересекает полос"));
     }
 

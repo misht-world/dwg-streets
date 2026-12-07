@@ -144,19 +144,20 @@ public class JunctionSnapshotTests
     {
         // Т-образный узел: главная запад — восток, второстепенная подходит с севера и кончается на оси главной.
         // Линии стрелок поперёк полос: с запада — прямо и налево / прямо; с востока — прямо / прямо и направо
-        // (у левой полосы вручную добавлен разворот); с севера — налево / направо.
+        // (у левой полосы вручную добавлен разворот); с севера — налево / направо. Линия с запада продлена через
+        // велодорожку: на её половинах — стрелки в половину, по ходу и навстречу.
         var roads = Roads(
             ("a", Line(-100, 0, 100, 0), StreetSnapshotTests.DefaultTemplate()),
             ("b", Line(0, 100, 0, 0), StreetSnapshotTests.DefaultTemplate()));
         var arrows = LaneArrowsTests.Arrows();
         var a = roads["a"].Street;
-        a = ElementEdits.Add(roads["a"].Axis, a, arrows, new Vec2(-45, -0.5), new Vec2(-45, -7.5)).Street;
+        a = ElementEdits.Add(roads["a"].Axis, a, arrows, new Vec2(-45, -0.5), new Vec2(-45, -11)).Street;
         var (withEast, east) = ElementEdits.Add(roads["a"].Axis, a, arrows, new Vec2(45, 0.5), new Vec2(45, 7.5));
         a = ElementEdits.SetManeuver(withEast, east.Id, Side.Left, 0, Maneuver.Straight | Maneuver.UTurn);
         var b = ElementEdits.Add(roads["b"].Axis, roads["b"].Street, arrows, new Vec2(-0.5, 45), new Vec2(-7.5, 45)).Street;
         roads["a"] = roads["a"] with { Street = a };
         roads["b"] = roads["b"] with { Street = b };
-        Snapshot.Match("junction_lane_arrows", Render("Стрелки манёвров у Т-узла: по полосам автоматически, у одной полосы — разворот вручную", roads, new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
+        Snapshot.Match("junction_lane_arrows", Render("Стрелки манёвров у Т-узла: по полосам автоматически, у одной полосы — разворот вручную; на велодорожке — в половину", roads, new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
     }
 
     [Fact]

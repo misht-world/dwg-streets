@@ -26,11 +26,18 @@ public sealed record JunctionArms(Vec2 Point, IReadOnlyList<Vec2> Directions)
 /// <summary>
 /// Стрелка на полосе: сторона и номер полосы от основной оси (0 — левая по ходу), ширина полосы, манёвры
 /// автоматически и вручную, хвост (середина полосы на линии стрелок) и направление движения.
+/// Велодорожка — отрицательный номер (<see cref="LaneArrows.BikeIndex"/>).
 /// </summary>
 public sealed record LaneArrow(Side Side, int Index, double Width, Maneuver Auto, Maneuver? Manual, Vec2 Tail, Vec2 Direction)
 {
     /// <summary>Что рисуется: заданное вручную, иначе автоматическое.</summary>
     public Maneuver Kinds => Manual ?? Auto;
+
+    /// <summary>Стрелка на велодорожке (рисуется в масштабе <see cref="MarkingStyle.BikeArrowScale"/>).</summary>
+    public bool Bike => Index < 0;
+
+    /// <summary>Велодорожка в два направления: стрелка встречной половины (у основной оси).</summary>
+    public bool Reverse => Bike && (-Index - 1) % 2 == 1;
 }
 
 /// <summary>
@@ -94,10 +101,12 @@ public static class LaneArrows
 
         cs ??= CrossSection.Build(ElementAxes.Rounded(main, street, new List<string>()), main.Length);
         var lanes = cs.Left.Concat(cs.Right).Where(x => x.Type == ElementType.Carriageway && !IsPocket(street, x)).ToList();
+        var bikes = cs.Left.Concat(cs.Right).Where(x => x.Type == ElementType.Bike).ToList();
+        var crossed = lanes.Concat(bikes).ToList();
         Slot? At(double t)
         {
             var (s, offset, _) = OffsetProfile.Project(main, line.PointAt(t), c.S);
-            return lanes.FirstOrDefault(x => x.Width.At(s) > Tolerance.Eps && Between(offset, x.InnerOffset.At(s), x.OuterOffset.At(s)));
+            return crossed.FirstOrDefault(x => x.Width.At(s) > Tolerance.Eps && Between(offset, x.InnerOffset.At(s), x.OuterOffset.At(s)));
         }
 
         // Отрезки линии по полосам: границы — где меняется полоса.
@@ -139,6 +148,12 @@ public static class LaneArrows
         foreach (var (slot, a0, b0) in runs.Where(r => r.To - r.From >= MinRun))
         {
             var (s, _, _) = OffsetProfile.Project(main, line.PointAt((a0 + b0) / 2), c.S);
+            if (slot.Type == ElementType.Bike)
+            {
+                result.AddRange(BikeArrows(main, c, bikes, slot, s));
+                continue;
+            }
+
             var roadway = Roadway(street, lanes, slot, s);
             var index = roadway.Count == 0 ? 0 : SideIndex(lanes, slot, s);
             var dir = slot.Side == Side.Right ? 1.0 : -1.0;
@@ -160,6 +175,39 @@ public static class LaneArrows
         return result;
     }
 
+    /// <summary>
+    /// Номер стрелки велодорожки: <paramref name="k"/> — какая по счёту велодорожка стороны от основной оси,
+    /// <paramref name="reverse"/> — встречная половина двусторонней. Отрицательный, чтобы не путать с полосами.
+    /// </summary>
+    public static int BikeIndex(int k, bool reverse) => -(1 + (2 * k) + (reverse ? 1 : 0));
+
+    /// <summary>
+    /// Велодорожка (пользователь, 2026-12-07): стрелка «прямо» той же формы в половину по ходу движения стороны; в два
+    /// направления — по стрелке на каждой половине: внешняя — по ходу стороны, у основной оси — навстречу (правостороннее
+    /// движение).
+    /// </summary>
+    private static IEnumerable<LaneArrow> BikeArrows(Path2 main, CrossPlacement c, List<Slot> bikes, Slot slot, double s)
+    {
+        var k = bikes.Count(x => x.Side == slot.Side && x.Width.At(s) > Tolerance.Eps && x.Order < slot.Order);
+        var (inner, outer) = (slot.InnerOffset.At(s), slot.OuterOffset.At(s));
+        var dir = slot.Side == Side.Right ? 1.0 : -1.0;
+        var halves = slot.Attr.Element.Bidirectional
+            ? new[] { (Reverse: false, Center: inner + (0.75 * (outer - inner)), Width: slot.Width.At(s) / 2), (Reverse: true, Center: inner + (0.25 * (outer - inner)), Width: slot.Width.At(s) / 2) }
+            : new[] { (Reverse: false, Center: (inner + outer) / 2, Width: slot.Width.At(s)) };
+        foreach (var h in halves)
+        {
+            var index = BikeIndex(k, h.Reverse);
+            yield return new LaneArrow(
+                slot.Side,
+                index,
+                h.Width,
+                Maneuver.Straight,
+                c.Maneuvers.FirstOrDefault(m => m.Side == slot.Side && m.Index == index)?.Kinds,
+                main.PointAt(s) + (main.TangentAt(s).PerpLeft * h.Center),
+                main.TangentAt(s) * (h.Reverse ? -dir : dir));
+        }
+    }
+
     /// <summary>Стрелки всех линий улицы на плане (слой разметки).</summary>
     internal static void Apply(Path2 main, Street street, CrossSection cs, IReadOnlyList<JunctionArms>? junctions, List<OutputCurve> output, List<string> warnings, MarkingStyle style)
     {
@@ -168,31 +216,36 @@ public static class LaneArrows
             var arrows = Resolve(main, street, e, junctions, cs);
             if (arrows.Count == 0)
             {
-                warnings.Add($"Стрелки {e.Id}: линия не пересекает полос проезжей части — стрелок нет.");
+                warnings.Add($"Стрелки {e.Id}: линия не пересекает полос проезжей части и велодорожек — стрелок нет.");
                 continue;
             }
 
             foreach (var a in arrows.Where(x => x.Kinds != Maneuver.None))
             {
-                var (lo, hi) = Extent(a.Kinds, style);
+                var scale = a.Bike ? style.BikeArrowScale : 1;
+                var (lo, hi) = Extent(a.Kinds, style, scale);
                 if (hi - lo > a.Width - (2 * LaneMargin) + Tolerance.Eps)
                 {
-                    warnings.Add(FormattableString.Invariant($"Стрелки {e.Id}: стрелка {hi - lo:0.##} м шире полосы {a.Width:0.##} м ({(a.Side == Side.Left ? "слева" : "справа")}, полоса {a.Index + 1})."));
+                    var where = a.Bike ? "велодорожка" : FormattableString.Invariant($"полоса {a.Index + 1}");
+                    warnings.Add(FormattableString.Invariant($"Стрелки {e.Id}: стрелка {hi - lo:0.##} м шире полосы {a.Width:0.##} м ({(a.Side == Side.Left ? "слева" : "справа")}, {where})."));
                 }
 
-                output.AddRange(Shape(a.Kinds, a.Tail, a.Direction, style));
+                output.AddRange(Shape(a.Kinds, a.Tail, a.Direction, style, scale));
             }
         }
     }
 
-    /// <summary>Стрелка на плане: хвост в <paramref name="tail"/>, ход — <paramref name="direction"/>; габарит поперёк хода — по центру хвоста.</summary>
-    public static IEnumerable<OutputCurve> Shape(Maneuver kinds, Vec2 tail, Vec2 direction, MarkingStyle style)
+    /// <summary>
+    /// Стрелка на плане: хвост в <paramref name="tail"/>, ход — <paramref name="direction"/>; габарит поперёк хода — по
+    /// центру хвоста. <paramref name="scale"/> — та же форма в масштабе (велодорожка — в половину).
+    /// </summary>
+    public static IEnumerable<OutputCurve> Shape(Maneuver kinds, Vec2 tail, Vec2 direction, MarkingStyle style, double scale = 1)
     {
         var forward = direction.Normalized();
         var right = -forward.PerpLeft;
         var (lo, hi) = Extent(kinds, style);
         var shift = -(lo + hi) / 2;
-        Vec2 World(Vec2 p) => tail + (right * (p.X + shift)) + (forward * p.Y);
+        Vec2 World(Vec2 p) => tail + (right * ((p.X + shift) * scale)) + (forward * (p.Y * scale));
 
         foreach (var branch in Branches(kinds, style))
         {
@@ -203,17 +256,24 @@ public static class LaneArrows
                 segments.Add(Math.Abs(bulge) > Tolerance.Eps ? ArcSeg.FromBulge(p, q, bulge) : new LineSeg(p, q));
             }
 
-            yield return new OutputCurve(new Path2(segments), OutputLayer.Marking, RoadGenerator.Roles.Arrow) { Width = style.ArrowStem };
+            yield return new OutputCurve(new Path2(segments), OutputLayer.Marking, RoadGenerator.Roles.Arrow) { Width = style.ArrowStem * scale };
 
             var (baseLocal, toward) = (branch.Points[branch.Points.Count - 1], branch.Head);
             var b = World(baseLocal);
             var tip = World(baseLocal + (toward * style.ArrowHeadLength));
             yield return new OutputCurve(new Path2(new Segment[] { new LineSeg(b, tip) }), OutputLayer.Marking, RoadGenerator.Roles.Arrow)
             {
-                Width = style.ArrowHeadWidth,
+                Width = style.ArrowHeadWidth * scale,
                 EndWidth = 0,
             };
         }
+    }
+
+    /// <summary>Габарит стрелки поперёк хода (вправо — плюс) до центровки, м; <paramref name="scale"/> — как в <see cref="Shape"/>.</summary>
+    public static (double Lo, double Hi) Extent(Maneuver kinds, MarkingStyle style, double scale)
+    {
+        var (lo, hi) = Extent(kinds, style);
+        return (lo * scale, hi * scale);
     }
 
     /// <summary>Габарит стрелки поперёк хода (вправо — плюс) до центровки, м.</summary>
