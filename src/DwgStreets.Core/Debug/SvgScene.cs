@@ -36,6 +36,14 @@ public sealed class SvgScene
 
     public SvgScene AddLine(Vec2 a, Vec2 b, SvgStyle style) => Add(new LineSeg(a, b), style);
 
+    /// <summary>Замкнутая область с дырами (заливка по правилу чётности).</summary>
+    public SvgScene AddArea(Path2 outer, IEnumerable<Path2> holes, SvgStyle style)
+    {
+        var loops = new[] { outer }.Concat(holes).ToList();
+        _items.Add(new Item(outer.Bounds, k => "<path fill-rule=\"evenodd\" d=\"" + string.Join(" ", loops.Select(l => Moves(l.Segments, k) + " Z")) + "\"", style, null));
+        return this;
+    }
+
     /// <summary>Точка-маркер радиусом <paramref name="radiusPx"/> пикселей.</summary>
     public SvgScene AddPoint(Vec2 p, SvgStyle style, double radiusPx = 3)
     {
@@ -108,9 +116,11 @@ public sealed class SvgScene
         return r.ToString("0.###", CultureInfo.InvariantCulture);
     }
 
-    private static string PathData(IEnumerable<Segment> segments, Mapper k)
+    private static string PathData(IEnumerable<Segment> segments, Mapper k) => "<path d=\"" + Moves(segments, k) + "\"";
+
+    private static string Moves(IEnumerable<Segment> segments, Mapper k)
     {
-        var sb = new StringBuilder("<path d=\"");
+        var sb = new StringBuilder();
         var first = true;
         foreach (var seg in segments)
         {
@@ -148,7 +158,7 @@ public sealed class SvgScene
             }
         }
 
-        return sb.Append('"').ToString();
+        return sb.ToString();
     }
 
     private static string StyleAttributes(SvgStyle style)

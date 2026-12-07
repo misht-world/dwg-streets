@@ -1,4 +1,4 @@
-// Слои DwgStreets. Ключи — логические слои плагина; имя, цвет (ACI) и тип линии можно поменять.
+// Слои DwgStreets. Ключи — логические слои плагина; имя, цвет (ACI), тип линии и прозрачность можно поменять.
 // Незаданные ключи берутся по умолчанию. Тип линии ищется в acadiso.lin / acad.lin; если не найден — Continuous.
 {
   "Road":        { "name": "DS_STREET",        "color": 7,  "linetype": "Continuous" },
@@ -15,5 +15,10 @@
   "Check":       { "name": "DS_CHECK",       "color": 1,  "linetype": "Continuous" },
   "Driveway":    { "name": "DS_DRIVEWAY",    "color": 7,  "linetype": "Continuous" },
   "DrivewayCurb":{ "name": "DS_DRIVEWAY_CURB", "color": 8, "linetype": "Continuous" },
-  "Crossing":    { "name": "DS_CROSSING",    "color": 8,  "linetype": "DASHED" }
+  "Crossing":    { "name": "DS_CROSSING",    "color": 8,  "linetype": "DASHED" },
+  // Заливки (сплошные, под линиями). transparency — прозрачность слоя, %.
+  "FillCarriageway": { "name": "DS_FILL_CARRIAGEWAY", "color": 252, "transparency": 20 },
+  "FillSidewalk":    { "name": "DS_FILL_SIDEWALK",    "color": 41,  "transparency": 20 },
+  "FillBike":        { "name": "DS_FILL_BIKE",        "color": 144, "transparency": 0 },
+  "FillGreen":       { "name": "DS_FILL_GREEN",       "color": 83,  "transparency": 20 }
 }

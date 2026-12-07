@@ -218,5 +218,17 @@ public class ModelJsonTests
 
         var shipped = LayerConfig.Parse(File.ReadAllText(Path.Combine(Snapshot.RepoRoot(), "data", "layers.json")));
         Assert.Equal("DS_TRAM", shipped[OutputLayer.Tram].Name);
+        Assert.Equal(("DS_FILL_SIDEWALK", (short)41, 20), (shipped.Fill(ElementType.Sidewalk)!.Name, shipped.Fill(ElementType.Sidewalk)!.Color, shipped.Fill(ElementType.Sidewalk)!.Transparency));
+        Assert.Equal(0, shipped.Fill(ElementType.Bike)!.Transparency);
+    }
+
+    [Fact]
+    public void FillLayersFollowElementTypes()
+    {
+        var config = LayerConfig.Parse("{\"FillGreen\":{\"color\":3,\"transparency\":50}}");
+        Assert.Equal(("DS_FILL_GREEN", (short)3, 50), (config.Fill(ElementType.Median)!.Name, config.Fill(ElementType.Median)!.Color, config.Fill(ElementType.Median)!.Transparency));
+        Assert.Equal(252, config.Fill(ElementType.Carriageway)!.Color);
+        Assert.Null(config.Fill(ElementType.Gap));
+        Assert.Null(config.Fill(ElementType.TramBed));
     }
 }

@@ -166,6 +166,7 @@ public static class JunctionGenerator
 
         foreach (var arm in arms)
         {
+            Cut(arm);
             CrossingsInside(arm, warnings);
         }
 
@@ -264,8 +265,9 @@ public static class JunctionGenerator
         var (pairs, unmatchedA, unmatchedB) = Match(levelsA, levelsB);
         ArcSeg? curb = null;
         double curbA = 0, curbB = 0;
-        foreach (var (ia, ib) in pairs)
+        for (var k = 0; k < pairs.Count; k++)
         {
+            var (ia, ib) = pairs[k];
             var la = levelsA[ia];
             var lb = levelsB[ib];
             // Линии снаружи от кромки ближе к углу квартала: концентричная дуга меньше на их удаление от кромки.
@@ -300,7 +302,9 @@ public static class JunctionGenerator
             b.Trim.On(sideB).Add(Math.Abs(lb.Offset), f.TB);
             if ((la.Layer ?? lb.Layer) is { } layer && f.Arc is { } arcPart)
             {
-                curves.Add(new OutputCurve(new Path2(new[] { arcPart }), layer, RoadGenerator.Roles.Corner));
+                // Заливки: со стороны центра дуги — следующий элемент (до следующей дуги), с другой — элемент этой линии.
+                ElementType? outside = k + 1 < pairs.Count ? levelsA[pairs[k + 1].A].Type : null;
+                curves.Add(new OutputCurve(new Path2(new[] { arcPart }), layer, RoadGenerator.Roles.Corner).Sided(arcPart.Center, outside, la.Type));
             }
         }
 
@@ -318,10 +322,9 @@ public static class JunctionGenerator
             if (levels[k].Layer is { } layer && arm.Within(t))
             {
                 var d = arm.D0 + (arm.Dir * t);
-                curves.Add(new OutputCurve(
-                    new Path2(new[] { new LineSeg(arm.Alignment.PointAt(d, levels[k - 1].Offset), arm.Alignment.PointAt(d, levels[k].Offset)) }),
-                    layer,
-                    RoadGenerator.Roles.Cap));
+                var (p, q) = (arm.Alignment.PointAt(d, levels[k - 1].Offset), arm.Alignment.PointAt(d, levels[k].Offset));
+                curves.Add(new OutputCurve(new Path2(new[] { new LineSeg(p, q) }), layer, RoadGenerator.Roles.Cap)
+                    .Sided(((p + q) / 2) + arm.Direction, levels[k].Type, null));
             }
         }
     }
@@ -329,8 +332,9 @@ public static class JunctionGenerator
     /// <summary>Внешний угол (больше 180°): линии продлеваются или обрезаются до взаимного пересечения.</summary>
     private static void Outer(Arm a, IReadOnlyList<Level> levelsA, Arm b, IReadOnlyList<Level> levelsB, List<(int A, int B)> pairs, List<OutputCurve> curves)
     {
-        foreach (var (ia, ib) in pairs)
+        for (var k = 0; k < pairs.Count; k++)
         {
+            var (ia, ib) = pairs[k];
             var pa = a.Alignment.PointAt(a.D0, levelsA[ia].Offset);
             var pb = b.Alignment.PointAt(b.D0, levelsB[ib].Offset);
             if (Intersections.LineLine(pa, a.Direction, pb, b.Direction) is not { } x)
@@ -354,11 +358,14 @@ public static class JunctionGenerator
                 continue;
             }
 
-            foreach (var (p, t) in new[] { (pa, ta), (pb, tb) })
+            // Заливки: к оси — элемент этой линии, наружу — следующий.
+            ElementType? outside = k + 1 < pairs.Count ? levelsA[pairs[k + 1].A].Type : null;
+            foreach (var (p, t, arm) in new[] { (pa, ta, a), (pb, tb, b) })
             {
                 if (t < -Tolerance.Eps)
                 {
-                    curves.Add(new OutputCurve(new Path2(new[] { new LineSeg(p, x) }), layer.Value, RoadGenerator.Roles.Corner));
+                    curves.Add(new OutputCurve(new Path2(new[] { new LineSeg(p, x) }), layer.Value, RoadGenerator.Roles.Corner)
+                        .Sided(arm.Alignment.PointAt(arm.D0), levelsA[ia].Type, outside));
                 }
             }
         }
@@ -575,14 +582,13 @@ public static class JunctionGenerator
             if (open is { } m && m.Hi - m.Lo > Tolerance.Eps && m.Type is ElementType.Median or ElementType.Green && edge is { } u)
             {
                 // Разделительная: торец в 4 м от продолжения кромки пересекаемой проезжей части, полукругом.
-                Nose(arm, u + DesignRadii.MedianEndGap, m.Lo, m.Hi, curves);
+                Nose(arm, u + DesignRadii.MedianEndGap, m.Lo, m.Hi, m.Type, curves);
             }
             else if (open is { } o && o.Hi - o.Lo > Tolerance.Eps)
             {
-                curves.Add(new OutputCurve(
-                    new Path2(new[] { new LineSeg(arm.Alignment.PointAt(station, o.Lo), arm.Alignment.PointAt(station, o.Hi)) }),
-                    OutputLayers.EdgeOf(o.Type),
-                    RoadGenerator.Roles.Cap));
+                var (p, q) = (arm.Alignment.PointAt(station, o.Lo), arm.Alignment.PointAt(station, o.Hi));
+                curves.Add(new OutputCurve(new Path2(new[] { new LineSeg(p, q) }), OutputLayers.EdgeOf(o.Type), RoadGenerator.Roles.Cap)
+                    .Sided(((p + q) / 2) + arm.Direction, o.Type, ElementType.Carriageway));
             }
 
             open = null;
@@ -638,7 +644,7 @@ public static class JunctionGenerator
     /// <paramref name="tip"/> от узла: полукруг R = ½ ширины; шире 8 м — прямой торец со скруглениями R 4 (SPEC v2 §4).
     /// Кромки разделительной обрезаются до начала закругления.
     /// </summary>
-    private static void Nose(Arm arm, double tip, double lo, double hi, List<OutputCurve> curves)
+    private static void Nose(Arm arm, double tip, double lo, double hi, ElementType type, List<OutputCurve> curves)
     {
         var w = hi - lo;
         var r = Math.Min(w / 2, DesignRadii.MedianNoseMax);
@@ -673,7 +679,35 @@ public static class JunctionGenerator
 
         if (segments.Count > 0)
         {
-            curves.Add(new OutputCurve(new Path2(segments), OutputLayer.Median, RoadGenerator.Roles.Cap));
+            curves.Add(new OutputCurve(new Path2(segments), OutputLayer.Median, RoadGenerator.Roles.Cap)
+                .Sided(P(start + 1, (lo + hi) / 2), type, ElementType.Carriageway));
+        }
+    }
+
+    // ---------------- граница узла и ветви (для заливок) ----------------
+
+    /// <summary>
+    /// Невидимый поперечный разрез ветви там, где кончаются все обрезки узла: заливки по одну сторону — узла,
+    /// по другую — улицы. Разрез — от крайней линии до крайней линии поперечника.
+    /// </summary>
+    private static void Cut(Arm arm)
+    {
+        var trim = arm.Trim;
+        var reach = new[] { trim.InteriorT }
+            .Concat(new[] { Side.Left, Side.Right }.SelectMany(side => trim.On(side).Levels.Select(l => l.T).Append(trim.On(side).CurbT ?? 0)))
+            .Concat(trim.Medians.Select(m => m.T))
+            .Max();
+        var d = Math.Max(0, Math.Min(arm.Cs.Length, arm.D0 + (arm.Dir * reach)));
+        double Outer(Side side) =>
+            arm.Cs.On(side).Where(x => x.Type != ElementType.Gap && x.Width.At(d) > Tolerance.Eps).Select(x => x.OuterOffset.At(d)).DefaultIfEmpty(0)
+                .OrderBy(o => -Math.Abs(o)).First();
+        var (lo, hi) = (Outer(Side.Right), Outer(Side.Left));
+        trim.Reach = reach;
+        trim.OuterLo = Math.Min(lo, hi);
+        trim.OuterHi = Math.Max(lo, hi);
+        if (reach > Tolerance.Eps && hi - lo > Tolerance.Eps)
+        {
+            trim.Cut = new Path2(new[] { new LineSeg(arm.Alignment.PointAt(d, lo), arm.Alignment.PointAt(d, hi)) });
         }
     }
 
@@ -803,6 +837,17 @@ public sealed class ArmTrim
     /// <summary>Разделительные (смещения) и длина их обрезки от узла — до начала полукруглого торца.</summary>
     public List<(double Lo, double Hi, double T)> Medians { get; } = new();
 
+    /// <summary>Длина от узла, где кончаются все обрезки ветви: ближе — заливки узла, дальше — улицы.</summary>
+    public double Reach { get; internal set; }
+
+    /// <summary>Крайние линии поперечника у разреза (смещения).</summary>
+    public double OuterLo { get; internal set; }
+
+    public double OuterHi { get; internal set; }
+
+    /// <summary>Невидимый поперечный разрез на <see cref="Reach"/> — замыкает заливки узла и улицы; <c>null</c> — нет.</summary>
+    public Path2? Cut { get; internal set; }
+
     public ArmSide On(Side side) => _sides[side];
 }
 
@@ -884,6 +929,27 @@ public sealed class RoadTrim
         }
 
         return side.TAt(Math.Abs(o)) is { } t && u < t;
+    }
+
+    /// <summary>Разрезы ветвей (граница заливок узла и улицы).</summary>
+    public IEnumerable<Path2> Cuts => Arms.Values.Select(a => a.Cut).OfType<Path2>();
+
+    /// <summary>Точка на ветви ближе разреза (в пределах ширины улицы) — зона узла.</summary>
+    public bool InZone(Vec2 p) => Where(p) is { } w && w.U < w.Arm.Reach - 1e-6;
+
+    /// <summary>Точка на ветви дальше разреза (в пределах ширины улицы) — зона улицы.</summary>
+    public bool BeyondCut(Vec2 p) => Where(p) is { } w && w.U > w.Arm.Reach + 1e-6;
+
+    private (ArmTrim Arm, double U)? Where(Vec2 p)
+    {
+        var so = _alignment.Project(p);
+        var d = so.Station - _alignment.StationStart;
+        if (!Arms.TryGetValue(d >= D0 ? 1 : -1, out var arm) || so.Offset < arm.OuterLo - 1e-3 || so.Offset > arm.OuterHi + 1e-3)
+        {
+            return null;
+        }
+
+        return (arm, Math.Abs(d - D0));
     }
 
     public IReadOnlyList<OutputCurve> Apply(IReadOnlyList<OutputCurve> curves)

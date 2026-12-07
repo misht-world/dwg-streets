@@ -22,7 +22,25 @@ public sealed record Strip(
 }
 
 /// <summary>Линия для чертежа: путь и логический слой.</summary>
-public sealed record OutputCurve(Path2 Path, OutputLayer Layer, string Role);
+public sealed record OutputCurve(Path2 Path, OutputLayer Layer, string Role)
+{
+    /// <summary>Элемент слева от линии (по ходу пути) — для заливок узла; <c>null</c> — не задан.</summary>
+    public ElementType? LeftFill { get; init; }
+
+    /// <summary>Элемент справа от линии (по ходу пути).</summary>
+    public ElementType? RightFill { get; init; }
+
+    /// <summary>
+    /// Та же линия с элементами по сторонам: <paramref name="reference"/> — точка с той стороны, где элемент
+    /// <paramref name="here"/>, с другой — <paramref name="there"/>.
+    /// </summary>
+    public OutputCurve Sided(Vec2 reference, ElementType? here, ElementType? there)
+    {
+        var s = Path.Length / 2;
+        var left = Path.TangentAt(s).PerpLeft.Dot(reference - Path.PointAt(s)) > 0;
+        return this with { LeftFill = left ? here : there, RightFill = left ? there : here };
+    }
+}
 
 /// <summary>Результат генерации дороги.</summary>
 public sealed record RoadGeometry(

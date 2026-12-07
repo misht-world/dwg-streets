@@ -4,8 +4,8 @@ using DwgStreets.Core.Generation;
 
 namespace DwgStreets.Core.Serialization;
 
-/// <summary>Настройки слоя: имя, цвет ACI, тип линии.</summary>
-public sealed record LayerStyle(string Name, short Color, string Linetype);
+/// <summary>Настройки слоя: имя, цвет ACI, тип линии, прозрачность (%, 0 — непрозрачный).</summary>
+public sealed record LayerStyle(string Name, short Color, string Linetype, int Transparency = 0);
 
 /// <summary>
 /// Соответствие логических слоёв (<see cref="OutputLayer"/>) реальным слоям чертежа (layers.json).
@@ -34,6 +34,9 @@ public sealed class LayerConfig
 
     public LayerStyle Axes => _styles[AxesKey];
 
+    /// <summary>Слой заливки типа <paramref name="type"/> (см. <see cref="Fills.Kind"/>); не заливается — <c>null</c>.</summary>
+    public LayerStyle? Fill(Model.ElementType type) => Fills.Kind(type) is { } kind ? _styles["Fill" + kind] : null;
+
     public static LayerConfig Parse(string json)
     {
         var styles = Defaults();
@@ -54,7 +57,8 @@ public sealed class LayerConfig
             styles[item.Key] = new LayerStyle(
                 o.OptString("name") ?? current.Name,
                 (short)o.OptNumber("color", current.Color),
-                o.OptString("linetype") ?? current.Linetype);
+                o.OptString("linetype") ?? current.Linetype,
+                Math.Max(0, Math.Min(90, (int)o.OptNumber("transparency", current.Transparency))));
         }
 
         return new LayerConfig(styles);
@@ -78,5 +82,11 @@ public sealed class LayerConfig
         [nameof(OutputLayer.Driveway)] = new("DS_DRIVEWAY", 7, "Continuous"),
         [nameof(OutputLayer.DrivewayCurb)] = new("DS_DRIVEWAY_CURB", 8, "Continuous"),
         [nameof(OutputLayer.Crossing)] = new("DS_CROSSING", 8, "DASHED"),
+
+        // Заливки (сплошные): цвета и прозрачность — по образцу пользователя («Схема конструктивных решений»).
+        ["FillCarriageway"] = new("DS_FILL_CARRIAGEWAY", 252, "Continuous", 20),
+        ["FillSidewalk"] = new("DS_FILL_SIDEWALK", 41, "Continuous", 20),
+        ["FillBike"] = new("DS_FILL_BIKE", 144, "Continuous", 0),
+        ["FillGreen"] = new("DS_FILL_GREEN", 83, "Continuous", 20),
     };
 }
