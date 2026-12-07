@@ -982,9 +982,11 @@ public sealed class RoadTrim
         var result = new List<OutputCurve>(curves.Count);
         foreach (var curve in curves)
         {
-            // Кромки переходов и велопереездов, пунктир — от осей элементов улицы; узел их не срезает (ось за концом
-            // радиуса, иначе — предупреждение). Их сопряжения с линиями улицы внутри узла срезаются вместе с линиями.
-            if (curve.Layer == OutputLayer.Crossing || curve.Role is RoadGenerator.Roles.CrossSidewalk or RoadGenerator.Roles.BikeCrossing)
+            // Кромки переходов и велопереездов, пунктир, зебра и метки велопереезда — от осей элементов улицы; узел их
+            // не срезает (ось за концом радиуса, иначе — предупреждение). Их сопряжения с линиями улицы внутри узла
+            // срезаются вместе с линиями.
+            if (curve.Layer == OutputLayer.Crossing
+                || curve.Role is RoadGenerator.Roles.CrossSidewalk or RoadGenerator.Roles.BikeCrossing or RoadGenerator.Roles.Zebra or RoadGenerator.Roles.BikeCrossingMark)
             {
                 result.Add(curve);
                 continue;

@@ -202,6 +202,27 @@ public class JunctionTests
         Assert.Contains(curves, c => c.Role == RoadGenerator.Roles.CenterLine && (Close(c.Path.End, new Vec2(18.5, 0)) || Close(c.Path.Start, new Vec2(18.5, 0))));
     }
 
+    [Fact]
+    public void ZebraOfACrossingInsideTheJunctionIsNotTrimmed()
+    {
+        // Переход в зоне закругления (12 м от узла, радиус кончается на 15,5 м) — замечание 1а: кромки и пунктир
+        // оставались, а полосы зебры узел срезал. Теперь зебра цела (и метки велопереезда), предупреждение — прежнее.
+        var roads = JunctionSnapshotTests.Roads(
+            ("a", JunctionSnapshotTests.Line(-100, 0, 100, 0), SampleTemplates.TwoLane()),
+            ("b", JunctionSnapshotTests.Line(0, -100, 0, 100), SampleTemplates.TwoLane()));
+        var a = roads["a"];
+        roads["a"] = a with { Street = ElementEdits.Add(a.Axis, a.Street, CrossSidewalkTests.CrossSidewalk(), new Vec2(12, -15), new Vec2(12, 15)).Street };
+        var j = JunctionGenerator.Generate(new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12), roads);
+        Assert.Contains(j.Warnings, w => w.Contains("заходит в зону закругления"));
+
+        var road = RoadGenerator.Generate(roads["a"].Axis, roads["a"].Street).Curves;
+        var zebra = road.Where(c => c.Role == RoadGenerator.Roles.Zebra).ToList();
+        Assert.NotEmpty(zebra);
+        var trimmed = JunctionGeometry.TrimRoad("a", road, new[] { j }).Where(c => c.Role == RoadGenerator.Roles.Zebra).ToList();
+        Assert.Equal(zebra.Count, trimmed.Count);
+        Assert.All(zebra.Zip(trimmed), p => Near.Equal(p.First.Path.Length, p.Second.Path.Length));
+    }
+
     private static bool Close(Vec2 a, Vec2 b) => a.DistanceTo(b) < 1e-6;
 
     /// <summary>

@@ -139,6 +139,24 @@ public class JunctionSnapshotTests
             new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
     }
 
+    /// <summary>
+    /// Замечание 1а: переход и велопереезд в зоне закругления — кромки, пунктир, зебра и метки велопереезда не
+    /// срезаются узлом (предупреждение сдвинуть ось за конец радиуса остаётся).
+    /// </summary>
+    [Fact]
+    public void CrossingsInsideTheJunction()
+    {
+        var roads = Roads(("a", Line(-90, 0, 90, 0), SampleTemplates.TwoLane()), ("b", Line(0, -90, 0, 90), SampleTemplates.TwoLane()));
+        var a = roads["a"];
+        var street = ElementEdits.Add(a.Axis, a.Street, CrossSidewalkTests.CrossSidewalk(), new Vec2(12, -15), new Vec2(12, 15)).Street;
+        street = ElementEdits.Add(a.Axis, street, CrossSidewalkTests.BikeCrossing(), new Vec2(-12, -15), new Vec2(-12, 15)).Street;
+        roads["a"] = a with { Street = street };
+        Snapshot.Match("junction_crossings_inside", Render(
+            "Переход (справа) и велопереезд (слева) в зоне закругления R=12: зебра и метки не срезаются",
+            roads,
+            new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
+    }
+
     [Fact]
     public void LaneArrowsAtTee()
     {
