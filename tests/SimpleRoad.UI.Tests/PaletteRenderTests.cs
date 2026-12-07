@@ -32,6 +32,15 @@ public class PaletteRenderTests
                 street = street with { Elements = street.Elements.Append(lane).ToList() };
                 vm.LoadRoad("Ось 2A3F · 142.8 м", street);
                 Render(new PaletteView { DataContext = vm }, "palette_street.png");
+
+                // Вставка доп. полосы: отгоны в строке подсказки; платформа трамвая на улице без трамвая — приглушена.
+                host.Elements.Add(new Core.Model.ElementTemplate("tram_platform", "Платформа трамвая", Core.Model.AttachKind.TramPlatform, 4, 0, 0, 20, Core.Model.NeighborMode.Displace, Core.Model.Justification.Center));
+                vm.RefreshLibrary();
+                vm.AddElementCommand.Execute(vm.ElementTiles[0]);
+                Render(new PaletteView { DataContext = vm }, "palette_adding.png");
+                vm.EndAction();
+                host.Elements.RemoveAt(host.Elements.Count - 1);
+                vm.RefreshLibrary();
                 vm.LoadRoad("Ось 2A3F · 142.8 м", street, lane.Id);
                 Render(new PaletteView { DataContext = vm }, "palette.png");
 

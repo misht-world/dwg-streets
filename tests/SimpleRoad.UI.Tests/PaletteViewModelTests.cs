@@ -186,6 +186,26 @@ public class PaletteViewModelTests
     }
 
     [Fact]
+    public void TilesAreGroupedAndUnfitOnesExplainWhy()
+    {
+        var host = new FakeHost();
+        host.Elements.Add(new ElementTemplate("tram_platform", "Платформа трамвая", AttachKind.TramPlatform, 4, 0, 0, 20, NeighborMode.Displace, Justification.Center));
+        var vm = new PaletteViewModel(host);
+        Assert.Equal(new[] { "Вдоль улицы", "Поперёк", "Трамвай" }, vm.ElementGroups.Select(g => g.Name));
+        Assert.Equal(new[] { "Въезд", "Поперечный тротуар" }, vm.ElementGroups[1].Tiles.Select(t => t.Name));
+
+        // Улица без трамвая: платформа приглушена, щелчок — причина в подсказке, вставки нет.
+        vm.LoadRoad("Ось", StreetTemplates.NewStreet("s", "", host.Templates[1]));
+        var platform = vm.ElementGroups[2].Tiles.Single();
+        Assert.False(platform.IsAvailable);
+        Assert.Contains("трамвайного полотна", platform.ToolTipText);
+        Assert.True(vm.ElementGroups[0].Tiles.All(t => t.IsAvailable));
+        vm.AddElementCommand.Execute(platform);
+        Assert.Null(host.Adding);
+        Assert.Contains("трамвайного полотна", vm.Hint);
+    }
+
+    [Fact]
     public void ElementTileStartsAdding()
     {
         var host = new FakeHost();
@@ -201,11 +221,20 @@ public class PaletteViewModelTests
         Assert.Equal("pocket", host.Adding!.Id);
         Assert.Contains("начало заезда", vm.Status);
 
-        // Доп. полоса: галочки отгонов уходят с запросом.
-        vm.TaperSecond = false;
+        Assert.False(vm.HasAddOptions);
+
+        // Доп. полоса: отгоны — в строке подсказки, пока идёт вставка; AutoCAD читает тот же объект при создании.
         vm.AddElementCommand.Execute(vm.ElementTiles[0]);
-        Assert.Equal((true, false), host.AddingTapers);
-        Assert.Contains("без отгона", vm.Status);
+        Assert.True(vm.HasAddOptions);
+        Assert.Same(vm.AddOptions, host.AddingOptions);
+        vm.AddOptions!.TaperSecond = false;
+        Assert.False(host.AddingOptions!.TaperSecond);
+        Assert.Contains("без отгона", vm.Hint);
+
+        // Вставка закончилась — параметры и сообщение убраны, подсказка — по режиму.
+        vm.EndAction();
+        Assert.False(vm.HasAddOptions);
+        Assert.Equal(string.Empty, vm.Status);
 
         var street = StreetTemplates.NewStreet("s", "", new RoadTemplate("t", "t", new[] { TemplateElement.Carriageway(new Lane(3.5)) }));
         var road = host.Elements[3].Create(street, Side.Left, 200, 20, 180);

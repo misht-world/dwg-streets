@@ -148,6 +148,38 @@ public sealed class PaletteViewModel : Observable
     /// <summary>Шаблоны элементов: доп. полоса, карман.</summary>
     public ObservableCollection<ElementTile> ElementTiles { get; } = new();
 
+    /// <summary>Плитки «Добавить» по группам.</summary>
+    public ObservableCollection<ElementGroup> ElementGroups { get; } = new();
+
+    private ElementAddOptions? _addOptions;
+
+    private string? _actionPrompt;
+
+    /// <summary>Параметры идущей вставки (доп. полоса — отгоны) для строки подсказки; <c>null</c> — нет.</summary>
+    public ElementAddOptions? AddOptions
+    {
+        get => _addOptions;
+        private set
+        {
+            Set(ref _addOptions, value);
+            Raise(nameof(HasAddOptions));
+        }
+    }
+
+    public bool HasAddOptions => _addOptions is not null;
+
+    /// <summary>Вставка закончилась (или отменена): параметры из строки подсказки убираются, подсказка — по режиму.</summary>
+    public void EndAction()
+    {
+        AddOptions = null;
+        if (_actionPrompt is not null && Status == _actionPrompt)
+        {
+            Status = string.Empty;
+        }
+
+        _actionPrompt = null;
+    }
+
     /// <summary>Элемент, ось которого выбрана; <c>null</c> — выбрана основная ось.</summary>
     public ElementPropertiesViewModel? Element
     {
@@ -233,24 +265,6 @@ public sealed class PaletteViewModel : Observable
         }
     }
 
-    private bool _taperFirst = true;
-
-    private bool _taperSecond = true;
-
-    /// <summary>Доп. полоса: отгон у первой точки (начало). У оси другой улицы или проезда отгона нет и так.</summary>
-    public bool TaperFirst
-    {
-        get => _taperFirst;
-        set => Set(ref _taperFirst, value);
-    }
-
-    /// <summary>Доп. полоса: отгон (возврат) у второй точки (конец).</summary>
-    public bool TaperSecond
-    {
-        get => _taperSecond;
-        set => Set(ref _taperSecond, value);
-    }
-
     /// <summary>
     /// Улица выбрана в чертеже (или <c>null</c>, если на линии нет улицы). <paramref name="elementId"/> — выбрана ось
     /// этого элемента: в палитре показываются его свойства.
@@ -270,6 +284,11 @@ public sealed class PaletteViewModel : Observable
             {
                 StreetPreview.Add(item);
             }
+        }
+
+        foreach (var tile in ElementTiles)
+        {
+            tile.Reason = street is null ? null : tile.Template.CannotAddReason(street);
         }
 
         Status = street is null ? "Эта линия — не улица. Щёлкните шаблон ниже и выберите её — она станет улицей." : string.Empty;
@@ -310,7 +329,17 @@ public sealed class PaletteViewModel : Observable
         ElementTiles.Clear();
         foreach (var t in elements)
         {
-            ElementTiles.Add(new ElementTile(t));
+            ElementTiles.Add(new ElementTile(t) { Reason = _street is null ? null : t.CannotAddReason(_street) });
+        }
+
+        ElementGroups.Clear();
+        foreach (var name in ElementGroup.Order)
+        {
+            var tiles = ElementTiles.Where(t => ElementGroup.Of(t.Template.Kind) == name).ToList();
+            if (tiles.Count > 0)
+            {
+                ElementGroups.Add(new ElementGroup(name, tiles));
+            }
         }
 
         var (sections, libraryErrors) = _host.LoadLibrary();
@@ -355,11 +384,17 @@ public sealed class PaletteViewModel : Observable
 
     private void AddElement(ElementTile? tile)
     {
+        if (tile is { Reason: { } reason })
+        {
+            Status = $"«{tile.Name}»: {reason}";
+            return;
+        }
+
         if (tile is not null)
         {
             Status = tile.Template.Kind switch
             {
-                AttachKind.ExtraLane => $"«{tile.Name}»: щёлкните у кромки проезжей части начало, затем конец (на оси другой улицы или проезда — без отгона).",
+                AttachKind.ExtraLane => $"«{tile.Name}»: щёлкните у кромки проезжей части начало, затем конец (на оси другой улицы или проезда — без отгона). Esc — отмена.",
                 AttachKind.SideRoad => $"«{tile.Name}»: щёлкните у кромки проезжей части начало съезда, затем конец въезда.",
                 AttachKind.Platform => $"«{tile.Name}»: щёлкните у кромки начало площадки (в кармане — в нём).",
                 AttachKind.TramPlatform => $"«{tile.Name}»: щёлкните на трамвайном полотне со стороны платформы её начало — проезжая часть отогнётся.",
@@ -369,14 +404,9 @@ public sealed class PaletteViewModel : Observable
                 AttachKind.Arrows => $"«{tile.Name}»: щёлкните начало и конец линии поперёк полос — на каждой встанет стрелка.",
                 _ => $"«{tile.Name}»: щёлкните у кромки проезжей части начало заезда.",
             };
-            if (tile.Template.Kind == AttachKind.ExtraLane)
-            {
-                _host.RequestAddElement(tile.Template, TaperFirst, TaperSecond);
-            }
-            else
-            {
-                _host.RequestAddElement(tile.Template);
-            }
+            _actionPrompt = Status;
+            AddOptions = tile.Template.Kind == AttachKind.ExtraLane ? new ElementAddOptions() : null;
+            _host.RequestAddElement(tile.Template, AddOptions);
         }
     }
 

@@ -180,12 +180,15 @@ public sealed class PaletteCommands : IPaletteHost
         return (ElementTemplates.Load(errors), errors);
     }
 
-    public void RequestAddElement(ElementTemplate template, bool taperFirst = true, bool taperSecond = true)
+    public void RequestAddElement(ElementTemplate template, ElementAddOptions? options = null)
     {
         ElementCommands.Pending = template;
-        ElementCommands.PendingTapers = (taperFirst, taperSecond);
+        ElementCommands.PendingTapers = options is null ? null : () => (options.TaperFirst, options.TaperSecond);
         Send("_SR_ADD ");
     }
+
+    /// <summary>Вставка элемента закончилась (или отменена) — палитра убирает её параметры из строки подсказки.</summary>
+    internal static void ActionEnded() => _vm?.EndAction();
 
     public void RequestEditElement(string elementId, Func<Street, Street> change)
     {

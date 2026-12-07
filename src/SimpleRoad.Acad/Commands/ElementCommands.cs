@@ -32,14 +32,29 @@ public sealed class ElementCommands
     /// <summary>Шаблон, выбранный плиткой палитры (иначе SR_ADD спрашивает).</summary>
     internal static ElementTemplate? Pending { get; set; }
 
-    /// <summary>Доп. полоса: отгоны у первой и второй точки (галочки палитры).</summary>
-    internal static (bool First, bool Second) PendingTapers { get; set; } = (true, true);
+    /// <summary>
+    /// Доп. полоса: отгоны у первой и второй точки из строки подсказки палитры — читаются, когда полоса создаётся
+    /// (пользователь может поменять их, пока щёлкает); <c>null</c> — оба отгона.
+    /// </summary>
+    internal static Func<(bool First, bool Second)>? PendingTapers { get; set; }
 
     /// <summary>Точка доп. полосы ближе этого к оси другой улицы — у неё нет отгона (полоса до узла), м.</summary>
     private const double AxisSnap = 2;
 
     [CommandMethod("SIMPLEROAD", "SR_ADD", CommandFlags.Modal)]
     public void Add()
+    {
+        try
+        {
+            AddCore();
+        }
+        finally
+        {
+            PaletteCommands.ActionEnded();
+        }
+    }
+
+    private void AddCore()
     {
         var doc = AcApp.DocumentManager.MdiActiveDocument;
         if (doc is null)
@@ -49,9 +64,9 @@ public sealed class ElementCommands
 
         var ed = doc.Editor;
         var template = Pending ?? Ask(ed);
-        var tapers = Pending is null ? (true, true) : PendingTapers;
+        var tapers = Pending is null ? null : PendingTapers;
         Pending = null;
-        PendingTapers = (true, true);
+        PendingTapers = null;
         if (template is null)
         {
             return;
@@ -125,7 +140,7 @@ public sealed class ElementCommands
         }
 
         // Доп. полоса: у точки на оси другой улицы (узел) отгона нет; у бокового проезда — решает Core.
-        var (taperFirst, taperSecond) = tapers;
+        var (taperFirst, taperSecond) = tapers?.Invoke() ?? (true, true);
         if (template.Kind == AttachKind.ExtraLane && p1 is { } last)
         {
             taperFirst &= !OnOtherAxis(doc.Database, p0, target.Id);

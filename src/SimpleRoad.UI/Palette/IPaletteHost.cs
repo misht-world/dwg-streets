@@ -46,9 +46,10 @@ public interface IPaletteHost
 
     /// <summary>
     /// Добавить элемент: пользователь щёлкает точки у кромки проезжей части (команда SR_ADD). Доп. полоса:
-    /// <paramref name="taperFirst"/> / <paramref name="taperSecond"/> = false — без отгона у первой / второй точки.
+    /// <paramref name="options"/> — отгоны; читаются, когда полоса создаётся (их можно поменять, пока идут щелчки).
+    /// Вставка закончилась — <see cref="PaletteViewModel.EndAction"/>.
     /// </summary>
-    void RequestAddElement(ElementTemplate template, bool taperFirst = true, bool taperSecond = true);
+    void RequestAddElement(ElementTemplate template, ElementAddOptions? options = null);
 
     /// <summary>Палитра вернулась от элемента к его улице («‹ улица»): дальше показывать улицу без элемента.</summary>
     void ShowStreet();

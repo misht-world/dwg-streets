@@ -122,6 +122,21 @@ public class TramPlatformTests
     }
 
     [Fact]
+    public void PaletteKnowsWhereThePlatformFits()
+    {
+        // Палитра приглушает плитку на улице без трамвайного полотна у оси (docs/palette-plan.md, П2).
+        Assert.Null(Platform().CannotAddReason(StreetTemplates.NewStreet("s", "", TramTests.TramTemplate())));
+        Assert.Contains("трамвайного полотна", Platform().CannotAddReason(StreetTemplates.NewStreet("s", "", StreetSnapshotTests.DefaultTemplate())));
+
+        // Поперечным элементам проезжая часть не нужна; элементам у кромки — нужна.
+        var path = StreetTemplates.NewStreet("s", "", new RoadTemplate("p", "Тротуар", new[] { TemplateElement.Of(ElementType.Sidewalk, 3) }));
+        var cross = ElementTemplate.Parse(File.ReadAllText(Path.Combine(Snapshot.RepoRoot(), "data", "elements", "cross_sidewalk.json")));
+        var lane = ElementTemplate.Parse(File.ReadAllText(Path.Combine(Snapshot.RepoRoot(), "data", "elements", "extra_lane.json")));
+        Assert.Null(cross.CannotAddReason(path));
+        Assert.Contains("нет проезжей части", lane.CannotAddReason(path));
+    }
+
+    [Fact]
     public void PlatformWithBendsMustFitTheStreet()
     {
         // Начало в 20 м: отгиб до платформы (26 м) выходит за начало улицы.

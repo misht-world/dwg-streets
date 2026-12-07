@@ -175,6 +175,23 @@ public sealed record ElementTemplate(
     }
 
     /// <summary>
+    /// Почему элемент нельзя добавить на улицу <paramref name="street"/>; <c>null</c> — можно. Платформе трамвая нужно
+    /// трамвайное полотно у оси (в основной части), элементам у кромки и стрелкам — проезжая часть; поперечные
+    /// элементы ставятся на любую улицу (палитра, docs/palette-plan.md, П2).
+    /// </summary>
+    public string? CannotAddReason(Street street)
+    {
+        bool Has(ElementType type) => new[] { Side.Left, Side.Right }.Any(side => StreetTemplates.CoreOf(street.Template, side).Any(e => e.Type == type));
+        return Kind switch
+        {
+            AttachKind.TramPlatform when !Has(ElementType.TramBed) => "На улице нет трамвайного полотна у оси — платформа встаёт между полотном и проезжей частью.",
+            AttachKind.CrossSidewalk or AttachKind.BikeCrossing or AttachKind.Driveway or AttachKind.TramPlatform => null,
+            _ when !Has(ElementType.Carriageway) => "На улице нет проезжей части.",
+            _ => null,
+        };
+    }
+
+    /// <summary>
     /// Новый элемент улицы. Доп. полоса — между <paramref name="s0"/> и <paramref name="s1"/> с отгонами внутри
     /// (щелчок у конца основной оси — до конца без отгона). Карман — от <paramref name="s0"/> по движению на своей
     /// стороне (правостороннее: справа — по ходу оси, слева — против). Не помещается — <see cref="GeometryException"/>.

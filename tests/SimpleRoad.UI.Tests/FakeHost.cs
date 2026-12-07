@@ -86,10 +86,10 @@ internal sealed class FakeHost : IPaletteHost
 
     public (IReadOnlyList<ElementTemplate> Templates, IReadOnlyList<string> Errors) LoadElements() => (Elements, new List<string>());
 
-    public void RequestAddElement(ElementTemplate template, bool taperFirst = true, bool taperSecond = true) =>
-        (Adding, AddingTapers) = (template, (taperFirst, taperSecond));
+    public void RequestAddElement(ElementTemplate template, ElementAddOptions? options = null) =>
+        (Adding, AddingOptions) = (template, options);
 
-    public (bool First, bool Second) AddingTapers { get; private set; }
+    public ElementAddOptions? AddingOptions { get; private set; }
 
     public void RequestEditElement(string elementId, Func<Street, Street> change) => Edits.Add((elementId, change));
 }

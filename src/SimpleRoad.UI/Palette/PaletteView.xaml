@@ -29,7 +29,17 @@
                         VerticalAlignment="Top" ToolTip="Выбрать улицу в чертеже (ось улицы или её элемента)">
                     <TextBlock Text="⌖" FontSize="15" Foreground="#185FA5" />
                 </Button>
-                <TextBlock Text="{Binding Hint}" TextWrapping="Wrap" Foreground="#0C447C" />
+                <StackPanel>
+                    <TextBlock Text="{Binding Hint}" TextWrapping="Wrap" Foreground="#0C447C" />
+                    <!-- Параметры идущей вставки: доп. полоса — отгоны (читаются, когда полоса создаётся) -->
+                    <WrapPanel Margin="0,4,0,0" DataContext="{Binding AddOptions}"
+                               Visibility="{Binding DataContext.HasAddOptions, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Visible}}">
+                        <CheckBox Content="Отгон в начале" IsChecked="{Binding TaperFirst}" Margin="0,0,12,0"
+                                  ToolTip="Снять — полоса начинается сразу полной ширины" />
+                        <CheckBox Content="Отгон в конце" IsChecked="{Binding TaperSecond}"
+                                  ToolTip="Снять — полоса обрывается полной шириной. На оси другой улицы или бокового проезда отгона нет и так" />
+                    </WrapPanel>
+                </StackPanel>
             </DockPanel>
         </Border>
 
@@ -70,27 +80,41 @@
                     </DockPanel>
 
                     <!-- Добавить на улицу -->
-                    <TextBlock Text="Добавить" Style="{StaticResource Header}" Margin="0,14,0,2" />
-                    <ItemsControl ItemsSource="{Binding ElementTiles}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
+                    <TextBlock Text="Добавить" Style="{StaticResource Header}" Margin="0,14,0,0" />
+                    <ItemsControl ItemsSource="{Binding ElementGroups}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Button Margin="2" Padding="10,4" Content="{Binding Name}" ToolTip="{Binding Tip}"
-                                        Command="{Binding DataContext.AddElementCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                        CommandParameter="{Binding}" />
+                                <StackPanel Margin="0,4,0,0">
+                                    <TextBlock Text="{Binding Name}" Foreground="#888" FontSize="11" Margin="2,0,0,1" />
+                                    <ItemsControl ItemsSource="{Binding Tiles}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <!-- Неподходящая плитка приглушена; щелчок — причина в строке подсказки -->
+                                                <Button Margin="2" Padding="10,4" Content="{Binding Name}" ToolTip="{Binding ToolTipText}"
+                                                        Command="{Binding DataContext.AddElementCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsAvailable}" Value="False">
+                                                                    <Setter Property="Opacity" Value="0.45" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <WrapPanel Margin="2,4,0,0">
-                        <CheckBox Content="Отгон в начале" IsChecked="{Binding TaperFirst}" Margin="0,0,12,0"
-                                  ToolTip="Доп. полоса: отгон у первой точки. Снять — полоса начинается сразу полной ширины" />
-                        <CheckBox Content="Отгон в конце" IsChecked="{Binding TaperSecond}"
-                                  ToolTip="Доп. полоса: отгон (возврат) у второй точки. Снять — полоса обрывается полной шириной. На оси другой улицы или бокового проезда отгона нет без галочки" />
-                    </WrapPanel>
                 </StackPanel>
 
             <!-- Выбранный элемент (выбрана его ось) -->

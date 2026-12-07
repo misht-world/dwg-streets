@@ -9,10 +9,41 @@ using SimpleRoad.UI.Mvvm;
 
 namespace SimpleRoad.UI.Palette;
 
-/// <summary>Плитка шаблона элемента (доп. полоса, карман): щелчок — указать точки в чертеже.</summary>
-public sealed record ElementTile(ElementTemplate Template)
+/// <summary>
+/// Плитка шаблона элемента (доп. полоса, карман): щелчок — указать точки в чертеже. Неподходящая для выбранной улицы
+/// плитка приглушена, причина — в подсказке (<see cref="Reason"/>).
+/// </summary>
+public sealed class ElementTile : Observable
 {
+    private string? _reason;
+
+    public ElementTile(ElementTemplate template)
+    {
+        Template = template;
+    }
+
+    public ElementTemplate Template { get; }
+
     public string Name => Template.Name;
+
+    /// <summary>Почему элемент нельзя добавить на выбранную улицу; <c>null</c> — можно.</summary>
+    public string? Reason
+    {
+        get => _reason;
+        set
+        {
+            if (Set(ref _reason, value))
+            {
+                Raise(nameof(IsAvailable));
+                Raise(nameof(ToolTipText));
+            }
+        }
+    }
+
+    public bool IsAvailable => _reason is null;
+
+    /// <summary>Подсказка плитки: причина недоступности или описание.</summary>
+    public string ToolTipText => _reason ?? Tip;
 
     public string Tip => Template.Kind == AttachKind.Stop && Template.Pocket is { } p && Template.Platform is { } q
         ? string.Format(CultureInfo.InvariantCulture, "{0}: карман {1:0.##} м ({2:0.#} / {3:0.#} / {4:0.#} м) и площадка {5:0.##} × {6:0.#} м на его стоянке — связаны: площадка следует за карманом и удаляется с ним\nЩелчок — точка у кромки: начало заезда", Template.Name, p.Width, p.TaperIn, p.Length ?? 0, p.TaperOut, q.Width, q.Length ?? 0)
@@ -27,7 +58,7 @@ public sealed record ElementTile(ElementTemplate Template)
         : Template.Kind == AttachKind.SideRoad
         ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, островок {2:0.##} м, отворот {3:0}°\nЩелчок — две точки у кромки: начало съезда и конец въезда; тротуар и велодорожка огибают", Template.Name, Template.Width, Template.Island, 180 - Template.TurnoutAngle)
         : Template.Kind == AttachKind.ExtraLane
-        ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, отгоны {2:0.#} / {3:0.#} м (галочки ниже)\nЩелчок — две точки у кромки: начало и конец; точка на оси другой улицы или бокового проезда — без отгона", Template.Name, Template.Width, Template.TaperIn, Template.TaperOut)
+        ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} м, отгоны {2:0.#} / {3:0.#} м (снять — в строке подсказки, пока ставите)\nЩелчок — две точки у кромки: начало и конец; точка на оси другой улицы или бокового проезда — без отгона", Template.Name, Template.Width, Template.TaperIn, Template.TaperOut)
         : Template.Kind == AttachKind.TramPlatform
         ? string.Format(CultureInfo.InvariantCulture, "{0}: {1:0.##} × {2:0.#} м между трамвайным полотном и проезжей частью; проезжая часть и всё снаружи отгибаются плавно — радиус не меньше минимального радиуса шаблона (не задан — 40 м)\nЩелчок — на полотне со стороны платформы: её начало по ходу движения", Template.Name, Template.Width, Template.Length ?? 0, Template.BendLength)
         : Template.Kind == AttachKind.Platform
