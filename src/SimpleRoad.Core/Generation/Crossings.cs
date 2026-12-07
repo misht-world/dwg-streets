@@ -353,10 +353,10 @@ public static class Crossings
     }
 
     /// <summary>Тротуар и велодорожка продолжаются через въезд (пунктир), кромки въезда в них прерываются.</summary>
-    private static bool IsPassable(Slot? slot) => slot is { Type: ElementType.Sidewalk or ElementType.Bike };
+    internal static bool IsPassable(Slot? slot) => slot is { Type: ElementType.Sidewalk or ElementType.Bike };
 
     /// <summary>Крайняя кромка проезжей части стороны в точке <paramref name="s"/>.</summary>
-    private static RoadGenerator.Line? EdgeLine(List<RoadGenerator.Line> lines, Side side, double s) =>
+    internal static RoadGenerator.Line? EdgeLine(List<RoadGenerator.Line> lines, Side side, double s) =>
         lines.Where(l => l.Role == RoadGenerator.Roles.Edge && l.Layer == OutputLayer.Carriageway
                          && l.Run.PieceAt(s) is { } p && p.Side == side
                          && p.Inner?.Type == ElementType.Carriageway && p.Outer?.Type != ElementType.Carriageway)
@@ -366,7 +366,7 @@ public static class Crossings
     /// <summary>
     /// Покрытие въезда (контур для заливки): кромка, торец, вторая кромка обратно, кромка проезжей части между ними.
     /// </summary>
-    private static Path2? Surface(Path2 curb, Path2 a, Path2 b)
+    internal static Path2? Surface(Path2 curb, Path2 a, Path2 b)
     {
         try
         {
@@ -400,7 +400,7 @@ public static class Crossings
     }
 
     /// <summary>Параметры на <paramref name="path"/> всех пересечений с путём <paramref name="other"/>.</summary>
-    private static IEnumerable<double> Hits(Path2 path, Path2 other) =>
+    internal static IEnumerable<double> Hits(Path2 path, Path2 other) =>
         other.Segments.SelectMany(path.IntersectionParameters).Distinct().OrderBy(h => h);
 
     /// <summary>Длина луча, заведомо достающего до любой точки границы.</summary>

@@ -1042,7 +1042,8 @@ public sealed class RoadTrim
         return TrackCuts.Any(c => c.Dir == dir && Math.Abs(c.Offset - so.Offset) < 0.01 && u < c.U - 1e-9);
     }
 
-    private List<(double From, double To)> Removed(Path2 path, Func<Vec2, bool> removes)
+    /// <summary>Участки пути, где <paramref name="removes"/> истинно (пробы через <see cref="Step"/>, границы — делением пополам).</summary>
+    internal static List<(double From, double To)> Removed(Path2 path, Func<Vec2, bool> removes)
     {
         var samples = new List<double>();
         for (var i = 0; i < path.Segments.Count; i++)

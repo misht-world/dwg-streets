@@ -42,9 +42,9 @@ public static class RoadGenerator
 
     /// <summary>
     /// План улицы. <paramref name="parcels"/> — границы участков для въездов (handle → путь): кромки въезда
-    /// обрываются на них.
+    /// обрываются на них. <paramref name="mouths"/> — устья проездов, примыкающих к улице (<see cref="Adjoinings"/>).
     /// </summary>
-    public static RoadGeometry Generate(Path2 axis, Street road, IReadOnlyDictionary<string, Path2>? parcels = null, MarkingStyle? marking = null, IReadOnlyList<JunctionArms>? junctions = null)
+    public static RoadGeometry Generate(Path2 axis, Street road, IReadOnlyDictionary<string, Path2>? parcels = null, MarkingStyle? marking = null, IReadOnlyList<JunctionArms>? junctions = null, IReadOnlyList<AdjoiningGeometry>? mouths = null)
     {
         // Явные дуги на осях элементов (FILLET) — до поперечника: кромки и соседи идут по дуге.
         var arcWarnings = new List<string>();
@@ -86,6 +86,7 @@ public static class RoadGenerator
         var closures = new List<Path2>();
         Crossings.Apply(axis, road, cs, lines, extra, warnings, parcels, surfaces, closures);
         CrossSidewalks.Apply(axis, road, cs, lines, extra, warnings, surfaces, marking ?? MarkingStyle.Default, closures);
+        Adjoinings.Cut(axis, cs, lines, extra, surfaces, closures, mouths ?? Array.Empty<AdjoiningGeometry>());
         LaneArrows.Apply(axis, road, cs, junctions, extra, warnings, marking ?? MarkingStyle.Default);
         BusLanes.Apply(axis, cs, junctions, extra, marking ?? MarkingStyle.Default);
 

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="373" viewBox="0 0 880 373">
+<title>Проезд R 10</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="8" y="16" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#7f8c8d">Проезд R 10 · 1 м = 4 px</text>
+<path fill-rule="evenodd" d="M 40 333 L 840 333 L 840 321 L 40 321 L 40 333 Z" fill="#ffdf7fcc"/>
+<path fill-rule="evenodd" d="M 40 321 L 840 321 L 840 311 L 40 311 L 40 321 Z" fill="#005f7f"/>
+<path fill-rule="evenodd" d="M 40 311 L 840 311 L 840 308 L 40 308 L 40 311 Z" fill="#67a552cc"/>
+<path fill-rule="evenodd" d="M 40 308 L 840 308 L 840 252 L 492 252 L 388 252 L 40 252 L 40 308 Z" fill="#666666cc"/>
+<path fill-rule="evenodd" d="M 40 252 L 388 252 A 40 40 0 0 0 403.199 249 L 40 249 L 40 252 Z" fill="#67a552cc"/>
+<path fill-rule="evenodd" d="M 388 252 L 492 252 A 40 40 0 0 1 476.801 249 A 40 40 0 0 1 462.487 239 A 40 40 0 0 1 454.919 227 L 425.081 227 A 40 40 0 0 1 417.513 239 A 40 40 0 0 1 403.199 249 A 40 40 0 0 1 388 252 Z" fill="#666666cc"/>
+<path fill-rule="evenodd" d="M 492 252 L 840 252 L 840 249 L 476.801 249 A 40 40 0 0 0 492 252 Z" fill="#67a552cc"/>
+<path fill-rule="evenodd" d="M 40 249 L 403.199 249 A 40 40 0 0 0 417.513 239 L 40 239 L 40 249 Z" fill="#005f7f"/>
+<path fill-rule="evenodd" d="M 476.801 249 L 840 249 L 840 239 L 462.487 239 A 40 40 0 0 0 476.801 249 Z" fill="#005f7f"/>
+<path fill-rule="evenodd" d="M 40 239 L 417.513 239 A 40 40 0 0 0 425.081 227 L 420 227 L 40 227 L 40 239 Z" fill="#ffdf7fcc"/>
+<path fill-rule="evenodd" d="M 462.487 239 L 840 239 L 840 227 L 460 227 L 454.919 227 A 40 40 0 0 0 462.487 239 Z" fill="#ffdf7fcc"/>
+<path fill-rule="evenodd" d="M 428 212 A 40 40 0 0 1 425.081 227 L 454.919 227 A 40 40 0 0 1 452 212 L 428 212 Z" fill="#666666cc"/>
+<path fill-rule="evenodd" d="M 460 227 L 460 40 L 452 40 L 452 212 A 40 40 0 0 0 454.919 227 L 460 227 Z" fill="#ffdf7fcc"/>
+<path fill-rule="evenodd" d="M 452 212 L 452 40 L 428 40 L 428 212 L 452 212 Z" fill="#666666cc"/>
+<path fill-rule="evenodd" d="M 428 212 L 428 40 L 420 40 L 420 227 L 425.081 227 A 40 40 0 0 0 428 212 Z" fill="#ffdf7fcc"/>
+<path d="M 40 333 L 840 333" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 321 L 840 321" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 311 L 840 311" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 308 L 840 308" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 294 L 840 294" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 40 280 L 840 280" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 40 266 L 840 266" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 40 252 L 840 252" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 249 L 403.199 249" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 476.801 249 L 840 249" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 239 L 417.513 239" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 462.487 239 L 840 239" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 227 L 420 227" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 460 227 L 840 227" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 244 L 412 244" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 468 244 L 840 244" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 316 L 840 316" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 403.199 249 L 476.801 249" fill="none" stroke="#a04000" stroke-width="1" stroke-dasharray="3 3"/>
+<path d="M 417.513 239 L 462.487 239" fill="none" stroke="#a04000" stroke-width="1" stroke-dasharray="3 3"/>
+<path d="M 388 252 A 40 40 0 0 0 428 212" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 492 252 A 40 40 0 0 1 452 212" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 460 227 L 460 40" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 452 212 L 452 40" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 440 212 L 440 40" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 428 212 L 428 40" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 420 227 L 420 40" fill="none" stroke="#a04000" stroke-width="1"/>
+</svg>

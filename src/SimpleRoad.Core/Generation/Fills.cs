@@ -38,20 +38,25 @@ public static class Fills
         && c.Role is not (RoadGenerator.Roles.CenterLine or RoadGenerator.Roles.LaneDivider or RoadGenerator.Roles.TrackAxis
             or RoadGenerator.Roles.BikeCenter or RoadGenerator.Roles.Crossing);
 
-    /// <summary>Заливки улицы по её линиям после обрезки узлами <paramref name="junctions"/>.</summary>
-    public static List<Fill> Road(string roadId, Path2 axis, RoadGeometry geometry, IReadOnlyList<OutputCurve> trimmed, IEnumerable<JunctionGeometry> junctions)
+    /// <summary>
+    /// Заливки улицы по её линиям после обрезки узлами <paramref name="junctions"/>. <paramref name="ends"/> — концы
+    /// проезда, примыкающие к другим улицам: там заливает улица.
+    /// </summary>
+    public static List<Fill> Road(string roadId, Path2 axis, RoadGeometry geometry, IReadOnlyList<OutputCurve> trimmed, IEnumerable<JunctionGeometry> junctions, IEnumerable<AdjoiningGeometry>? ends = null)
     {
         var trims = junctions.Select(j => j.Trims.TryGetValue(roadId, out var t) ? t : null).OfType<RoadTrim>().ToList();
+        var joins = ends?.ToList() ?? new List<AdjoiningGeometry>();
         var paths = trimmed.Where(IsBoundary).Select(c => c.Path).ToList();
         paths.AddRange(trims.SelectMany(t => t.Cuts).Select(Across));
         paths.AddRange(EndCaps(axis, paths));
         paths.AddRange(geometry.Closures);
+        paths.AddRange(joins.SelectMany(j => j.PassageClosures));
 
         var strips = Contours(geometry);
         var result = new List<Fill>();
         foreach (var face in Faces.Find(paths))
         {
-            if (Inside(face) is not { } p || trims.Any(t => t.InZone(p)) || TypeAt(strips, p) is not { } type)
+            if (Inside(face) is not { } p || trims.Any(t => t.InZone(p)) || joins.Any(j => j.Covers(p)) || TypeAt(strips, p) is not { } type)
             {
                 continue;
             }

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="382.996" viewBox="0 0 880 382.996">
+<title>Проезд под 60° к улице снизу, конец у бортового камня</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="8" y="16" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#7f8c8d">Проезд под 60° к улице снизу, конец у бортового камня · 1 м = 4 px</text>
+<path fill-rule="evenodd" d="M 40 146 L 386.253 146 L 392.336 146 A 24 24 0 0 0 389.688 134 L 40 134 L 40 146 Z" fill="#ffdf7fcc"/>
+<path fill-rule="evenodd" d="M 432.434 146 L 840 146 L 840 134 L 430.122 134 L 423.198 146 L 432.434 146 Z" fill="#ffdf7fcc"/>
+<path fill-rule="evenodd" d="M 40 134 L 389.688 134 A 24 24 0 0 0 379.976 124 L 40 124 L 40 134 Z" fill="#005f7f"/>
+<path fill-rule="evenodd" d="M 430.122 134 L 840 134 L 840 124 L 439.865 124 A 24 24 0 0 0 430.696 133.005 L 430.122 134 Z" fill="#005f7f"/>
+<path fill-rule="evenodd" d="M 40 124 L 379.976 124 A 24 24 0 0 0 368.357 121 L 40 121 L 40 124 Z" fill="#67a552cc"/>
+<path fill-rule="evenodd" d="M 439.865 124 L 840 124 L 840 121 L 840 65 L 40 65 L 40 121 L 368.357 121 A 24 24 0 0 1 379.976 124 A 24 24 0 0 1 389.688 134 A 24 24 0 0 1 392.336 146 L 423.198 146 L 430.122 134 L 430.696 133.005 A 24 24 0 0 1 439.865 124 Z" fill="#666666cc"/>
+<path fill-rule="evenodd" d="M 40 65 L 840 65 L 840 62 L 40 62 L 40 65 Z" fill="#67a552cc"/>
+<path fill-rule="evenodd" d="M 40 62 L 840 62 L 840 52 L 40 52 L 40 62 Z" fill="#005f7f"/>
+<path fill-rule="evenodd" d="M 40 52 L 840 52 L 840 40 L 40 40 L 40 52 Z" fill="#ffdf7fcc"/>
+<path fill-rule="evenodd" d="M 392.336 146 A 24 24 0 0 1 389.145 156.995 L 423.198 146 L 392.336 146 Z" fill="#666666cc"/>
+<path fill-rule="evenodd" d="M 318.763 342.996 L 432.434 146 L 423.198 146 L 311.834 338.997 L 318.763 342.996 Z" fill="#ffdf7fcc"/>
+<path fill-rule="evenodd" d="M 311.834 338.997 L 423.198 146 L 389.145 156.995 L 291.046 327.003 L 311.834 338.997 Z" fill="#666666cc"/>
+<path fill-rule="evenodd" d="M 291.046 327.003 L 389.145 156.995 A 24 24 0 0 0 392.336 146 L 386.253 146 L 284.117 323.004 L 291.046 327.003 Z" fill="#ffdf7fcc"/>
+<path d="M 40 146 L 386.253 146" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 432.434 146 L 840 146" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 134 L 389.688 134" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 430.122 134 L 840 134" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 124 L 379.976 124" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 439.865 124 L 840 124" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 121 L 840 121" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 107 L 840 107" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 40 93 L 840 93" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 40 79 L 840 79" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 40 65 L 840 65" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 62 L 840 62" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 52 L 840 52" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 40 L 840 40" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 57 L 840 57" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 129 L 386.246 129" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 433.595 129 L 840 129" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 389.688 134 L 430.122 134" fill="none" stroke="#a04000" stroke-width="1" stroke-dasharray="3 3"/>
+<path d="M 379.976 124 L 439.865 124" fill="none" stroke="#a04000" stroke-width="1" stroke-dasharray="3 3"/>
+<path d="M 368.357 121 A 24 24 0 0 1 389.145 156.995" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 451.484 121 A 24 24 0 0 0 430.696 133.005 L 423.198 146" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 318.763 342.996 L 432.434 146" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 311.834 338.997 L 423.198 146" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 301.44 333 L 406.171 151.497" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="8 6"/>
+<path d="M 291.046 327.003 L 389.145 156.995" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 284.117 323.004 L 386.253 146" fill="none" stroke="#a04000" stroke-width="1"/>
+</svg>
