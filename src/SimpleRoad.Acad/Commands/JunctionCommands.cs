@@ -37,7 +37,7 @@ public sealed class JunctionCommands
         }
 
         var ed = doc.Editor;
-        var action = Keyword(ed, "Узел", "Create", ("Create", "Создать"), ("Edit", "Изменить"), ("Delete", "Удалить"));
+        var action = Keyword(ed, "Узел", "Create", ("Create", "Создать"), ("Edit", "Изменить"), ("Tram", "Трамвай"), ("Delete", "Удалить"));
         switch (action)
         {
             case "Create":
@@ -46,10 +46,128 @@ public sealed class JunctionCommands
             case "Edit":
                 Edit(doc);
                 break;
+            case "Tram":
+                TramTurns(doc);
+                break;
             case "Delete":
                 Delete(doc);
                 break;
         }
+    }
+
+    /// <summary>
+    /// Повороты трамвая (пользователь, 2026-12-07): щелчок по пути у узла, откуда, и по пути, куда — поворот R 40;
+    /// те же два пути ещё раз — поворот снят. Радиус — ручкой на дуге (не меньше 40 м). Enter — выход.
+    /// </summary>
+    private static void TramTurns(Document doc)
+    {
+        var ed = doc.Editor;
+        while (true)
+        {
+            if (PickTrack(doc, "\nПуть трамвая у узла, откуда (Enter — выход): ", null) is not { } from)
+            {
+                return;
+            }
+
+            if (PickTrack(doc, "\nПуть, куда: ", from.Junction) is not { } to)
+            {
+                return;
+            }
+
+            if (to.Track.Ref == from.Track.Ref)
+            {
+                ed.WriteMessage("\nЭто тот же путь.");
+                continue;
+            }
+
+            var junction = from.Junction;
+            var turns = junction.TramTurns.ToList();
+            var existing = turns.FindIndex(t => t.Joins(from.Track.Ref, to.Track.Ref));
+            if (existing >= 0)
+            {
+                turns.RemoveAt(existing);
+                ed.WriteMessage("\nПоворот снят.");
+            }
+            else
+            {
+                turns.Add(new TramTurn(from.Track.Ref, to.Track.Ref, TramTurn.DefaultRadius));
+            }
+
+            junction = Save(doc, junction with { TramTurns = turns });
+            if (existing < 0)
+            {
+                var built = Geometry(doc, junction);
+                var warning = built.Warnings.FirstOrDefault(w => w.StartsWith(Invariant($"Поворот трамвая {turns.Count}:"), StringComparison.Ordinal));
+                ed.WriteMessage(warning is null
+                    ? Invariant("\nПоворот трамвая R {0:0} м. Радиус — ручкой на дуге (не меньше {1:0} м); те же пути ещё раз — снять.", TramTurn.DefaultRadius, TramTurn.MinRadius)
+                    : "\n" + warning);
+            }
+        }
+    }
+
+    /// <summary>Путь трамвая у узла по щелчку: узел — ближайший к точке (или заданный), путь — ближайший к точке.</summary>
+    private static (Junction Junction, TrackRay Track)? PickTrack(Document doc, string message, Junction? junction)
+    {
+        var ed = doc.Editor;
+        while (true)
+        {
+            var picked = ed.GetPoint(new PromptPointOptions(message) { AllowNone = true });
+            if (picked.Status != PromptStatus.OK)
+            {
+                return null;
+            }
+
+            var p = picked.Value.TransformBy(ed.CurrentUserCoordinateSystem).ToVec2();
+            var candidates = junction is not null ? new List<Junction> { junction } : AllJunctions(doc).OrderBy(j => j.Point.DistanceTo(p)).Take(3).ToList();
+            foreach (var j in candidates)
+            {
+                if (SimpleRoad.Core.Generation.TramTurns.Nearest(Geometry(doc, j).Tracks, p) is { } track)
+                {
+                    return (j, track);
+                }
+            }
+
+            ed.WriteMessage(junction is null
+                ? "\nРядом с точкой нет трамвайного пути, входящего в узел. Щёлкните ось пути на ветви узла."
+                : "\nУ этого узла рядом с точкой нет трамвайного пути.");
+        }
+    }
+
+    private static List<Junction> AllJunctions(Document doc)
+    {
+        using var tr = doc.Database.TransactionManager.StartOpenCloseTransaction();
+        var all = JunctionStorage.ReadAll(tr, doc.Database);
+        tr.Commit();
+        return all;
+    }
+
+    private static JunctionGeometry Geometry(Document doc, Junction junction)
+    {
+        using var tr = doc.Database.TransactionManager.StartOpenCloseTransaction();
+        var roads = Network.Index(tr, doc.Database).ToDictionary(p => p.Key, p => new JunctionRoad(p.Value.Path, p.Value.Street));
+        tr.Commit();
+        return JunctionGenerator.Generate(junction, roads);
+    }
+
+    /// <summary>Ручка поворота трамвая отпущена: записать радиус (не меньше 40 м) и перестроить узел.</summary>
+    internal static void SetTramTurnRadius(Document doc, string junctionId, int turn, double radius)
+    {
+        var junction = AllJunctions(doc).FirstOrDefault(j => j.Id == junctionId);
+        if (junction is null || turn < 0 || turn >= junction.TramTurns.Count)
+        {
+            return;
+        }
+
+        radius = Math.Max(TramTurn.MinRadius, radius);
+        if (Tolerance.AreEqual(junction.TramTurns[turn].Radius, radius))
+        {
+            return;
+        }
+
+        var turns = junction.TramTurns.ToList();
+        turns[turn] = turns[turn] with { Radius = radius };
+        Save(doc, junction with { TramTurns = turns });
+        doc.Editor.WriteMessage(Invariant("\nПоворот трамвая: R {0:0.##} м.", radius));
     }
 
     private static void Create(Document doc)

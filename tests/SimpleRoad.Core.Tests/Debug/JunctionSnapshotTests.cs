@@ -191,6 +191,26 @@ public class JunctionSnapshotTests
         Snapshot.Match("junction_tram_tee", Render("Трамвайная улица примыкает: пути обрываются у узла (повороты — вручную)", tee, new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
     }
 
+    [Fact]
+    public void TramTurnsAtTee()
+    {
+        // Обе улицы с трамваем по центру, северная кончается в узле. Повороты вручную, R 40: с западного пути северной
+        // (на юг) — направо, на северный путь главной к западу; с южного пути главной (с запада на восток) — налево, на
+        // восточный путь северной. Пути северной сняты до касания.
+        var roads = Roads(
+            ("a", Line(-100, 0, 100, 0), TramTests.TramTemplate()),
+            ("b", Line(0, 100, 0, 0), TramTests.TramTemplate()));
+        var junction = new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)
+        {
+            TramTurns = new[]
+            {
+                new TramTurn(new TrackRef(1, -1, 0), new TrackRef(0, -1, 1), TramTurn.DefaultRadius),
+                new TramTurn(new TrackRef(0, -1, 0), new TrackRef(1, -1, 1), TramTurn.DefaultRadius),
+            },
+        };
+        Snapshot.Match("junction_tram_turns", Render("Повороты трамвая R 40 у Т-узла: заданы вручную, пути примыкающей улицы — до касания", roads, junction));
+    }
+
     internal static Path2 Line(double x1, double y1, double x2, double y2) => new(new Segment[] { new LineSeg(new Vec2(x1, y1), new Vec2(x2, y2)) });
 
     internal static Dictionary<string, JunctionRoad> Roads(params (string Id, Path2 Axis, RoadTemplate Template)[] roads) =>

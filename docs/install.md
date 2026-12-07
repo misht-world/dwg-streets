@@ -70,7 +70,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1
    `street_stop_platform`, `street_side_road`, `street_driveways`, `street_cross_sidewalk`, `junction_x90`,
    `junction_side_road`, `junction_drawn_crossings`, `junction_turn_lane`, `junction_lane_after_rotation`, `axis_fillet`,
    `street_lane_into_side_road`, заливки — `fills_street`, `fills_junction_x90`, `fills_junction_tee`,
-   `fills_junction_l`, `fills_junction_median`; разметка переходов — `street_cross_sidewalk`, `junction_drawn_crossings`; стрелки манёвров — `junction_lane_arrows`; полоса ОТ — `junction_bus_lane`; трамвай — `junction_tram_cross`, `junction_tram_tee`.
+   `fills_junction_l`, `fills_junction_median`; разметка переходов — `street_cross_sidewalk`, `junction_drawn_crossings`; стрелки манёвров — `junction_lane_arrows`; полоса ОТ — `junction_bus_lane`; трамвай — `junction_tram_cross`, `junction_tram_tee`, `junction_tram_turns`.
 6. Автотесты (без AutoCAD): `dotnet test SimpleRoad.sln`.
 
 Вернуть прежнюю версию: закрыть AutoCAD → `git switch --detach origin/main` → `scripts\install.ps1` →

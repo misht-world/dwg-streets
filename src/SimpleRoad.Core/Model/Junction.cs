@@ -35,6 +35,9 @@ public sealed record Junction
     /// </summary>
     public IReadOnlyDictionary<string, double> CornerRadii { get; init; } = new Dictionary<string, double>();
 
+    /// <summary>Повороты трамвая (задаются вручную, пользователь 2026-12-07).</summary>
+    public IReadOnlyList<TramTurn> TramTurns { get; init; } = System.Array.Empty<TramTurn>();
+
     /// <summary>Handle вставки блока с геометрией узла.</summary>
     public string? OutputBlockHandle { get; init; }
 
@@ -48,6 +51,7 @@ public sealed record Junction
         other is not null && Id == other.Id && Point == other.Point && CornerRadius.Equals(other.CornerRadius)
         && OutputBlockHandle == other.OutputBlockHandle
         && System.Linq.Enumerable.SequenceEqual(RoadIds, other.RoadIds)
+        && System.Linq.Enumerable.SequenceEqual(TramTurns, other.TramTurns)
         && CornerRadii.Count == other.CornerRadii.Count
         && System.Linq.Enumerable.All(CornerRadii, p => other.CornerRadii.TryGetValue(p.Key, out var v) && v.Equals(p.Value));
 

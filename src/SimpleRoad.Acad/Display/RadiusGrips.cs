@@ -49,13 +49,16 @@ internal abstract class RadiusGrip : GripData
 
     public double Max { get; }
 
+    /// <summary>Наименьший радиус ручки, м (поворот трамвая — 40).</summary>
+    public double Min { get; init; }
+
     public double Elevation { get; }
 
     /// <summary>Рисовать дугу нового радиуса при перетаскивании (у оси её и так показывает AutoCAD).</summary>
     protected abstract bool PreviewArc { get; }
 
     /// <summary>Радиус для положения курсора: по биссектрисе, с шагом, в пределах.</summary>
-    public double RadiusFor(Point3d point) => FilletHandle.Snap(Handle.RadiusAt(point.ToVec2()), Step, max: Max);
+    public double RadiusFor(Point3d point) => FilletHandle.Snap(Handle.RadiusAt(point.ToVec2()), Step, min: Min, max: Max);
 
     public override bool ViewportDraw(ViewportDraw worldDraw, ObjectId entityId, DrawType type, Point3d? imageGripPoint, int gripSizeInPixels)
     {
@@ -138,6 +141,28 @@ internal sealed class CornerRadiusGrip : RadiusGrip
         string.Format(CultureInfo.InvariantCulture, "Радиус угла R {0:0.##} м — тяните к углу или от него. Общий радиус узла — SR_JUNCTION", Radius);
 }
 
+/// <summary>Ручка радиуса поворота трамвая в узле: не меньше 40 м (пользователь, 2026-12-07).</summary>
+internal sealed class TramTurnGrip : RadiusGrip
+{
+    public TramTurnGrip(string junctionId, int turn, FilletHandle handle, double radius, double step, double elevation)
+        : base(handle, radius, step, double.PositiveInfinity, elevation)
+    {
+        JunctionId = junctionId;
+        Turn = turn;
+        Min = TramTurn.MinRadius;
+    }
+
+    public string JunctionId { get; }
+
+    /// <summary>Номер поворота в <see cref="Junction.TramTurns"/>.</summary>
+    public int Turn { get; }
+
+    protected override bool PreviewArc => true;
+
+    public override string GetTooltip() =>
+        string.Format(CultureInfo.InvariantCulture, "Поворот трамвая R {0:0.##} м — тяните; не меньше {1:0} м", Radius, TramTurn.MinRadius);
+}
+
 /// <summary>
 /// Ручки Simple Road на осях и блоках узлов (SPEC v2 §5: «у каждого угла узла — ручка радиуса»):
 /// дуги оси между прямыми — ручка радиуса (вместо стандартной средней ручки дуги); блок узла — ручки радиусов углов;
@@ -149,7 +174,7 @@ internal sealed class RadiusGripOverrule : GripOverrule
 
     /// <summary>Узлы по handle блока, с углами; сбрасывается после каждой команды (узлы и улицы могли измениться).</summary>
     private static readonly Dictionary<Database, Dictionary<string, Junction>> Junctions = new();
-    private static readonly Dictionary<string, (IReadOnlyList<JunctionCorner> Corners, double Elevation)> Corners = new();
+    private static readonly Dictionary<string, (IReadOnlyList<JunctionCorner> Corners, IReadOnlyList<TramTurnArc> Turns, double Elevation)> Corners = new();
     private static double? _step;
 
     public static void Attach()
@@ -266,6 +291,9 @@ internal sealed class RadiusGripOverrule : GripOverrule
                     // Блок узла не двигается; радиус записывается после команды (копия при перетаскивании — без записи).
                     RoadWatcher.Defer(db, doc => JunctionCommands.SetCornerRadius(doc, corner.JunctionId, corner.CornerKey, radius));
                     break;
+                case TramTurnGrip turn when !entity.ObjectId.IsNull && entity.Database is { } db:
+                    RoadWatcher.Defer(db, doc => JunctionCommands.SetTramTurnRadius(doc, turn.JunctionId, turn.Turn, radius));
+                    break;
             }
         }
         catch (System.Exception)
@@ -353,7 +381,8 @@ internal sealed class RadiusGripOverrule : GripOverrule
             tr.Commit();
             var roads = index.ToDictionary(p => p.Key, p => new JunctionRoad(p.Value.Path, p.Value.Street));
             var elevation = junction.RoadIds.Where(index.ContainsKey).Select(id => index[id].Elevation).DefaultIfEmpty(0).First();
-            data = (JunctionGenerator.Generate(junction, roads).Corners, elevation);
+            var geometry = JunctionGenerator.Generate(junction, roads);
+            data = (geometry.Corners, geometry.TramTurnArcs, elevation);
             Corners[junction.Id] = data;
         }
 
@@ -363,6 +392,14 @@ internal sealed class RadiusGripOverrule : GripOverrule
             if (corner.Radius > 0 && corner.Curb is { } curb && FilletHandle.Of(curb) is { } handle)
             {
                 result.Add(new CornerRadiusGrip(junction.Id, corner.Key, handle, curb.Radius, Step, data.Elevation));
+            }
+        }
+
+        foreach (var turn in data.Turns)
+        {
+            if (FilletHandle.Of(turn.Arc) is { } handle)
+            {
+                result.Add(new TramTurnGrip(junction.Id, turn.Index, handle, turn.Arc.Radius, Step, data.Elevation));
             }
         }
 

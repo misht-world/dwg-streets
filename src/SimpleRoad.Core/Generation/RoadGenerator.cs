@@ -19,6 +19,9 @@ public static class RoadGenerator
         public const string CenterLine = "center";
         public const string LaneDivider = "lane";
         public const string TrackAxis = "track";
+
+        /// <summary>Поворот трамвая в узле (дуга между путями двух ветвей).</summary>
+        public const string TrackTurn = "track-turn";
         public const string BikeCenter = "bike-center";
         public const string Corner = "corner";
         public const string Cap = "cap";
@@ -258,6 +261,34 @@ public static class RoadGenerator
     }
 
     // ---------------- внутренняя разметка элементов ----------------
+
+    /// <summary>Смещения осей трамвайных путей в месте <paramref name="s"/> (как на плане), по возрастанию — справа налево.</summary>
+    internal static List<double> TrackOffsets(CrossSection cs, double s)
+    {
+        var result = new List<double>();
+        foreach (var slot in cs.Left.Concat(cs.Right).Where(x => x.Type == ElementType.TramBed && x.Width.At(s) > Tolerance.Eps))
+        {
+            var sign = slot.Side == Side.Left ? 1.0 : -1.0;
+            var center = PiecewiseLinear.Parallel(slot.InnerOffset, slot.Width * (sign / 2)).At(s);
+            var spacing = slot.Attr.Element.TrackSpacing;
+            if (IsCentralTram(cs, slot) && spacing > 0)
+            {
+                result.Add(sign * spacing / 2);
+            }
+            else if (spacing > 0)
+            {
+                result.Add(center - (spacing / 2));
+                result.Add(center + (spacing / 2));
+            }
+            else
+            {
+                result.Add(center);
+            }
+        }
+
+        result.Sort();
+        return result;
+    }
 
     /// <summary>Трамвайное полотно у оси на обеих сторонах — одно полотно, ось улицы посередине.</summary>
     private static bool IsCentralTram(CrossSection cs, Slot slot) =>

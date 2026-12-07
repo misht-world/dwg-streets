@@ -31,6 +31,12 @@ public static class JunctionSerializer
             ["roads"] = new JsonArray(junction.RoadIds.Select(id => (JsonNode)new JsonString(id))),
             ["cornerRadius"] = new JsonNumber(junction.CornerRadius),
             ["cornerRadii"] = radii,
+            ["tramTurns"] = new JsonArray(junction.TramTurns.Select(t => (JsonNode)new JsonObject
+            {
+                ["from"] = WriteTrack(t.From),
+                ["to"] = WriteTrack(t.To),
+                ["radius"] = new JsonNumber(t.Radius),
+            })),
             ["outputBlockHandle"] = ModelJson.Str(junction.OutputBlockHandle),
         };
         return o.ToJson(indented: false);
@@ -79,7 +85,19 @@ public static class JunctionSerializer
             o.Number("cornerRadius"))
         {
             CornerRadii = radii,
+            TramTurns = (o["tramTurns"] as JsonArray)?.Objects
+                .Select(t => new TramTurn(ReadTrack(t.Object("from")), ReadTrack(t.Object("to")), Math.Max(TramTurn.MinRadius, t.OptNumber("radius", TramTurn.DefaultRadius))))
+                .ToList() ?? new List<TramTurn>(),
             OutputBlockHandle = o.OptString("outputBlockHandle"),
         };
     }
+
+    private static JsonObject WriteTrack(TrackRef t) => new()
+    {
+        ["road"] = new JsonNumber(t.Road),
+        ["dir"] = new JsonNumber(t.Direction),
+        ["track"] = new JsonNumber(t.Track),
+    };
+
+    private static TrackRef ReadTrack(JsonObject o) => new((int)o.Number("road"), o.Number("dir") >= 0 ? 1 : -1, (int)o.Number("track"));
 }

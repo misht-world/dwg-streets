@@ -33,6 +33,12 @@ public sealed record JunctionGeometry(
     /// <summary>Направления ветвей от точки узла (единичные векторы): по ним стрелки манёвров узнают, куда можно повернуть.</summary>
     public IReadOnlyList<Vec2> Arms { get; init; } = System.Array.Empty<Vec2>();
 
+    /// <summary>Трамвайные пути на ветвях узла (для выбора поворота щелчком).</summary>
+    public IReadOnlyList<TrackRay> Tracks { get; init; } = System.Array.Empty<TrackRay>();
+
+    /// <summary>Дуги поворотов трамвая (для ручек радиуса).</summary>
+    public IReadOnlyList<TramTurnArc> TramTurnArcs { get; init; } = System.Array.Empty<TramTurnArc>();
+
     /// <summary>Угол узла, в котором лежит точка <paramref name="p"/>; <c>null</c> — углов нет.</summary>
     public JunctionCorner? CornerAt(Vec2 p) =>
         p.AlmostEquals(Point) ? null : Corners.FirstOrDefault(c => c.Contains((p - Point).Angle));
@@ -173,7 +179,14 @@ public static class JunctionGenerator
             CrossingsInside(arm, warnings);
         }
 
-        return new JunctionGeometry(point, curves, trims, corners, warnings) { Arms = arms.Select(a => a.Direction).ToList() };
+        var tracks = arms.SelectMany(a => TramTurns.Rays(a.RoadIndex, junction.RoadIds[a.RoadIndex], a.Street.Axis, a.Cs, a.D0, a.Dir)).ToList();
+        var turnArcs = TramTurns.Apply(junction, tracks, trims, curves, warnings);
+        return new JunctionGeometry(point, curves, trims, corners, warnings)
+        {
+            Arms = arms.Select(a => a.Direction).ToList(),
+            Tracks = tracks,
+            TramTurnArcs = turnArcs,
+        };
     }
 
     // ---------------- точка узла ----------------
@@ -906,6 +919,12 @@ public sealed class RoadTrim
     /// <summary>Ветви по направлению: +1 — к концу оси, −1 — к началу. Нет ветви — ось кончается в узле, всё за ним удаляется.</summary>
     public Dictionary<int, ArmTrim> Arms { get; } = new();
 
+    /// <summary>
+    /// Пути, обрезанные дальше узла поворотами трамвая (улица в узле кончается): ветвь, смещение пути, до какого
+    /// расстояния от узла путь снят.
+    /// </summary>
+    public List<(int Dir, double Offset, double U)> TrackCuts { get; } = new();
+
     /// <summary>Удаляется ли точка с расстоянием по оси <paramref name="d"/> и смещением <paramref name="o"/>.</summary>
     public bool Removes(double d, double o)
     {
@@ -958,6 +977,7 @@ public sealed class RoadTrim
     public IReadOnlyList<OutputCurve> Apply(IReadOnlyList<OutputCurve> curves)
     {
         var reach = Arms.Values.SelectMany(a => new[] { a.InteriorT }.Concat(new[] { Side.Left, Side.Right }.SelectMany(s => a.On(s).Levels.Select(l => l.T + l.AbsOffset))))
+            .Concat(TrackCuts.Select(c => c.U + Math.Abs(c.Offset)))
             .DefaultIfEmpty(0).Max() + 10;
         var result = new List<OutputCurve>(curves.Count);
         foreach (var curve in curves)
@@ -980,7 +1000,7 @@ public sealed class RoadTrim
 
             var b = curve.Path.Bounds;
             var far = Point.X < b.MinX - reach || Point.X > b.MaxX + reach || Point.Y < b.MinY - reach || Point.Y > b.MaxY + reach;
-            var removed = far ? new List<(double, double)>() : Removed(curve.Path);
+            var removed = far ? new List<(double, double)>() : Removed(curve.Path, curve.Role == RoadGenerator.Roles.TrackAxis && TrackCuts.Count > 0 ? RemovesTrack : RemovesPoint);
             if (removed.Count == 0)
             {
                 result.Add(curve);
@@ -1005,7 +1025,22 @@ public sealed class RoadTrim
         return Removes(so.Station - _alignment.StationStart, so.Offset);
     }
 
-    private List<(double From, double To)> Removed(Path2 path)
+    /// <summary>Как <see cref="RemovesPoint"/>, и ещё — участок пути до поворота трамвая (<see cref="TrackCuts"/>).</summary>
+    private bool RemovesTrack(Vec2 p)
+    {
+        var so = _alignment.Project(p);
+        var d = so.Station - _alignment.StationStart;
+        if (Removes(d, so.Offset))
+        {
+            return true;
+        }
+
+        var dir = d >= D0 ? 1 : -1;
+        var u = Math.Abs(d - D0);
+        return TrackCuts.Any(c => c.Dir == dir && Math.Abs(c.Offset - so.Offset) < 0.01 && u < c.U - 1e-9);
+    }
+
+    private List<(double From, double To)> Removed(Path2 path, Func<Vec2, bool> removes)
     {
         var samples = new List<double>();
         for (var i = 0; i < path.Segments.Count; i++)
@@ -1021,11 +1056,11 @@ public sealed class RoadTrim
 
         samples.Add(path.Length);
         var result = new List<(double, double)>();
-        var state = RemovesPoint(path.PointAt(samples[0]));
+        var state = removes(path.PointAt(samples[0]));
         double? from = state ? 0 : null;
         for (var k = 1; k < samples.Count; k++)
         {
-            var next = RemovesPoint(path.PointAt(samples[k]));
+            var next = removes(path.PointAt(samples[k]));
             if (next == state)
             {
                 continue;
@@ -1036,7 +1071,7 @@ public sealed class RoadTrim
             for (var it = 0; it < 60 && hi - lo > 1e-10; it++)
             {
                 var mid = (lo + hi) / 2;
-                if (RemovesPoint(path.PointAt(mid)) == state)
+                if (removes(path.PointAt(mid)) == state)
                 {
                     lo = mid;
                 }

@@ -59,4 +59,83 @@ public class TramTests
         Assert.Equal(2, stem.Length);
         Assert.All(stem, c => Assert.True(System.Math.Min(c.Path.Start.Y, c.Path.End.Y) > 7, $"{c.Path.Start} — {c.Path.End}"));
     }
+
+    /// <summary>Т-узел: трамвайная главная запад — восток насквозь, трамвайная улица с севера кончается в узле.</summary>
+    private static (System.Collections.Generic.Dictionary<string, JunctionRoad> Roads, Junction Junction) Tee(params TramTurn[] turns)
+    {
+        var roads = JunctionSnapshotTests.Roads(
+            ("a", JunctionSnapshotTests.Line(-100, 0, 100, 0), TramTemplate()),
+            ("b", JunctionSnapshotTests.Line(0, 100, 0, 0), TramTemplate()));
+        return (roads, new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12) { TramTurns = turns });
+    }
+
+    // Пути: у «a» (ось на восток) 0 — южный (y = −1,6), 1 — северный; у «b» (ось на юг) 0 — западный (x = −1,6), 1 — восточный.
+    private static readonly TrackRef StemEast = new(1, -1, 1);
+    private static readonly TrackRef MainEastNorth = new(0, 1, 1);
+    private static readonly TrackRef MainWestNorth = new(0, -1, 1);
+
+    [Fact]
+    public void TurnIsAnArcTangentToBothTracks()
+    {
+        // С восточного пути северной улицы на северный путь главной к востоку, R 40: вершина (1,6; 1,6), касания в 40 м.
+        var (roads, junction) = Tee(new TramTurn(StemEast, MainEastNorth, TramTurn.DefaultRadius));
+        var g = JunctionGenerator.Generate(junction, roads);
+        Assert.Empty(g.Warnings);
+        var turn = Assert.Single(g.Curves, c => c.Role == RoadGenerator.Roles.TrackTurn);
+        Assert.Equal(OutputLayer.Tram, turn.Layer);
+        var arc = Assert.IsType<ArcSeg>(Assert.Single(turn.Path.Segments));
+        Near.Equal(40, arc.Radius, 1e-9);
+        Near.Equal(new Vec2(1.6, 41.6), arc.Start, 1e-9);
+        Near.Equal(new Vec2(41.6, 1.6), arc.End, 1e-9);
+        Assert.Equal(0, Assert.Single(g.TramTurnArcs).Index);
+
+        // Путь улицы, которая кончается в узле, снят до касания; второй её путь — как был (у кромки узла, ~23 м); пути главной — целые.
+        var stem = Tracks(JunctionGeometry.TrimRoad("b", RoadGenerator.Generate(roads["b"].Axis, roads["b"].Street).Curves, new[] { g }));
+        Near.Equal(41.6, stem.Single(c => System.Math.Abs(c.Path.Start.X - 1.6) < 1e-6).Path.Bounds.MinY, 1e-6);
+        var other = stem.Single(c => System.Math.Abs(c.Path.Start.X + 1.6) < 1e-6).Path.Bounds;
+        Assert.True(other.MinY < 30, $"{other.MinY} {other.MaxY}");
+        var main = Tracks(JunctionGeometry.TrimRoad("a", RoadGenerator.Generate(roads["a"].Axis, roads["a"].Street).Curves, new[] { g }));
+        Assert.All(main, c => Near.Equal(200, c.Path.Length, 1e-6));
+    }
+
+    [Fact]
+    public void TwoTurnsFromOneTrackShareItsEnd()
+    {
+        // С одного пути направо R 40 и налево R 60: путь снят до дальнего касания (60 м), к ближнему — прямая вставка.
+        var (roads, junction) = Tee(new TramTurn(StemEast, MainEastNorth, 40), new TramTurn(StemEast, MainWestNorth, 60));
+        var g = JunctionGenerator.Generate(junction, roads);
+        Assert.Empty(g.Warnings);
+        var turns = g.Curves.Where(c => c.Role == RoadGenerator.Roles.TrackTurn).ToList();
+        Assert.Equal(2, turns.Count);
+        var east = turns.Single(c => c.Path.End.X > 0);
+        Assert.Equal(2, east.Path.Segments.Count);
+        Near.Equal(new Vec2(1.6, 61.6), east.Path.Start, 1e-9);
+        Near.Equal(new Vec2(1.6, 41.6), east.Path.Segments[0].End, 1e-9);
+        var west = turns.Single(c => c.Path.End.X < 0);
+        Near.Equal(60, Assert.IsType<ArcSeg>(Assert.Single(west.Path.Segments)).Radius, 1e-9);
+    }
+
+    [Fact]
+    public void TracksArePickedByClickAndStraightTurnIsRefused()
+    {
+        var (roads, junction) = Tee(new TramTurn(MainWestNorth, MainEastNorth, 40));
+        var g = JunctionGenerator.Generate(junction, roads);
+        Assert.Equal(StemEast, TramTurns.Nearest(g.Tracks, new Vec2(1.9, 30))!.Ref);
+        Assert.Equal(MainEastNorth, TramTurns.Nearest(g.Tracks, new Vec2(30, 1.4))!.Ref);
+        Assert.Null(TramTurns.Nearest(g.Tracks, new Vec2(30, 30)));
+
+        // Пути одной прямой — поворот не строится, предупреждение.
+        Assert.Contains(g.Warnings, w => w.Contains("Поворот трамвая 1"));
+        Assert.DoesNotContain(g.Curves, c => c.Role == RoadGenerator.Roles.TrackTurn);
+    }
+
+    [Fact]
+    public void TurnsAreSavedWithTheJunctionAndRadiusIsAtLeast40()
+    {
+        var junction = new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12) { TramTurns = new[] { new TramTurn(StemEast, MainEastNorth, 55) } };
+        Assert.Equal(junction, JunctionSerializer.Deserialize(JunctionSerializer.Serialize(junction)));
+
+        var small = JunctionSerializer.Serialize(junction with { TramTurns = new[] { new TramTurn(StemEast, MainEastNorth, 20) } });
+        Near.Equal(TramTurn.MinRadius, JunctionSerializer.Deserialize(small).TramTurns.Single().Radius, 1e-9);
+    }
 }
