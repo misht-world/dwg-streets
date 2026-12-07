@@ -11,8 +11,8 @@ using DwgStreets.Core.Serialization;
 
 namespace DwgStreets.Acad.Rebuild;
 
-/// <summary>Результат перестроения одной дороги.</summary>
-internal sealed record BuildResult(Street Street, IReadOnlyList<string> Warnings, bool IsCopy);
+/// <summary>Результат перестроения одной дороги; <see cref="ForJunctions"/> — её линии для заливок узлов.</summary>
+internal sealed record BuildResult(Street Street, IReadOnlyList<string> Warnings, bool IsCopy, FillRoad? ForJunctions = null);
 
 /// <summary>
 /// Перестроение дороги: геометрия из Core (с обрезкой узлами) → содержимое анонимного блока (одна вставка на дорогу).
@@ -51,12 +51,28 @@ internal static class RoadBuilder
         road = ElementAxisWriter.Sync(tr, axis, path, road, previous, config, warnings);
         var geometry = RoadGenerator.Generate(path, road, parcels);
         warnings.AddRange(geometry.Warnings);
-        var curves = junctions is null ? geometry.Curves : JunctionGeometry.TrimRoad(road.Id, geometry.Curves, junctions.ToList());
+        var own = junctions?.ToList() ?? new List<JunctionGeometry>();
+        var curves = JunctionGeometry.TrimRoad(road.Id, geometry.Curves, own);
+        var fills = Fills(road.Id, path, geometry, curves, own, warnings);
 
-        var handle = OutputBlock.Write(tr, db, axis.OwnerId, road.OutputBlockHandle, curves, axis.Elevation, config, road.AxisHandle);
+        var handle = OutputBlock.Write(tr, db, axis.OwnerId, road.OutputBlockHandle, curves, axis.Elevation, config, road.AxisHandle, fills, warnings);
         road = road with { OutputBlockHandle = handle };
         StreetStorage.Write(tr, axis, road);
-        return new BuildResult(road, warnings, isCopy);
+        return new BuildResult(road, warnings, isCopy, new FillRoad(geometry, curves));
+    }
+
+    /// <summary>Заливки улицы; сбой — предупреждение, улица строится без заливок.</summary>
+    private static List<Fill>? Fills(string id, Path2 path, RoadGeometry geometry, IReadOnlyList<OutputCurve> curves, List<JunctionGeometry> junctions, List<string> warnings)
+    {
+        try
+        {
+            return Core.Generation.Fills.Road(id, path, geometry, curves, junctions);
+        }
+        catch (Exception ex) when (ex is GeometryException or InvalidOperationException or ArgumentException)
+        {
+            warnings.Add($"заливки не построены ({ex.Message})");
+            return null;
+        }
     }
 
     /// <summary>

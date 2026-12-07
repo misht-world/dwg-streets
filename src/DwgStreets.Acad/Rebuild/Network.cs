@@ -112,11 +112,13 @@ internal static class Network
             }
         }
 
+        var forJunctions = results.Where(r => r.ForJunctions is not null && !r.IsCopy).ToDictionary(r => r.Street.Id, r => r.ForJunctions!);
         foreach (var j in affected)
         {
-            BuildJunction(tr, db, ed, config, j, Geometry(j), index);
+            BuildJunction(tr, db, ed, config, j, Geometry(j), index, forJunctions);
         }
 
+        AxesOnTop(tr, list.Select(t => t.Axis), results);
         return results;
     }
 
@@ -190,7 +192,49 @@ internal static class Network
         return result;
     }
 
-    private static void BuildJunction(Transaction tr, Database db, Editor ed, LayerConfig config, Junction junction, JunctionGeometry geometry, Dictionary<string, RoadEntry> index)
+    /// <summary>Оси улиц и элементов — поверх планов (заливки их не закрывают).</summary>
+    private static void AxesOnTop(Transaction tr, IEnumerable<Polyline> axes, List<BuildResult> results)
+    {
+        var bySpace = new Dictionary<ObjectId, ObjectIdCollection>();
+        void Add(ObjectId id)
+        {
+            if (id.IsNull || id.IsErased || tr.GetObject(id, OpenMode.ForRead) is not Entity entity)
+            {
+                return;
+            }
+
+            var space = entity.OwnerId;
+
+            if (!bySpace.TryGetValue(space, out var ids))
+            {
+                ids = new ObjectIdCollection();
+                bySpace[space] = ids;
+            }
+
+            ids.Add(id);
+        }
+
+        foreach (var axis in axes.Where(a => !a.IsErased))
+        {
+            Add(axis.ObjectId);
+            var street = results.FirstOrDefault(r => r.Street.AxisHandle == axis.Handle.ToString())?.Street;
+            foreach (var handle in street?.Elements.Select(e => e.AxisHandle).OfType<string>() ?? Enumerable.Empty<string>())
+            {
+                Add(Handles.Find(axis.Database, handle));
+            }
+        }
+
+        foreach (var pair in bySpace)
+        {
+            var space = (BlockTableRecord)tr.GetObject(pair.Key, OpenMode.ForRead);
+            var order = (DrawOrderTable)tr.GetObject(space.DrawOrderTableId, OpenMode.ForWrite);
+            order.MoveToTop(pair.Value);
+        }
+    }
+
+    private static void BuildJunction(
+        Transaction tr, Database db, Editor ed, LayerConfig config, Junction junction, JunctionGeometry geometry, Dictionary<string, RoadEntry> index,
+        IReadOnlyDictionary<string, FillRoad> roads)
     {
         var first = junction.RoadIds.Where(index.ContainsKey).Select(rid => index[rid]).FirstOrDefault();
         if (first is null)
@@ -199,9 +243,20 @@ internal static class Network
             return;
         }
 
-        var handle = OutputBlock.Write(tr, db, first.SpaceId, junction.OutputBlockHandle, geometry.Curves, first.Elevation, config);
+        var warnings = new List<string>();
+        List<Fill>? fills = null;
+        try
+        {
+            fills = Fills.Junction(geometry, roads);
+        }
+        catch (Exception ex) when (ex is GeometryException or InvalidOperationException or ArgumentException)
+        {
+            warnings.Add($"заливки узла не построены ({ex.Message})");
+        }
+
+        var handle = OutputBlock.Write(tr, db, first.SpaceId, junction.OutputBlockHandle, geometry.Curves, first.Elevation, config, fills: fills, warnings: warnings);
         JunctionStorage.Write(tr, db, junction with { Point = geometry.Point, OutputBlockHandle = handle });
-        foreach (var w in geometry.Warnings)
+        foreach (var w in geometry.Warnings.Concat(warnings))
         {
             ed.WriteMessage($"\nDwgStreets: {Describe(junction, index)}: {w}");
         }

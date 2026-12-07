@@ -5,6 +5,7 @@ using Autodesk.AutoCAD.Colors;
 using Autodesk.AutoCAD.DatabaseServices;
 using DwgStreets.Acad.Storage;
 using DwgStreets.Core.Generation;
+using DwgStreets.Core.Model;
 using DwgStreets.Core.Serialization;
 
 namespace DwgStreets.Acad.Layers;
@@ -45,6 +46,18 @@ internal static class LayerManager
         return (layers, Ensure(tr, db, config.Road));
     }
 
+    /// <summary>Id слоёв заливок по типу заливки (<see cref="Fills.Kind"/>).</summary>
+    public static Dictionary<ElementType, ObjectId> EnsureFills(Transaction tr, Database db, LayerConfig config)
+    {
+        var result = new Dictionary<ElementType, ObjectId>();
+        foreach (var type in new[] { ElementType.Carriageway, ElementType.Sidewalk, ElementType.Bike, ElementType.Green })
+        {
+            result[type] = Ensure(tr, db, config.Fill(type)!);
+        }
+
+        return result;
+    }
+
     /// <summary>Id слоя по стилю; если слоя нет — создаётся.</summary>
     public static ObjectId Ensure(Transaction tr, Database db, LayerStyle style)
     {
@@ -70,6 +83,11 @@ internal static class LayerManager
             Color = Color.FromColorIndex(ColorMethod.ByAci, style.Color),
             LinetypeObjectId = Linetype(tr, db, style.Linetype),
         };
+        if (style.Transparency > 0)
+        {
+            record.Transparency = new Transparency((byte)Math.Round(255 * (100 - style.Transparency) / 100.0));
+        }
+
         table.UpgradeOpen();
         var id = table.Add(record);
         tr.AddNewlyCreatedDBObject(record, true);

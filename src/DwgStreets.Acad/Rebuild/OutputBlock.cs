@@ -18,8 +18,11 @@ internal static class OutputBlock
     /// <summary>
     /// Заменяет содержимое блока с вставкой <paramref name="handle"/> (или создаёт новый в <paramref name="spaceId"/>); возвращает handle вставки.
     /// <paramref name="axisHandle"/> — для плана дороги: метка оси на вставке (для ручек).
+    /// <paramref name="fills"/> — заливки (штриховки SOLID), в блоке первыми — под линиями.
     /// </summary>
-    public static string Write(Transaction tr, Database db, ObjectId spaceId, string? handle, IEnumerable<OutputCurve> curves, double elevation, LayerConfig config, string? axisHandle = null)
+    public static string Write(
+        Transaction tr, Database db, ObjectId spaceId, string? handle, IEnumerable<OutputCurve> curves, double elevation, LayerConfig config,
+        string? axisHandle = null, IEnumerable<Fill>? fills = null, ICollection<string>? warnings = null)
     {
         var (layers, roadLayer) = LayerManager.Ensure(tr, db, config);
         var reference = Find(tr, db, handle);
@@ -50,6 +53,24 @@ internal static class OutputBlock
             foreach (ObjectId id in block)
             {
                 tr.GetObject(id, OpenMode.ForWrite).Erase();
+            }
+        }
+
+        if (fills is not null)
+        {
+            var fillLayers = LayerManager.EnsureFills(tr, db, config);
+            var failed = 0;
+            foreach (var fill in fills)
+            {
+                if (!fillLayers.TryGetValue(fill.Type, out var layer) || !AddHatch(tr, db, block, fill, layer, elevation))
+                {
+                    failed++;
+                }
+            }
+
+            if (failed > 0)
+            {
+                warnings?.Add($"не построено заливок: {failed}");
             }
         }
 
@@ -95,6 +116,54 @@ internal static class OutputBlock
     {
         var id = Handles.Find(db, handle);
         return id.IsNull ? null : tr.GetObject(id, OpenMode.ForRead) as BlockReference;
+    }
+
+    /// <summary>Сплошная штриховка по контуру и дырам заливки; AutoCAD не принял контур — штриховка удаляется.</summary>
+    private static bool AddHatch(Transaction tr, Database db, BlockTableRecord block, Fill fill, ObjectId layer, double elevation)
+    {
+        var hatch = new Hatch();
+        hatch.SetDatabaseDefaults(db);
+        hatch.LayerId = layer;
+        block.AppendEntity(hatch);
+        tr.AddNewlyCreatedDBObject(hatch, true);
+        try
+        {
+            hatch.Normal = Vector3d.ZAxis;
+            hatch.Elevation = elevation;
+            hatch.SetHatchPattern(HatchPatternType.PreDefined, "SOLID");
+            hatch.Associative = false;
+            hatch.HatchStyle = HatchStyle.Normal;
+            var (points, bulges) = Loop(fill.Outer);
+            hatch.AppendLoop(HatchLoopTypes.External | HatchLoopTypes.Polyline, points, bulges);
+            foreach (var hole in fill.Holes)
+            {
+                (points, bulges) = Loop(hole);
+                hatch.AppendLoop(HatchLoopTypes.Polyline, points, bulges);
+            }
+
+            hatch.EvaluateHatch(true);
+            return true;
+        }
+        catch (Autodesk.AutoCAD.Runtime.Exception)
+        {
+            hatch.Erase();
+            return false;
+        }
+    }
+
+    /// <summary>Замкнутый контур как вершины с bulge (последняя вершина — снова первая, bulge 0).</summary>
+    private static (Point2dCollection Points, DoubleCollection Bulges) Loop(Path2 path)
+    {
+        var (vertices, bulges) = path.ToBulgeVertices();
+        var points = new Point2dCollection();
+        var values = new DoubleCollection();
+        for (var i = 0; i < vertices.Count; i++)
+        {
+            points.Add(new Point2d(vertices[i].X, vertices[i].Y));
+            values.Add(bulges[i]);
+        }
+
+        return (points, values);
     }
 
     private static Polyline ToPolyline(Path2 path, double elevation)
