@@ -242,6 +242,13 @@ public static class ElementAxes
                 tolerance);
         }
 
+        if (element.Attach is AttachKind.Platform or AttachKind.TramPlatform)
+        {
+            // Площадка и платформа — постоянной ширины, она задаётся в палитре: правка оси меняет только место и длину
+            // (иначе на отгоне кармана или от неточной ручки ширина пересчитывалась по смещению оси — замечание 5).
+            return Stretched(element.Profile, length, samples.Min(p => p.S), samples.Max(p => p.S));
+        }
+
         var below = element.IsIsland
             ? Attached.IslandBase(street, element, length)
             : Attached.Below(street, element, length) + Attached.Island(street, element.Side, length);
@@ -350,10 +357,15 @@ public static class ElementAxes
 
                 // Ось та же по форме (добавлена точка на прямой, сдвиг в пределах допуска) — профиль прежний.
                 var profile = ProfileFrom(main, street, e, path);
-                if (!OffsetProfile.Equivalent(e.Profile, profile, main.Length))
+                if (OffsetProfile.Equivalent(e.Profile, profile, main.Length))
                 {
-                    result = WithProfile(result, e.Id, profile);
+                    continue;
                 }
+
+                // Площадку остановки двигали или тянули сами по себе — стоянка кармана под ней следует за ней.
+                result = e.HostId is { } pocket && !drawn.ContainsKey(pocket)
+                    ? StopUnder(WithProfile(result, e.Id, profile), pocket, profile, main.Length)
+                    : WithProfile(result, e.Id, profile);
             }
             catch (GeometryException ex)
             {
@@ -362,6 +374,27 @@ public static class ElementAxes
         }
 
         return ElementEdits.SyncStops(result);
+    }
+
+    /// <summary>
+    /// Карман <paramref name="pocketId"/> со стоянкой там, где площадка с профилем <paramref name="platform"/>: заезд
+    /// и выезд прежней длины. Не помещается на улице — <see cref="GeometryException"/>.
+    /// </summary>
+    private static Street StopUnder(Street street, string pocketId, OffsetProfile platform, double length)
+    {
+        if (street.Elements.FirstOrDefault(x => x.Id == pocketId) is not { } pocket || ElementEdits.StopOf(pocket) is not { } stop
+            || pocket.Profile.On(length) is not { } span || platform.On(length) is not { } place)
+        {
+            return street;
+        }
+
+        var (from, to) = (span.From + place.From - stop.From, span.To + place.To - stop.To);
+        if (from < -Tolerance.Eps || to > length + Tolerance.Eps)
+        {
+            throw new GeometryException("остановка с заездом и выездом не помещается до конца улицы");
+        }
+
+        return WithProfile(street, pocketId, Stretched(pocket.Profile, length, Math.Max(0, from), Math.Min(length, to)));
     }
 
     /// <summary>Ось на чертеже считается совпадающей с осью по профилю в пределах, м.</summary>

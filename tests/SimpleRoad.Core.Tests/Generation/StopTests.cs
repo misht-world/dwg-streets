@@ -90,6 +90,37 @@ public class StopTests
     }
 
     [Fact]
+    public void LengtheningThePlatformAxisKeepsItsWidth()
+    {
+        // Замечание 5: конец оси площадки утащили на 6 м дальше (на отгон кармана) и чуть вбок, начало — на 3 м раньше.
+        // Ширина — только из палитры: меняются место и длина, ось перестраивается ровно по кромке. Стоянка кармана —
+        // под площадкой, заезд и выезд прежней длины (20 и 10 м).
+        var (street, pocket, platform) = Placed();
+        var axis = ElementAxes.Build(Straight, street, platform)!;
+        var drawn = AxisEditFillTests.Polyline(axis.Start + new Vec2(-3, 0), axis.End + new Vec2(6, -0.4));
+        var warnings = new List<string>();
+        var again = ElementAxes.ApplyEdits(Straight, street, new Dictionary<string, Path2> { [platform.Id] = drawn }, warnings);
+        Assert.Empty(warnings);
+        var edited = again.Elements.Single(e => e.Id == platform.Id);
+        Assert.Equal(new[] { 77.0, 106.0 }, edited.Profile.Points.Select(p => System.Math.Round(p.S, 6)));
+        Assert.All(edited.Profile.Points, p => Near.Equal(4, p.Offset));
+        var bay = again.Elements.Single(e => e.Id == pocket.Id).Profile.Points;
+        Assert.Equal(new[] { 57.0, 77.0, 106.0, 116.0 }, bay.Select(p => System.Math.Round(p.S, 6)));
+        Assert.Equal(pocket.Profile.Points.Select(p => p.Offset), bay.Select(p => p.Offset));
+        Assert.Empty(RoadGenerator.Generate(Straight, again).Warnings);
+
+        var built = ElementAxes.Build(Straight, again, edited)!;
+        Near.Equal(axis.Start.Y, built.End.Y, 1e-6);
+
+        // Не помещается до конца улицы — предупреждение, остановка не изменена.
+        warnings.Clear();
+        drawn = AxisEditFillTests.Polyline(axis.Start, axis.End + new Vec2(95, 0));
+        Assert.Equal(platform.Profile.Points,
+            ElementAxes.ApplyEdits(Straight, street, new Dictionary<string, Path2> { [platform.Id] = drawn }, warnings).Elements.Single(e => e.Id == platform.Id).Profile.Points);
+        Assert.Contains(warnings, w => w.Contains("не помещается"));
+    }
+
+    [Fact]
     public void ErasingThePocketErasesThePlatformButNotTheOtherWay()
     {
         var (street, pocket, platform) = Placed();
