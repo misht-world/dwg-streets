@@ -145,12 +145,12 @@ public sealed class PaletteCommands : IPaletteHost
         }
     }
 
-    public void RequestPickRoad() => Send("_DS_PALETTE_PICK ");
+    public void RequestPickRoad() => Send("_SR_PALETTE_PICK ");
 
     public void RequestApplyToLines(RoadTemplate template, string? section)
     {
         _pendingLines = (template, section);
-        Send("_DS_PALETTE_LINES ");
+        Send("_SR_PALETTE_LINES ");
     }
 
     public void ShowEditor(TemplateEditorViewModel editor) =>
@@ -159,7 +159,7 @@ public sealed class PaletteCommands : IPaletteHost
     public void RequestApply(string roadName, RoadTemplate template)
     {
         _pending = (roadName, template);
-        Send("_DS_PALETTE_APPLY ");
+        Send("_SR_PALETTE_APPLY ");
     }
 
     public (IReadOnlyList<TemplateSection> Sections, IReadOnlyList<string> Errors) LoadLibrary()
@@ -184,13 +184,13 @@ public sealed class PaletteCommands : IPaletteHost
     {
         ElementCommands.Pending = template;
         ElementCommands.PendingTapers = (taperFirst, taperSecond);
-        Send("_DS_ADD ");
+        Send("_SR_ADD ");
     }
 
     public void RequestEditElement(string elementId, Func<Street, Street> change)
     {
         _pendingEdit = (_axis, elementId, change);
-        Send("_DS_PALETTE_ELEMENT ");
+        Send("_SR_PALETTE_ELEMENT ");
     }
 
     /// <summary>Отложенное изменение элемента из палитры (забирается командой SR_PALETTE_ELEMENT).</summary>
