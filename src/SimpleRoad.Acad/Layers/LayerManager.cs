@@ -83,14 +83,17 @@ internal static class LayerManager
             Color = Color.FromColorIndex(ColorMethod.ByAci, style.Color),
             LinetypeObjectId = Linetype(tr, db, style.Linetype),
         };
+
+        table.UpgradeOpen();
+        var id = table.Add(record);
+        tr.AddNewlyCreatedDBObject(record, true);
+
+        // Прозрачность слоя задаётся только слою в чертеже (до добавления — eNoDatabase).
         if (style.Transparency > 0)
         {
             record.Transparency = new Transparency((byte)Math.Round(255 * (100 - style.Transparency) / 100.0));
         }
 
-        table.UpgradeOpen();
-        var id = table.Add(record);
-        tr.AddNewlyCreatedDBObject(record, true);
         return id;
     }
 
