@@ -50,7 +50,7 @@ internal static class RoadBuilder
         var parcels = Parcels(tr, axis, path, ref road, warnings);
         road = ElementAxisWriter.Sync(tr, axis, path, road, previous, config, warnings);
         var own = junctions?.ToList() ?? new List<JunctionGeometry>();
-        var arms = own.Select(j => new JunctionArms(j.Point, j.Arms)).ToList();
+        var arms = own.Select(j => JunctionArms.Of(j, road.Id)).ToList();
         var geometry = RoadGenerator.Generate(path, road, parcels, Storage.PresetStore.Load().Markings, arms);
         warnings.AddRange(geometry.Warnings);
         var curves = JunctionGeometry.TrimRoad(road.Id, geometry.Curves, own);

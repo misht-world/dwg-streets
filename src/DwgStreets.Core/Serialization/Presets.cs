@@ -54,6 +54,9 @@ public sealed record Presets(AxisPreset Axis, StreetPreset Street)
             ArrowStem = Positive(m, "arrowStem") ?? d.ArrowStem,
             ArrowHeadLength = Positive(m, "arrowHeadLength") ?? d.ArrowHeadLength,
             ArrowHeadWidth = Positive(m, "arrowHeadWidth") ?? d.ArrowHeadWidth,
+            BusLetterHeight = Positive(m, "busLetterHeight") ?? d.BusLetterHeight,
+            BusLetterWidth = Positive(m, "busLetterWidth") ?? d.BusLetterWidth,
+            BusLetterGap = Positive(m, "busLetterGap") ?? d.BusLetterGap,
         };
         return new Presets(new AxisPreset(N(axis, "defaultRadius")), new StreetPreset(S(street, "defaultTemplate"))) { Grips = new GripPreset(step), Markings = markings };
     }

@@ -159,6 +159,21 @@ public class JunctionSnapshotTests
         Snapshot.Match("junction_lane_arrows", Render("Стрелки манёвров у Т-узла: по полосам автоматически, у одной полосы — разворот вручную", roads, new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
     }
 
+    [Fact]
+    public void BusLaneThroughCross()
+    {
+        // Крест: на главной справа полоса ОТ 3,75 м участком через узел; буквы «А» — в начале участка (после отгона)
+        // и за зоной перекрёстка.
+        var roads = Roads(
+            ("a", Line(-100, 0, 100, 0), StreetSnapshotTests.DefaultTemplate()),
+            ("b", Line(0, -100, 0, 100), StreetSnapshotTests.DefaultTemplate()));
+        var a = roads["a"].Street;
+        var edge = StreetTemplates.EdgeOf(a.Template, Side.Right);
+        a = ElementEdits.Add(roads["a"].Axis, a, BusLanesTests.BusLane(), new Vec2(-99.5, -edge - 1), new Vec2(99.5, -edge - 1)).Street;
+        roads["a"] = roads["a"] with { Street = a };
+        Snapshot.Match("junction_bus_lane", Render("Полоса ОТ 3,75 м через перекрёсток: буква «А» в начале и после узла", roads, new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
+    }
+
     internal static Path2 Line(double x1, double y1, double x2, double y2) => new(new Segment[] { new LineSeg(new Vec2(x1, y1), new Vec2(x2, y2)) });
 
     internal static Dictionary<string, JunctionRoad> Roads(params (string Id, Path2 Axis, RoadTemplate Template)[] roads) =>
@@ -171,7 +186,7 @@ public class JunctionSnapshotTests
         var drawn = new List<OutputCurve>();
         foreach (var pair in roads)
         {
-            var g = RoadGenerator.Generate(pair.Value.Axis, pair.Value.Street, junctions: new[] { new JunctionArms(j.Point, j.Arms) });
+            var g = RoadGenerator.Generate(pair.Value.Axis, pair.Value.Street, junctions: new[] { JunctionArms.Of(j, pair.Key) });
             warnings.AddRange(g.Warnings);
             drawn.AddRange(JunctionGeometry.TrimRoad(pair.Key, g.Curves, new[] { j }));
         }

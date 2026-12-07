@@ -31,6 +31,7 @@ public static class RoadGenerator
         public const string Zebra = "zebra";
         public const string BikeCrossingMark = "bike-crossing-mark";
         public const string Arrow = "arrow";
+        public const string BusLetter = "bus-letter";
     }
 
     /// <summary>Один шаблон на всю ось (этап 1).</summary>
@@ -82,6 +83,7 @@ public static class RoadGenerator
         Crossings.Apply(axis, road, cs, lines, extra, warnings, parcels, surfaces);
         CrossSidewalks.Apply(axis, road, cs, lines, extra, warnings, surfaces, marking ?? MarkingStyle.Default);
         LaneArrows.Apply(axis, road, cs, junctions, extra, warnings, marking ?? MarkingStyle.Default);
+        BusLanes.Apply(axis, cs, junctions, extra, marking ?? MarkingStyle.Default);
 
         var curves = lines.SelectMany(l => l.Parts().Select(p => new OutputCurve(p, l.Layer, l.Role))).ToList();
         curves.AddRange(extra);

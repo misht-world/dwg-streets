@@ -96,7 +96,7 @@ public sealed class ElementPropertiesViewModel : Observable
         "{0} {1} · {2}",
         _element.Attach switch
         {
-            AttachKind.ExtraLane => "Доп. полоса",
+            AttachKind.ExtraLane => _element.Element.Lanes.FirstOrDefault()?.Usage == LaneUsage.BusDedicated ? "Полоса ОТ" : "Доп. полоса",
             AttachKind.Pocket => "Карман",
             AttachKind.Platform => _element.HostId is { } host ? $"Площадка (к карману {host})" : "Площадка",
             AttachKind.SideRoad => "Боковой проезд",

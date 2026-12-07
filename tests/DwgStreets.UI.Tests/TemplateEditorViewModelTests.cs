@@ -164,4 +164,16 @@ public class TemplateEditorViewModelTests
         Assert.Contains("Проезды", vm.Status);
         Assert.Equal("Шаблон — Проезд 6 м", vm.Title);
     }
+
+    [Fact]
+    public void BusLaneBecomesWiderByDefault()
+    {
+        // Pick "dedicated bus lane" on a 3.5 m lane: the lane becomes 3.75 m; a wider lane keeps its width.
+        var lane = new LaneViewModel(new Lane(3.5));
+        lane.Usage = LaneUsage.BusDedicated;
+        Assert.Equal(new Lane(3.75, LaneUsage.BusDedicated), lane.ToModel());
+        var wide = new LaneViewModel(new Lane(4.0));
+        wide.Usage = LaneUsage.BusDedicated;
+        Assert.Equal(4.0, wide.Width);
+    }
 }

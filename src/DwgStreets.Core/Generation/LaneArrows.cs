@@ -7,7 +7,21 @@ using DwgStreets.Core.Model;
 namespace DwgStreets.Core.Generation;
 
 /// <summary>Узел, в который входит улица: точка и направления ветвей от неё (единичные векторы).</summary>
-public sealed record JunctionArms(Vec2 Point, IReadOnlyList<Vec2> Directions);
+public sealed record JunctionArms(Vec2 Point, IReadOnlyList<Vec2> Directions)
+{
+    /// <summary>
+    /// Длина зоны узла по оси улицы от точки узла: +1 — к концу оси, −1 — к началу (там кончаются обрезки узла).
+    /// Нет записи — ветви нет (ось кончается в узле).
+    /// </summary>
+    public IReadOnlyDictionary<int, double> Reach { get; init; } = new Dictionary<int, double>();
+
+    /// <summary>Узел для улицы <paramref name="roadId"/>: ветви и длины зоны узла по её оси.</summary>
+    public static JunctionArms Of(JunctionGeometry g, string roadId) =>
+        new(g.Point, g.Arms)
+        {
+            Reach = g.Trims.TryGetValue(roadId, out var trim) ? trim.Arms.ToDictionary(p => p.Key, p => p.Value.Reach) : new Dictionary<int, double>(),
+        };
+}
 
 /// <summary>
 /// Стрелка на полосе: сторона и номер полосы от основной оси (0 — левая по ходу), ширина полосы, манёвры

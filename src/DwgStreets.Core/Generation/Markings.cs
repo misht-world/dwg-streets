@@ -23,6 +23,15 @@ public sealed record MarkingStyle(double ZebraStripe, double ZebraStep, double B
 
     /// <summary>Стрелка: ширина основания наконечника, м.</summary>
     public double ArrowHeadWidth { get; init; } = 1.0;
+
+    /// <summary>Буква «А» полосы ОТ: высота вдоль полосы, м (пользователь, 2026-12-07).</summary>
+    public double BusLetterHeight { get; init; } = 5.0;
+
+    /// <summary>Буква «А»: ширина поперёк полосы, м (предложение, не сверено).</summary>
+    public double BusLetterWidth { get; init; } = 1.6;
+
+    /// <summary>Буква «А»: отступ от начала участка полосы и от зоны перекрёстка до буквы, м (предложение).</summary>
+    public double BusLetterGap { get; init; } = 5.0;
 }
 
 /// <summary>Разметка переходов: полосы зебры и чёрточки велопереезда (линии с шириной).</summary>

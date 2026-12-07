@@ -27,10 +27,17 @@ public sealed class LaneViewModel : Observable
         set => Set(ref _width, value);
     }
 
+    /// <summary>Назначение; выделенная полоса ОТ уже 3,75 м — становится 3,75 м (пользователь, 2026-12-07).</summary>
     public LaneUsage Usage
     {
         get => _usage;
-        set => Set(ref _usage, value);
+        set
+        {
+            if (Set(ref _usage, value) && value == LaneUsage.BusDedicated && Width < Lane.BusWidth)
+            {
+                Width = Lane.BusWidth;
+            }
+        }
     }
 
     public Lane ToModel() => new(Width, Usage);

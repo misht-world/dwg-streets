@@ -55,6 +55,9 @@ public sealed record ElementTemplate(
     /// <summary>Въезд: срез вдоль кромки и вдоль оси, м.</summary>
     public double Cut { get; init; }
 
+    /// <summary>Доп. полоса: назначение (выделенная полоса ОТ — плитка «Полоса ОТ»).</summary>
+    public LaneUsage Usage { get; init; } = LaneUsage.General;
+
     /// <summary>Остановка: id шаблонов кармана и площадки (data/elements).</summary>
     public string? PocketId { get; init; }
 
@@ -99,6 +102,7 @@ public sealed record ElementTemplate(
             Corners = ModelJson.ParseEnum<CornerKind>(o.OptString("corners") ?? "Radius", "corners"),
             CornerRadius = o.OptNumber("radius", 0),
             Cut = o.OptNumber("cut", o.OptNumber("chamfer", 0)),
+            Usage = ModelJson.ParseEnum<LaneUsage>(o.OptString("usage") ?? "General", "usage"),
         };
         if (t.Kind == AttachKind.Driveway && (t.Angle < 15 || t.Angle > 165 || t.CornerRadius < 0 || t.Cut < 0))
         {
@@ -256,7 +260,7 @@ public sealed record ElementTemplate(
         }
 
         var distinct = points.GroupBy(p => Math.Round(p.S, 9)).Select(g => g.First()).ToList();
-        var element = Kind == AttachKind.Platform ? TemplateElement.Of(ElementType.Sidewalk, w) : TemplateElement.Carriageway(new Lane(w));
+        var element = Kind == AttachKind.Platform ? TemplateElement.Of(ElementType.Sidewalk, w) : TemplateElement.Carriageway(new Lane(w, Usage));
         return new StreetElement(StreetTemplates.NextId(street.Elements, side), side, element, new OffsetProfile(distinct, fromStart, toEnd))
         {
             Attach = Kind,

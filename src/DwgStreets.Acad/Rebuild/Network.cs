@@ -171,7 +171,7 @@ internal static class Network
         }
 
         var roads = Index(tr, db).ToDictionary(p => p.Key, p => new JunctionRoad(p.Value.Path, p.Value.Street));
-        return junctions.Select(j => JunctionGenerator.Generate(j, roads)).Select(g => new JunctionArms(g.Point, g.Arms)).ToList();
+        return junctions.Select(j => JunctionArms.Of(JunctionGenerator.Generate(j, roads), roadId)).ToList();
     }
 
     /// <summary>Все дороги пространства модели по id (копии осей с чужим id пропускаются).</summary>
