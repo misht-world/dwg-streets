@@ -239,7 +239,7 @@ public sealed record ElementTemplate(
             var dir = side == Side.Right ? 1.0 : -1.0;
             var full = Length ?? 0;
             var (a, b) = dir > 0 ? (s0, s0 + full) : (s0 - full, s0);
-            var bend = Math.Max(0, BendLength);
+            var bend = Generation.Attached.IslandTransition(street, side, w, Math.Max(0, BendLength));
             if (a - bend < -Tolerance.Eps || b + bend > length + Tolerance.Eps)
             {
                 throw new GeometryException($"{Name} длиной {full:0.#} м с отгибами по {bend:0.#} м не помещается до конца улицы.");

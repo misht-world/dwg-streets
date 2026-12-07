@@ -12,7 +12,9 @@ namespace SimpleRoad.Core.Tests.Generation;
 
 /// <summary>
 /// Островная платформа трамвая (пользователь, 2026-12-07: «островная, с отгибом»; размеры — как у площадки остановки):
-/// 4 × 20 м между полотном и проезжей частью, проезжая часть и всё снаружи отгибаются на 4 м с переходами по 15 м.
+/// 4 × 20 м между полотном и проезжей частью, проезжая часть и всё снаружи отгибаются на 4 м. Отгиб — без изломов:
+/// обратная кривая, радиус кромок проезжей части не меньше минимального радиуса шаблона (не задан — 40 м), ширины
+/// элементов поперёк — те же (пользователь, 2026-12-07).
 /// </summary>
 public class TramPlatformTests
 {
@@ -49,10 +51,28 @@ public class TramPlatformTests
         Near.Equal(-7.75, lanes[0].InnerOffset.At(60), 1e-9);
         Near.Equal(-3.75, lanes[0].InnerOffset.At(20), 1e-9);
 
-        // Отгиб: в середине перехода (42,5 м) — 2 м, клин — разделительная.
-        Near.Equal(-5.75, lanes[0].InnerOffset.At(42.5), 1e-9);
-        Near.Equal(2, SlotOf(cs, ElementType.Median, 42.5).Width.At(42.5), 1e-9);
-        Near.Equal(2, SlotOf(cs, ElementType.Median, 77.5).Width.At(77.5), 1e-9);
+        // Отгиб — обратная кривая без прямой: у платформы кромка R 40 (центр внутри), у прямой — R 47 (центр снаружи):
+        // наружная кромка проезжей части (на 7 м дальше) — R 40. Переход 87·sin(arccos(1 − 4/87)) = 26,08 м (больше 15).
+        var l = 87 * Math.Sqrt(1 - Math.Pow(1 - (4.0 / 87), 2));
+        Near.Equal(l, Attached.IslandTransition(street, Side.Right, 4, 15), 1e-9);
+        var start = 50 - l;
+        Near.Equal(-3.75, lanes[0].InnerOffset.At(start - 0.5), 1e-9);
+        // Дуги — хордами с шагом аппроксимации 0,5 м: отклонение от дуги R 40 — до 1 мм.
+        Near.Equal(-(3.75 + 4 - (40 - Math.Sqrt((40 * 40) - 25))), lanes[0].InnerOffset.At(45), 1e-3);
+        Near.Equal(4 - (40 - Math.Sqrt((40 * 40) - 25)), SlotOf(cs, ElementType.Median, 45).Width.At(45), 1e-3);
+        Near.Equal(-(3.75 + 47 - Math.Sqrt((40 * 40) - 100)), lanes[1].OuterOffset.At(start + 10), 2e-3);
+
+        // Ширина полосы поперёк — та же: на самом крутом месте расстояние от кромки до другой кромки полосы — 3,5.
+        var alpha = Math.Acos(1 - (4.0 / 87));
+        var steep = start + (47 * Math.Sin(alpha));
+        var near = Enumerable.Range(0, 4001).Select(i => steep - 10 + (i * 0.005))
+            .Min(x => new Vec2(x, lanes[0].OuterOffset.At(x)).DistanceTo(new Vec2(steep, lanes[0].InnerOffset.At(steep))));
+        Near.Equal(3.5, near, 2e-3);
+        Near.Equal(3.5, lanes[0].Width.At(steep), 1e-9);
+
+        // После платформы — так же, зеркально.
+        Near.Equal(-(3.75 + 4 - (40 - Math.Sqrt((40 * 40) - 25))), lanes[0].InnerOffset.At(75), 1e-3);
+        Near.Equal(-3.75, lanes[0].InnerOffset.At(70 + l + 0.5), 1e-9);
 
         var sidewalk = cs.Right.Last(x => x.Type == ElementType.Sidewalk);
         Near.Equal(4, Math.Abs(sidewalk.OuterOffset.At(60)) - Math.Abs(sidewalk.OuterOffset.At(20)), 1e-9);
@@ -104,7 +124,22 @@ public class TramPlatformTests
     [Fact]
     public void PlatformWithBendsMustFitTheStreet()
     {
-        // Начало в 10 м: отгиб до платформы (15 м) выходит за начало улицы.
-        Assert.Throws<GeometryException>(() => WithPlatform(s: 10));
+        // Начало в 20 м: отгиб до платформы (26 м) выходит за начало улицы.
+        Assert.Throws<GeometryException>(() => WithPlatform(s: 20));
+    }
+
+    [Fact]
+    public void BendRadiusComesFromTheTemplate()
+    {
+        // Минимальный радиус шаблона 100 м — переход длиннее: 207·sin(arccos(1 − 4/207)).
+        var template = TramTests.TramTemplate() with { MinAxisRadius = 100 };
+        var street = StreetTemplates.NewStreet("s", "", template);
+        Near.Equal(207 * Math.Sqrt(1 - Math.Pow(1 - (4.0 / 207), 2)), Attached.IslandTransition(street, Side.Right, 4, 15), 1e-9);
+
+        // Длина перехода больше нужной — между дугами прямая, отгиб всё равно ровно на ширину.
+        var (y, xs) = Attached.ReverseCurve(47, 40, 4, 40);
+        Near.Equal(0, y(0), 1e-9);
+        Near.Equal(4, y(40), 1e-9);
+        Assert.Equal(40, xs[xs.Count - 1]);
     }
 }

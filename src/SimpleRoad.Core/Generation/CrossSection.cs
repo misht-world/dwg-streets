@@ -62,6 +62,9 @@ public sealed class CrossSection
 {
     private readonly List<string> _warnings = new();
     private readonly Dictionary<Side, List<Slot>> _slots = new() { [Side.Left] = new(), [Side.Right] = new() };
+
+    /// <summary>Островные платформы стороны: кромка блока (от неё — параллели) и номер первого слота за блоком.</summary>
+    private readonly Dictionary<Side, (PiecewiseLinear Line, int After)> _islands = new();
     private int _nextGroup;
 
     private CrossSection(double length)
@@ -172,9 +175,14 @@ public sealed class CrossSection
                 continue;
             }
 
-            var wedges = (Attached.IslandBend(e, Length) - platform).ClampNonNegative();
+            var wedges = (Attached.IslandBend(street, e, Length) - platform).ClampNonNegative();
             list.Insert(at++, new Slot(side, e.Type, _nextGroup++, platform, new SlotAttr(e.Element, null, i, e.Id)));
             list.Insert(at++, new Slot(side, ElementType.Median, _nextGroup++, wedges, new SlotAttr(TemplateElement.Of(ElementType.Median, 0), null, i, e.Id)));
+        }
+
+        if (Attached.IslandBaseLine(street, side, Length) is { } line && at > 0)
+        {
+            _islands[side] = (line, at);
         }
     }
 
@@ -435,10 +443,21 @@ public sealed class CrossSection
         var sign = side == Side.Left ? 1.0 : -1.0;
         var cumulative = PiecewiseLinear.Zero;
         var list = _slots[side];
+        var island = _islands.TryGetValue(side, out var found) ? found : ((PiecewiseLinear Line, int After)?)null;
+        var behind = PiecewiseLinear.Zero;
         for (var i = 0; i < list.Count; i++)
         {
             var slot = list[i];
             slot.Order = i;
+            if (island is { } block && i >= block.After)
+            {
+                // За островной платформой — параллели её кромки: на отгибе ширины поперёк те же, дуги концентричны.
+                slot.InnerOffset = PiecewiseLinear.Parallel(block.Line, behind) * sign;
+                behind += slot.Width;
+                slot.OuterOffset = PiecewiseLinear.Parallel(block.Line, behind) * sign;
+                continue;
+            }
+
             slot.InnerOffset = cumulative * sign;
             cumulative += slot.Width;
             slot.OuterOffset = cumulative * sign;

@@ -121,7 +121,7 @@ public class StreetSnapshotTests
         var street = StreetTemplates.NewStreet("s", "", TramTests.TramTemplate());
         street = ElementEdits.Add(Straight, street, TramPlatformTests.Platform(), new Vec2(50, -3)).Street;
         street = ElementEdits.Add(Straight, street, TramPlatformTests.Platform(), new Vec2(150, 3)).Street;
-        Snapshot.Match("street_tram_platform", RoadSnapshotTests.Render("Островные платформы трамвая 4 × 20 м: проезжая часть и всё снаружи отгибаются (переходы 15 м)", Straight, street, elementAxes: true));
+        Snapshot.Match("street_tram_platform", RoadSnapshotTests.Render("Островные платформы трамвая 4 × 20 м: проезжая часть и всё снаружи отгибаются (обратные кривые, R 40, ширины те же)", Straight, street, elementAxes: true));
     }
 
     [Fact]

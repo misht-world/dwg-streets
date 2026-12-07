@@ -301,15 +301,16 @@ public static class RoadGenerator
         foreach (var slot in cs.Left.Concat(cs.Right))
         {
             var open = new List<Run>();
+            var sign = slot.Side == Side.Left ? 1.0 : -1.0;
+            List<(PiecewiseLinear Offset, OutputLayer Layer, string Role)>? lines = null;
             foreach (var (a, b) in intervals)
             {
                 var pieces = new List<Piece>();
                 if (!slot.Width.IsZeroOn(a, b))
                 {
-                    var attr = slot.Attr;
-                    var sign = slot.Side == Side.Left ? 1.0 : -1.0;
-                    var center = PiecewiseLinear.Parallel(slot.InnerOffset, slot.Width * (sign / 2)); // посередине и на наклонных участках
-                    foreach (var (offset, layer, role) in InnerLines(cs, slot, attr, center, sign))
+                    // Линии элемента — одни на всю улицу (посередине и на наклонных участках): считаются один раз.
+                    lines ??= InnerLines(cs, slot, slot.Attr, PiecewiseLinear.Parallel(slot.InnerOffset, slot.Width * (sign / 2)), sign).ToList();
+                    foreach (var (offset, layer, role) in lines)
                     {
                         pieces.Add(new Piece(a, b, offset, slot, slot, layer, role));
                     }

@@ -32,24 +32,148 @@ public static class Attached
     public static PiecewiseLinear Below(Street street, StreetElement e, double length) =>
         PiecewiseLinear.Sum(street.Elements.TakeWhile(x => x.Id != e.Id).Where(x => x.IsAttached && !x.IsIsland && x.Side == e.Side).Select(x => Width(x, length)));
 
-    /// <summary>
-    /// Отгиб основной кромки островными платформами трамвая стороны: на участке платформы — её ширина, переходы — по
-    /// <see cref="StreetElement.BendLength"/>. Кромка проезжей части и всё снаружи сдвигаются на него.
-    /// </summary>
-    public static PiecewiseLinear Island(Street street, Side side, double length) =>
-        PiecewiseLinear.Sum(street.Elements.Where(x => x.IsIsland && x.Side == side).Select(x => IslandBend(x, length)));
+    /// <summary>Радиус отгиба проезжей части, если в шаблоне не задан минимальный радиус, м (пользователь, 2026-12-07).</summary>
+    public const double DefaultBendRadius = 40;
 
-    /// <summary>Отгиб одной платформы: трапеция с переходами <see cref="StreetElement.BendLength"/>.</summary>
-    internal static PiecewiseLinear IslandBend(StreetElement e, double length)
+    /// <summary>Шаг выборки дуг отгиба, м — шаг аппроксимации (CLAUDE.md); стрелка прогиба при R 40 — меньше 1 мм.</summary>
+    private const double BendStep = 0.5;
+
+    /// <summary>Наименьший радиус кромок проезжей части на отгибе: минимальный радиус шаблона, не задан — 40 м.</summary>
+    public static double BendRadius(RoadTemplate template) => template.MinAxisRadius ?? DefaultBendRadius;
+
+    /// <summary>
+    /// Отгиб основной кромки островными платформами трамвая стороны: наружная кромка проезжей части по шаблону
+    /// сдвигается на него (линии за платформой — параллели кромки платформы, ширины поперёк те же).
+    /// </summary>
+    public static PiecewiseLinear Island(Street street, Side side, double length)
+    {
+        if (IslandBaseLine(street, side, length) is not { } line)
+        {
+            return PiecewiseLinear.Zero;
+        }
+
+        var (bedOuter, after) = IslandCore(street.Template, side);
+        return PiecewiseLinear.Parallel(line, PiecewiseLinear.Constant(after)) - PiecewiseLinear.Constant(bedOuter + after);
+    }
+
+    /// <summary>
+    /// Наружная кромка островного блока стороны от оси (без знака): кромка трамвайного полотна плюс отгибы платформ;
+    /// платформ или полотна нет — <c>null</c>. От неё параллелями откладывается основная часть за полотном.
+    /// </summary>
+    internal static PiecewiseLinear? IslandBaseLine(Street street, Side side, double length)
+    {
+        var islands = street.Elements.Where(x => x.IsIsland && x.Side == side).ToList();
+        var (bedOuter, _) = IslandCore(street.Template, side);
+        if (islands.Count == 0 || double.IsNaN(bedOuter))
+        {
+            return null;
+        }
+
+        return PiecewiseLinear.Constant(bedOuter) + PiecewiseLinear.Sum(islands.Select(x => IslandBend(street, x, length)));
+    }
+
+    /// <summary>Наружная кромка последнего трамвайного полотна основной части (нет — NaN) и ширина основной части за ним.</summary>
+    private static (double BedOuter, double After) IslandCore(RoadTemplate template, Side side)
+    {
+        var core = StreetTemplates.CoreOf(template, side);
+        var bed = -1;
+        for (var i = 0; i < core.Count; i++)
+        {
+            if (core[i].Type == ElementType.TramBed)
+            {
+                bed = i;
+            }
+        }
+
+        return bed < 0 ? (double.NaN, 0) : (core.Take(bed + 1).Sum(x => x.TotalWidth), core.Skip(bed + 1).Sum(x => x.TotalWidth));
+    }
+
+    /// <summary>
+    /// Длина перехода отгиба на ширину <paramref name="width"/>: обратная кривая из двух дуг — у прямой радиус
+    /// <see cref="BendRadius"/> плюс ширина основной части за полотном (центр снаружи — наименьший радиус у наружной
+    /// кромки проезжей части), у платформы — <see cref="BendRadius"/> (центр внутри — наименьший у кромки платформы).
+    /// Не короче <paramref name="bendLength"/> (тогда между дугами — прямая).
+    /// </summary>
+    public static double IslandTransition(Street street, Side side, double width, double bendLength)
+    {
+        var (ra, rb) = BendRadii(street.Template, side);
+        var sum = ra + rb;
+        var cos = Math.Max(-1, 1 - (width / sum));
+        return Math.Max(bendLength, sum * Math.Sqrt(1 - (cos * cos)));
+    }
+
+    private static (double Ra, double Rb) BendRadii(RoadTemplate template, Side side)
+    {
+        var r = BendRadius(template);
+        return (r + IslandCore(template, side).After, r);
+    }
+
+    /// <summary>Отгиб одной платформы: ширина на её участке, переходы — обратные кривые (<see cref="IslandTransition"/>).</summary>
+    internal static PiecewiseLinear IslandBend(Street street, StreetElement e, double length)
     {
         if (e.Profile.On(length) is not { } span)
         {
             return PiecewiseLinear.Zero;
         }
 
-        var bend = Math.Max(0, e.BendLength);
         var w = Math.Max(0, span.Offset.At((span.From + span.To) / 2));
-        return PiecewiseLinear.Trapezoid(span.From - bend, span.From, span.To, span.To + bend, w);
+        if (w <= Tolerance.Eps)
+        {
+            return PiecewiseLinear.Zero;
+        }
+
+        var l = IslandTransition(street, e.Side, w, Math.Max(0, e.BendLength));
+        var (ra, rb) = BendRadii(street.Template, e.Side);
+        var (y, xs) = ReverseCurve(ra, rb, w, l);
+        var points = xs.Select(x => (span.From - l + x, y(x))).ToList();
+        points.AddRange(xs.Reverse().Select(x => (span.To + l - x, y(x))));
+        return new PiecewiseLinear(points);
+    }
+
+    /// <summary>
+    /// Обратная кривая от 0 до <paramref name="w"/> на длине <paramref name="l"/>: дуга <paramref name="ra"/> (поворот от
+    /// оси), прямая, дуга <paramref name="rb"/> (обратно); касательные в начале и конце — вдоль оси. Отклонение по x и
+    /// точки выборки (концы дуг и шаг <see cref="BendStep"/>).
+    /// </summary>
+    internal static (Func<double, double> Y, IReadOnlyList<double> Xs) ReverseCurve(double ra, double rb, double w, double l)
+    {
+        var sum = ra + rb;
+        double Gap(double a) => (sum * (1 - Math.Cos(a))) + ((l - (sum * Math.Sin(a))) * Math.Tan(a)) - w;
+        var (lo, hi) = (0.0, Math.Asin(Math.Min(1, l / sum)));
+        if (hi >= Math.PI / 2)
+        {
+            hi = (Math.PI / 2) - 1e-9;
+        }
+
+        for (var k = 0; k < 100; k++)
+        {
+            var m = (lo + hi) / 2;
+            (lo, hi) = Gap(m) < 0 ? (m, hi) : (lo, m);
+        }
+
+        var alpha = (lo + hi) / 2;
+        var t = Math.Max(0, (l - (sum * Math.Sin(alpha))) / Math.Cos(alpha));
+        var x1 = ra * Math.Sin(alpha);
+        var y1 = ra * (1 - Math.Cos(alpha));
+        var x2 = x1 + (t * Math.Cos(alpha));
+        double Y(double x) =>
+            x <= x1 ? ra - Math.Sqrt(Math.Max(0, (ra * ra) - (x * x)))
+            : x <= x2 ? y1 + ((x - x1) * Math.Tan(alpha))
+            : w - (rb - Math.Sqrt(Math.Max(0, (rb * rb) - ((l - x) * (l - x)))));
+
+        var n = Math.Max(2, (int)Math.Ceiling(l / BendStep));
+        var xs = Enumerable.Range(0, n + 1).Select(i => l * i / n).Concat(new[] { x1, x2 })
+            .Select(x => Math.Min(l, Math.Max(0, x))).OrderBy(x => x)
+            .Aggregate(new List<double>(), (acc, x) =>
+            {
+                if (acc.Count == 0 || x - acc[acc.Count - 1] > 1e-6)
+                {
+                    acc.Add(x);
+                }
+
+                return acc;
+            });
+        return (Y, xs);
     }
 
     /// <summary>
