@@ -174,6 +174,22 @@ public class JunctionSnapshotTests
         Snapshot.Match("junction_bus_lane", Render("Полоса ОТ 3,75 м через перекрёсток: буква «А» в начале и после узла", roads, new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
     }
 
+    [Fact]
+    public void TramThroughCrossAndTee()
+    {
+        // Главная с трамваем по центру (полотно 7,5 м, пути через 3,2 м) пересекает улицу по умолчанию: пути — насквозь
+        // через узел; дальше вторая улица с трамваем примыкает Т-образно — её пути обрываются у узла.
+        var roads = Roads(
+            ("a", Line(-100, 0, 100, 0), TramTests.TramTemplate()),
+            ("b", Line(0, -100, 0, 100), StreetSnapshotTests.DefaultTemplate()));
+        Snapshot.Match("junction_tram_cross", Render("Трамвай по центру: пути проходят перекрёсток насквозь", roads, new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
+
+        var tee = Roads(
+            ("a", Line(-100, 0, 100, 0), StreetSnapshotTests.DefaultTemplate()),
+            ("b", Line(0, 100, 0, 0), TramTests.TramTemplate()));
+        Snapshot.Match("junction_tram_tee", Render("Трамвайная улица примыкает: пути обрываются у узла (повороты — вручную)", tee, new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
+    }
+
     internal static Path2 Line(double x1, double y1, double x2, double y2) => new(new Segment[] { new LineSeg(new Vec2(x1, y1), new Vec2(x2, y2)) });
 
     internal static Dictionary<string, JunctionRoad> Roads(params (string Id, Path2 Axis, RoadTemplate Template)[] roads) =>

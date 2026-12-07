@@ -90,6 +90,12 @@ public sealed class ElementViewModel : Observable
                 Width = Math.Max(Lanes.Sum(l => l.Width), 1);
             }
 
+            // Трамвай: два пути с расстоянием между осями по умолчанию, если полотно позволяет.
+            if (value == ElementType.TramBed && !(_trackSpacing > 0) && _width > TemplateElement.TramTrackSpacing)
+            {
+                TrackSpacing = TemplateElement.TramTrackSpacing;
+            }
+
             Raise(nameof(IsCarriageway));
             Raise(nameof(HasWidth));
             Raise(nameof(IsBike));

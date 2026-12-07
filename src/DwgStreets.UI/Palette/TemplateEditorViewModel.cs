@@ -255,11 +255,16 @@ public sealed class TemplateEditorViewModel : Observable
 
     public void AddElement(ElementType type)
     {
-        var element = new ElementViewModel(type == ElementType.Carriageway
-            ? TemplateElement.Carriageway(new Lane(3.5))
-            : TemplateElement.Of(type, type == ElementType.Gap ? 0.5 : 2));
         var list = Current;
         var index = Selected is not null && list.Contains(Selected) ? list.IndexOf(Selected) + 1 : list.Count;
+
+        // Трамвай: у оси — половина полотна на сторону (пути по обе стороны оси), сбоку — полотно целиком.
+        var element = new ElementViewModel(type switch
+        {
+            ElementType.Carriageway => TemplateElement.Carriageway(new Lane(3.5)),
+            ElementType.TramBed => TemplateElement.TramBed(atAxis: index == 0),
+            _ => TemplateElement.Of(type, type == ElementType.Gap ? 0.5 : 2),
+        });
         list.Insert(index, element);
         Selected = element;
     }

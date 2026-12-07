@@ -259,6 +259,11 @@ public static class RoadGenerator
 
     // ---------------- внутренняя разметка элементов ----------------
 
+    /// <summary>Трамвайное полотно у оси на обеих сторонах — одно полотно, ось улицы посередине.</summary>
+    private static bool IsCentralTram(CrossSection cs, Slot slot) =>
+        slot.Order == 0
+        && (slot.Side == Side.Left ? cs.Right : cs.Left).FirstOrDefault(x => x.Order == 0)?.Type == ElementType.TramBed;
+
     private static List<Run> InnerRuns(CrossSection cs, List<(double A, double B)> intervals)
     {
         var runs = new List<Run>();
@@ -273,7 +278,7 @@ public static class RoadGenerator
                     var attr = slot.Attr;
                     var sign = slot.Side == Side.Left ? 1.0 : -1.0;
                     var center = PiecewiseLinear.Parallel(slot.InnerOffset, slot.Width * (sign / 2)); // посередине и на наклонных участках
-                    foreach (var (offset, layer, role) in InnerLines(slot, attr, center, sign))
+                    foreach (var (offset, layer, role) in InnerLines(cs, slot, attr, center, sign))
                     {
                         pieces.Add(new Piece(a, b, offset, slot, slot, layer, role));
                     }
@@ -286,12 +291,17 @@ public static class RoadGenerator
         return runs;
     }
 
-    private static IEnumerable<(PiecewiseLinear Offset, OutputLayer Layer, string Role)> InnerLines(Slot slot, SlotAttr attr, PiecewiseLinear center, double sign)
+    private static IEnumerable<(PiecewiseLinear Offset, OutputLayer Layer, string Role)> InnerLines(CrossSection cs, Slot slot, SlotAttr attr, PiecewiseLinear center, double sign)
     {
         switch (slot.Type)
         {
             case ElementType.Carriageway when attr.Lane?.Usage == LaneUsage.TramShared:
                 yield return (center, OutputLayer.Tram, Roles.TrackAxis);
+                break;
+
+            case ElementType.TramBed when IsCentralTram(cs, slot) && attr.Element.TrackSpacing > 0:
+                // Полотно у оси, половина на каждой стороне — один путь своей стороны, на половине расстояния между путями.
+                yield return (PiecewiseLinear.Constant(sign * attr.Element.TrackSpacing / 2), OutputLayer.Tram, Roles.TrackAxis);
                 break;
 
             case ElementType.TramBed:

@@ -970,6 +970,14 @@ public sealed class RoadTrim
                 continue;
             }
 
+            // Трамвайные пути проходят узел насквозь (пользователь, 2026-12-07); у улицы, которая в узле кончается, —
+            // обрываются у узла, повороты задаются вручную.
+            if (curve.Role == RoadGenerator.Roles.TrackAxis && Arms.ContainsKey(1) && Arms.ContainsKey(-1))
+            {
+                result.Add(curve);
+                continue;
+            }
+
             var b = curve.Path.Bounds;
             var far = Point.X < b.MinX - reach || Point.X > b.MaxX + reach || Point.Y < b.MinY - reach || Point.Y > b.MaxY + reach;
             var removed = far ? new List<(double, double)>() : Removed(curve.Path);

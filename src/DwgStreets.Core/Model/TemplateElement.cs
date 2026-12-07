@@ -39,6 +39,22 @@ public sealed record TemplateElement
 
     public static TemplateElement Of(ElementType type, double width) => new(type, width);
 
+    /// <summary>
+    /// Ширина обособленного трамвайного полотна на два пути, м. ⚠ Предложено Claude, принято пользователем 2026-12-07
+    /// («прими что-то»), не сверено с нормами.
+    /// </summary>
+    public const double TramBedWidth = 7.5;
+
+    /// <summary>Расстояние между осями трамвайных путей, м. ⚠ Как <see cref="TramBedWidth"/>.</summary>
+    public const double TramTrackSpacing = 3.2;
+
+    /// <summary>
+    /// Трамвайное полотно на два пути: сбоку — во всю ширину; у оси (<paramref name="atAxis"/>) — половина на каждую
+    /// сторону, пути по обе стороны оси.
+    /// </summary>
+    public static TemplateElement TramBed(bool atAxis = false) =>
+        new(ElementType.TramBed, atAxis ? TramBedWidth / 2 : TramBedWidth, trackSpacing: TramTrackSpacing);
+
     /// <summary>Глубокое сравнение (record сравнивает список полос по ссылке).</summary>
     public bool SameAs(TemplateElement other) =>
         Type == other.Type && Width.Equals(other.Width) && Bidirectional == other.Bidirectional
