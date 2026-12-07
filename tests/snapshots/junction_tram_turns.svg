@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1080" height="665" viewBox="0 0 1080 665">
-<title>Повороты трамвая R 40 у Т-узла: заданы вручную, пути примыкающей улицы — до касания</title>
+<title>Повороты трамвая у Т-узла: внутренний R 30, наружный концентрично; пути примыкающей улицы — до касания</title>
 <rect width="100%" height="100%" fill="#ffffff"/>
-<text x="8" y="16" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#7f8c8d">Повороты трамвая R 40 у Т-узла: заданы вручную, пути примыкающей улицы — до касания · 1 м = 5 px</text>
+<text x="8" y="16" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#7f8c8d">Повороты трамвая у Т-узла: внутренний R 30, наружный концентрично; пути примыкающей улицы — до касания · 1 м = 5 px</text>
 <path d="M 40 625 L 1040 625" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 40 610 L 1040 610" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 40 597.5 L 1040 597.5" fill="none" stroke="#c0392b" stroke-width="1"/>
@@ -38,9 +38,9 @@
 <path d="M 597.5 40 L 597.5 426.25" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 610 40 L 610 426.25" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 625 40 L 625 426.25" fill="none" stroke="#a04000" stroke-width="1"/>
-<path d="M 548 40 L 548 348" fill="none" stroke="#8e44ad" stroke-width="1"/>
+<path d="M 548 40 L 548 382" fill="none" stroke="#8e44ad" stroke-width="1"/>
 <path d="M 603.75 40 L 603.75 426.25" fill="none" stroke="#c0392b" stroke-width="1"/>
-<path d="M 532 40 L 532 332" fill="none" stroke="#8e44ad" stroke-width="1"/>
+<path d="M 532 40 L 532 382" fill="none" stroke="#8e44ad" stroke-width="1"/>
 <path d="M 476.25 40 L 476.25 426.25" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 653.75 486.25 A 60 60 0 0 1 593.75 426.25" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
 <path d="M 653.75 482.5 A 56.25 56.25 0 0 1 597.5 426.25" fill="none" stroke="#c0392b" stroke-width="1"/>
@@ -53,8 +53,8 @@
 <path d="M 653.75 558.75 L 653.75 521.25" fill="none" stroke="#8e44ad" stroke-width="1"/>
 <path d="M 521.25 426.25 L 558.75 426.25" fill="none" stroke="#8e44ad" stroke-width="1"/>
 <path d="M 426.25 558.75 L 426.25 521.25" fill="none" stroke="#8e44ad" stroke-width="1"/>
-<path d="M 532 332 A 200 200 0 0 1 332 532" fill="none" stroke="#8e44ad" stroke-width="1"/>
-<path d="M 348 548 A 200 200 0 0 0 548 348" fill="none" stroke="#8e44ad" stroke-width="1"/>
+<path d="M 532 382 A 150 150 0 0 1 382 532" fill="none" stroke="#8e44ad" stroke-width="1"/>
+<path d="M 382 548 A 166 166 0 0 0 548 382" fill="none" stroke="#8e44ad" stroke-width="1"/>
 <path d="M 40 540 L 1040 540" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
 <path d="M 540 40 L 540 540" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="12 4 2 4"/>
 <circle cx="540" cy="540" r="3" fill="#2980b9" stroke="#2980b9" stroke-width="1"/>

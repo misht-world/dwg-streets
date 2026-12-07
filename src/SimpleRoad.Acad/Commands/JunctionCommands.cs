@@ -56,8 +56,9 @@ public sealed class JunctionCommands
     }
 
     /// <summary>
-    /// Повороты трамвая (пользователь, 2026-12-07): щелчок по пути у узла, откуда, и по пути, куда — поворот R 40;
-    /// те же два пути ещё раз — поворот снят. Радиус — ручкой на дуге (не меньше 40 м). Enter — выход.
+    /// Повороты трамвая (пользователь, 2026-12-07): щелчок по пути у узла, откуда, и по пути, куда — поворот R 30;
+    /// те же два пути ещё раз — поворот снят. Радиус — ручкой на дуге (не меньше 30 м; повороты между теми же ветвями
+    /// концентричны — ручка у внутреннего). Enter — выход.
     /// </summary>
     private static void TramTurns(Document doc)
     {
@@ -149,7 +150,7 @@ public sealed class JunctionCommands
         return JunctionGenerator.Generate(junction, roads);
     }
 
-    /// <summary>Ручка поворота трамвая отпущена: записать радиус (не меньше 40 м) и перестроить узел.</summary>
+    /// <summary>Ручка поворота трамвая отпущена: записать радиус (не меньше 30 м) и перестроить узел.</summary>
     internal static void SetTramTurnRadius(Document doc, string junctionId, int turn, double radius)
     {
         var junction = AllJunctions(doc).FirstOrDefault(j => j.Id == junctionId);

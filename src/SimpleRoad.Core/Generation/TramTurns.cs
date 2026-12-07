@@ -67,6 +67,7 @@ public static class TramTurns
     {
         var arcs = new List<TramTurnArc>();
         var built = new List<(ArcSeg Arc, TrackRay A, double UA, TrackRay B, double UB)>();
+        var (radius, inner) = Radii(junction, rays);
         for (var i = 0; i < junction.TramTurns.Count; i++)
         {
             var turn = junction.TramTurns[i];
@@ -78,13 +79,18 @@ public static class TramTurns
                 continue;
             }
 
-            if (Fillet(a, b, Math.Max(turn.Radius, TramTurn.MinRadius)) is not { } f)
+            if (Fillet(a, b, radius[i]) is not { } f)
             {
                 warnings.Add($"Поворот трамвая {i + 1}: пути на одной прямой, навстречу или дуга не помещается на ветви — поворот не построен.");
                 continue;
             }
 
-            arcs.Add(new TramTurnArc(i, f.Arc));
+            // Ручка радиуса — только у внутреннего поворота: остальные концентричны ему.
+            if (inner[i])
+            {
+                arcs.Add(new TramTurnArc(i, f.Arc));
+            }
+
             built.Add((f.Arc, a, f.UA, b, f.UB));
         }
 
@@ -127,18 +133,78 @@ public static class TramTurns
         return arcs;
     }
 
+    /// <summary>
+    /// Радиусы поворотов (пользователь, 2026-12-07): повороты между теми же двумя ветвями концентричны — у внутреннего
+    /// (ближе к углу между ветвями) радиус его, не меньше <see cref="TramTurn.MinRadius"/>; у остальных — больше на
+    /// расстояние между их путями и путями внутреннего. <c>Inner</c> — поворот задаёт радиус сам (внутренний или один).
+    /// </summary>
+    internal static (double[] Radius, bool[] Inner) Radii(Junction junction, IReadOnlyList<TrackRay> rays)
+    {
+        var turns = junction.TramTurns;
+        var radius = turns.Select(t => Math.Max(t.Radius, TramTurn.MinRadius)).ToArray();
+        var inner = turns.Select(_ => true).ToArray();
+        var groups = new Dictionary<(int, int, int, int), List<(int I, TrackRay A, TrackRay B, Vec2 Vertex)>>();
+        for (var i = 0; i < turns.Count; i++)
+        {
+            var a = rays.FirstOrDefault(r => r.Ref == turns[i].From);
+            var b = rays.FirstOrDefault(r => r.Ref == turns[i].To);
+            if (a is null || b is null)
+            {
+                continue;
+            }
+
+            // Ветви по порядку (дорога, направление): у поворотов «туда» и «обратно» — одна группа.
+            if ((a.Ref.Road, a.Ref.Direction).CompareTo((b.Ref.Road, b.Ref.Direction)) > 0)
+            {
+                (a, b) = (b, a);
+            }
+
+            if (Vertex(a, b) is not { } vertex)
+            {
+                continue;
+            }
+
+            var key = (a.Ref.Road, a.Ref.Direction, b.Ref.Road, b.Ref.Direction);
+            if (!groups.TryGetValue(key, out var list))
+            {
+                groups[key] = list = new();
+            }
+
+            list.Add((i, a, b, vertex));
+        }
+
+        foreach (var list in groups.Values.Where(l => l.Count > 1))
+        {
+            // Внутренний — вершина дальше всех по биссектрисе угла между ветвями.
+            var bisector = list[0].A.Direction + list[0].B.Direction;
+            var first = list.OrderByDescending(x => x.Vertex.Dot(bisector)).First();
+            foreach (var other in list.Where(x => x.I != first.I))
+            {
+                var da = Math.Abs((other.A.Origin - first.A.Origin).Cross(first.A.Direction));
+                var db = Math.Abs((other.B.Origin - first.B.Origin).Cross(first.B.Direction));
+                radius[other.I] = radius[first.I] + Math.Max(da, db);
+                inner[other.I] = false;
+            }
+        }
+
+        return (radius, inner);
+    }
+
+    /// <summary>Пересечение прямых путей; параллельны — <c>null</c>.</summary>
+    private static Vec2? Vertex(TrackRay a, TrackRay b)
+    {
+        var cross = a.Direction.Cross(b.Direction);
+        return Math.Abs(cross) < 1e-9 ? null : a.At((b.Origin - a.Origin).Cross(b.Direction) / cross);
+    }
+
     /// <summary>Дуга радиуса <paramref name="radius"/> с пути <paramref name="a"/> (к узлу) на путь <paramref name="b"/> (от узла).</summary>
     internal static (ArcSeg Arc, double UA, double UB)? Fillet(TrackRay a, TrackRay b, double radius)
     {
-        var cross = a.Direction.Cross(b.Direction);
-        if (Math.Abs(cross) < 1e-9)
+        if (Vertex(a, b) is not { } vertex)
         {
             return null;
         }
 
-        // Пересечение прямых путей: a.Origin + s·a.Dir = b.Origin + t·b.Dir.
-        var s = (b.Origin - a.Origin).Cross(b.Direction) / cross;
-        var vertex = a.At(s);
         var handle = new FilletHandle(vertex, -a.Direction, b.Direction);
         if (handle.Deflection < MinDeflection || handle.Deflection > Math.PI - MinDeflection)
         {

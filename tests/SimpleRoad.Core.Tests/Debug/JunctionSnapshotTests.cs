@@ -208,7 +208,7 @@ public class JunctionSnapshotTests
                 new TramTurn(new TrackRef(0, -1, 0), new TrackRef(1, -1, 1), TramTurn.DefaultRadius),
             },
         };
-        Snapshot.Match("junction_tram_turns", Render("Повороты трамвая R 40 у Т-узла: заданы вручную, пути примыкающей улицы — до касания", roads, junction));
+        Snapshot.Match("junction_tram_turns", Render("Повороты трамвая у Т-узла: внутренний R 30, наружный концентрично; пути примыкающей улицы — до касания", roads, junction));
     }
 
     internal static Path2 Line(double x1, double y1, double x2, double y2) => new(new Segment[] { new LineSeg(new Vec2(x1, y1), new Vec2(x2, y2)) });
