@@ -297,7 +297,7 @@ public static class JunctionGenerator
                     return new JunctionCorner(key, a.Angle, angle, radius, null);
                 }
 
-                warnings.Add($"{label}: не построена дуга {la.Type} — линия обрезана у кромки.");
+                warnings.Add($"{label}: не построена дуга ({LineName(la.Type)}) — линия обрезана у кромки.");
                 a.Trim.On(sideA).Add(Math.Abs(la.Offset), curbA);
                 b.Trim.On(sideB).Add(Math.Abs(lb.Offset), curbB);
                 continue;
@@ -458,6 +458,15 @@ public static class JunctionGenerator
 
         return best;
     }
+
+    private static string LineName(ElementType type) => type switch
+    {
+        ElementType.Sidewalk => "тротуар",
+        ElementType.Bike => "велодорожка",
+        ElementType.Green => "газон",
+        ElementType.Median => "разделительная",
+        _ => type.ToString(),
+    };
 
     /// <summary>
     /// Поперечники ветвей у начала закругления: сопряжение касается линий там, а не в точке узла. Поперечник у узла
