@@ -31,6 +31,7 @@ public static class StreetSerializer
             ["outputBlockHandle"] = ModelJson.Str(street.OutputBlockHandle),
             ["passage"] = new JsonBool(street.IsPassage),
             ["joinRadius"] = new JsonNumber(street.JoinRadius),
+            ["joined"] = new JsonArray(street.Joined.Select(j => (JsonNode)new JsonString(j))),
         };
         return o.ToJson(indented: false);
     }
@@ -58,6 +59,7 @@ public static class StreetSerializer
             OutputBlockHandle = o.OptString("outputBlockHandle"),
             IsPassage = o.OptBool("passage", false),
             JoinRadius = o.OptNumber("joinRadius", Street.DefaultJoinRadius) is var r && r > 0 ? r : Street.DefaultJoinRadius,
+            Joined = o.OptArray("joined").Items.OfType<JsonString>().Select(j => j.Value).ToArray(),
         };
     }
 

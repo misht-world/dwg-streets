@@ -113,18 +113,21 @@ public class ModelJsonTests
     [Fact]
     public void PassageFlagAndJoinRadiusRoundTripAndDefault()
     {
-        var street = StreetTemplates.NewStreet("p", "", SampleTemplates.TwoLane()) with { IsPassage = true, JoinRadius = 10 };
+        var street = StreetTemplates.NewStreet("p", "", SampleTemplates.TwoLane()) with { IsPassage = true, JoinRadius = 10, Joined = new[] { "a", "b" } };
         var again = StreetSerializer.Deserialize(StreetSerializer.Serialize(street));
         Assert.True(again.IsPassage);
         Assert.Equal(10, again.JoinRadius);
+        Assert.Equal(new[] { "a", "b" }, again.Joined);
 
         // Старый чертёж: полей нет — обычная улица, радиус по умолчанию.
         var o = (JsonObject)JsonNode.Parse(StreetSerializer.Serialize(street));
         o["passage"] = null;
         o["joinRadius"] = null;
+        o["joined"] = null;
         var old = StreetSerializer.Deserialize(o.ToJson(indented: false));
         Assert.False(old.IsPassage);
         Assert.Equal(Street.DefaultJoinRadius, old.JoinRadius);
+        Assert.Empty(old.Joined);
     }
 
     [Fact]

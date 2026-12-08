@@ -17,7 +17,8 @@ internal sealed record RoadEntry(ObjectId AxisId, ObjectId SpaceId, Street Stree
 
 /// <summary>
 /// Улицы и узлы вместе: перестроение дорог с обрезкой узлами и блоков узлов. Всё — в транзакции вызывающего, пакетно.
-/// Дорога зависит от всех своих узлов, узел — от всех своих дорог; дальше зависимость не распространяется.
+/// Дорога зависит от всех своих узлов, узел — от всех своих дорог; проезд и улица, к которой он примыкает (сейчас
+/// или при прошлом перестроении, <see cref="Street.Joined"/>), — друг от друга. Дальше зависимость не распространяется.
 /// </summary>
 internal static class Network
 {
@@ -38,41 +39,67 @@ internal static class Network
             ed.WriteMessage($"\nSimple Road: {e}");
         }
 
-        var affected = new List<Junction>();
-        var index = new Dictionary<string, RoadEntry>();
-        if (junctions.Count > 0)
+        // Индекс всех дорог нужен всегда: к любой улице может примыкать проезд.
+        var index = Index(tr, db);
+        var ids = new HashSet<string>();
+        foreach (var (axis, road) in list)
         {
-            index = Index(tr, db);
-            var ids = new HashSet<string>();
-            foreach (var (axis, road) in list)
+            if (RoadBuilder.IsCopy(axis, road))
             {
-                if (RoadBuilder.IsCopy(axis, road))
-                {
-                    continue;
-                }
-
-                ids.Add(road.Id);
-                try
-                {
-                    index[road.Id] = new RoadEntry(axis.ObjectId, axis.OwnerId, road, GeometryConvert.ToPath2(axis), axis.Elevation);
-                }
-                catch (GeometryException)
-                {
-                    index.Remove(road.Id);
-                }
+                continue;
             }
 
-            affected = junctions.Where(j => j.RoadIds.Any(ids.Contains)).ToList();
-            foreach (var rid in affected.SelectMany(j => j.RoadIds).Distinct())
+            ids.Add(road.Id);
+            try
             {
-                if (ids.Add(rid) && index.TryGetValue(rid, out var entry))
-                {
-                    list.Add(((Polyline)tr.GetObject(entry.AxisId, OpenMode.ForRead), entry.Street));
-                }
+                index[road.Id] = new RoadEntry(axis.ObjectId, axis.OwnerId, road, GeometryConvert.ToPath2(axis), axis.Elevation);
+            }
+            catch (GeometryException)
+            {
+                index.Remove(road.Id);
             }
         }
 
         var roads = index.ToDictionary(p => p.Key, p => new JunctionRoad(p.Value.Path, p.Value.Street));
+        var adjoinings = new List<AdjoiningGeometry>();
+        var adjoiningWarnings = new List<string>();
+        if (roads.Values.Any(r => r.Street.IsPassage))
+        {
+            adjoinings = Adjoinings.Generate(roads, junctions, adjoiningWarnings);
+        }
+
+        void Add(string rid)
+        {
+            if (ids.Add(rid) && index.TryGetValue(rid, out var entry))
+            {
+                list.Add(((Polyline)tr.GetObject(entry.AxisId, OpenMode.ForRead), entry.Street));
+            }
+        }
+
+        // Примыкания: соседи по примыканию сейчас и при прошлом перестроении (проезд отодвинули — улица без выреза).
+        var own = new HashSet<string>(ids);
+        foreach (var a in adjoinings.Select(g => g.Adjoining).Where(a => own.Contains(a.PassageId) || own.Contains(a.HostId)).ToList())
+        {
+            Add(a.PassageId);
+            Add(a.HostId);
+        }
+
+        foreach (var rid in own.Where(index.ContainsKey).SelectMany(rid => index[rid].Street.Joined).ToList())
+        {
+            Add(rid);
+        }
+
+        var affected = junctions.Where(j => j.RoadIds.Any(ids.Contains)).ToList();
+        foreach (var rid in affected.SelectMany(j => j.RoadIds).Distinct().ToList())
+        {
+            Add(rid);
+        }
+
+        foreach (var w in adjoiningWarnings.Where(w => own.Any(rid => index.TryGetValue(rid, out var e) && w.Contains($"«{e.Street.Name}»"))))
+        {
+            ed.WriteMessage($"\nSimple Road: {w}");
+        }
+
         var cache = new Dictionary<string, JunctionGeometry>();
         JunctionGeometry Geometry(Junction j)
         {
@@ -96,8 +123,10 @@ internal static class Network
                     axis.UpgradeOpen();
                 }
 
-                var own = junctions.Where(j => j.RoadIds.Contains(road.Id)).Select(Geometry).ToList();
-                var result = RoadBuilder.Build(tr, axis, road, config, own);
+                var near = junctions.Where(j => j.RoadIds.Contains(road.Id)).Select(Geometry).ToList();
+                var mouths = adjoinings.Where(a => a.Adjoining.HostId == road.Id).ToList();
+                var ends = adjoinings.Where(a => a.Adjoining.PassageId == road.Id).ToList();
+                var result = RoadBuilder.Build(tr, axis, road, config, near, mouths, ends);
                 RoadService.Report(ed, result);
                 results.Add(result);
             }
@@ -126,14 +155,12 @@ internal static class Network
     public static void RebuildAround(Transaction tr, Database db, Editor ed, LayerConfig config, ICollection<string> roadIds)
     {
         var junctions = JunctionStorage.ReadAll(tr, db).Where(j => j.RoadIds.Any(roadIds.Contains)).ToList();
-        if (junctions.Count == 0)
-        {
-            return;
-        }
-
         var index = Index(tr, db);
+
+        // Соседи по примыканию: стёрли проезд — улица без выреза, стёрли улицу — проезд с обычным концом.
+        var joined = index.Values.Where(e => e.Street.Joined.Any(roadIds.Contains)).Select(e => e.Street.Id);
         var targets = new List<(Polyline, Street)>();
-        foreach (var rid in junctions.SelectMany(j => j.RoadIds).Distinct())
+        foreach (var rid in junctions.SelectMany(j => j.RoadIds).Concat(joined).Distinct())
         {
             if (index.TryGetValue(rid, out var entry))
             {
@@ -147,7 +174,10 @@ internal static class Network
             OutputBlock.Remove(tr, db, j.OutputBlockHandle);
         }
 
-        Rebuild(tr, db, ed, config, targets);
+        if (targets.Count > 0)
+        {
+            Rebuild(tr, db, ed, config, targets);
+        }
     }
 
     /// <summary>Перестраивает узел и все его дороги (после создания или правки узла).</summary>

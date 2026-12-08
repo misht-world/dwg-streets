@@ -26,8 +26,11 @@ internal static class RoadBuilder
     /// <summary>
     /// Перестраивает дорогу по оси <paramref name="axis"/> (открыта на чтение или запись) и сохраняет модель.
     /// Если handle оси не совпадает с записанным — это копия оси (COPY): новая дорога со своим блоком (в узлы она не входит).
+    /// <paramref name="mouths"/> — проезды, примыкающие к этой улице; <paramref name="ends"/> — концы этого проезда у улиц.
     /// </summary>
-    public static BuildResult Build(Transaction tr, Polyline axis, Street road, LayerConfig config, IEnumerable<JunctionGeometry>? junctions = null)
+    public static BuildResult Build(
+        Transaction tr, Polyline axis, Street road, LayerConfig config, IEnumerable<JunctionGeometry>? junctions = null,
+        IReadOnlyList<AdjoiningGeometry>? mouths = null, IReadOnlyList<AdjoiningGeometry>? ends = null)
     {
         var db = axis.Database;
         var isCopy = IsCopy(axis, road);
@@ -37,13 +40,21 @@ internal static class RoadBuilder
             // Копия улицы получает свои оси элементов; оси оригинала не трогаются.
             road = ElementAxes.Unlinked(road with { Id = Guid.NewGuid().ToString("D"), OutputBlockHandle = null });
             junctions = null;
+            mouths = null;
+            ends = null;
         }
         else
         {
             previous = TryRead(tr, axis);
         }
 
-        road = road with { AxisHandle = axis.Handle.ToString() };
+        mouths ??= Array.Empty<AdjoiningGeometry>();
+        ends ??= Array.Empty<AdjoiningGeometry>();
+        road = road with
+        {
+            AxisHandle = axis.Handle.ToString(),
+            Joined = mouths.Select(m => m.Adjoining.PassageId).Concat(ends.Select(e => e.Adjoining.HostId)).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToArray(),
+        };
 
         var path = GeometryConvert.ToPath2(axis);
         var warnings = new List<string>();
@@ -51,10 +62,15 @@ internal static class RoadBuilder
         road = ElementAxisWriter.Sync(tr, axis, path, road, previous, config, warnings);
         var own = junctions?.ToList() ?? new List<JunctionGeometry>();
         var arms = own.Select(j => JunctionArms.Of(j, road.Id)).ToList();
-        var geometry = RoadGenerator.Generate(path, road, parcels, Storage.PresetStore.Load().Markings, arms);
+        var geometry = RoadGenerator.Generate(path, road, parcels, Storage.PresetStore.Load().Markings, arms, mouths);
         warnings.AddRange(geometry.Warnings);
-        var curves = JunctionGeometry.TrimRoad(road.Id, geometry.Curves, own);
-        var fills = Fills(road.Id, path, geometry, curves, own, warnings);
+        IReadOnlyList<OutputCurve> curves = JunctionGeometry.TrimRoad(road.Id, geometry.Curves, own);
+        foreach (var end in ends)
+        {
+            curves = end.TrimPassage(curves);
+        }
+
+        var fills = Fills(road.Id, path, geometry, curves, own, ends, warnings);
 
         var handle = OutputBlock.Write(tr, db, axis.OwnerId, road.OutputBlockHandle, curves, axis.Elevation, config, road.AxisHandle, fills, warnings);
         road = road with { OutputBlockHandle = handle };
@@ -63,11 +79,12 @@ internal static class RoadBuilder
     }
 
     /// <summary>Заливки улицы; сбой — предупреждение, улица строится без заливок.</summary>
-    private static List<Fill>? Fills(string id, Path2 path, RoadGeometry geometry, IReadOnlyList<OutputCurve> curves, List<JunctionGeometry> junctions, List<string> warnings)
+    private static List<Fill>? Fills(
+        string id, Path2 path, RoadGeometry geometry, IReadOnlyList<OutputCurve> curves, List<JunctionGeometry> junctions, IReadOnlyList<AdjoiningGeometry> ends, List<string> warnings)
     {
         try
         {
-            return Core.Generation.Fills.Road(id, path, geometry, curves, junctions);
+            return Core.Generation.Fills.Road(id, path, geometry, curves, junctions, ends);
         }
         catch (Exception ex) when (ex is GeometryException or InvalidOperationException or ArgumentException)
         {

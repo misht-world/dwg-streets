@@ -51,4 +51,10 @@ public sealed record Street
 
     /// <summary>Радиус примыкания по умолчанию, м (SPEC §4, въезд: R = 6 м).</summary>
     public const double DefaultJoinRadius = 6;
+
+    /// <summary>
+    /// Улицы, связанные с этой примыканием при последнем перестроении (у проезда — улицы, у улицы — проезды). Само
+    /// примыкание вычисляется по геометрии; список нужен, чтобы после переноса или стирания перестроить и прежнего соседа.
+    /// </summary>
+    public IReadOnlyList<string> Joined { get; init; } = Array.Empty<string>();
 }
