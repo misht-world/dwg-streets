@@ -60,7 +60,8 @@ public class FillsTests
         // Улица 200 × 26,5 и полосы за ней по 8,75 м с обеих сторон: внахлёст 28,5–33,5, 68–72, 72,3–74,8, 108–114,5.
         var (fills, _, warnings) = FillSnapshotTests.Build(FillSnapshotTests.SideBySide(), null);
         Assert.Empty(warnings);
-        Near.Equal((200 * 26.5) + ((5 + 4 + 2.5 + 6.5) * 8.75 * 2), Sum(fills), 1e-3);
+        // + фаски 1 × 1 м у края тротуара, где переход уходит за улицу: 8 × 0,5 м² (у велопереезда вплотную — нет места).
+        Near.Equal((200 * 26.5) + ((5 + 4 + 2.5 + 6.5) * 8.75 * 2) + 4, Sum(fills), 1e-3);
         foreach (var y in new[] { 1.0, -1.0 })
         {
             foreach (var x in new[] { 15.0, 50, 90, 150 })

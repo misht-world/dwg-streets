@@ -148,9 +148,12 @@ public static class CrossSidewalks
     private static bool IsCut(RoadGenerator.Piece p, bool bike) =>
         LookIn(p.Lower, bike) is not (Look.Dash or Look.Yield) && LookIn(p.Upper, bike) is not (Look.Dash or Look.Yield);
 
-    /// <summary>Внутренний угол сопряжения: граница продольного элемента того же типа с газоном, разделительной, чужим путём.</summary>
+    /// <summary>
+    /// Внутренний угол сопряжения: граница продольного элемента того же типа с газоном, разделительной, чужим путём или
+    /// территорией за улицей (переход, уходящий за край тротуара, — пользователь, 2026-12-08).
+    /// </summary>
     private static bool IsJoined(RoadGenerator.Piece p, bool bike) =>
-        (LookIn(p.Lower, bike), LookIn(p.Upper, bike)) is (Look.None, Look.Edge) or (Look.Edge, Look.None) && p.Lower is not null && p.Upper is not null;
+        (LookIn(p.Lower, bike), LookIn(p.Upper, bike)) is (Look.None, Look.Edge) or (Look.Edge, Look.None);
 
     /// <summary>Разметка, прерываемая переходом (переездом): осевая, линии полос, осевая велодорожки.</summary>
     private static bool IsMarking(RoadGenerator.Line l) =>
