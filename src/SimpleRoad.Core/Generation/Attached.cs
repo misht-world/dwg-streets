@@ -278,11 +278,25 @@ public static class Attached
                 }
 
                 var bend = Math.Max(0, e.BendLength);
-                wrap = PiecewiseLinear.Max(wrap, PiecewiseLinear.Trapezoid(from - bend, from, to, to + bend, need));
+                var (a, b, c, d) = NearJunctions(street.JunctionZones, from, to, bend);
+                wrap = PiecewiseLinear.Max(wrap, PiecewiseLinear.Trapezoid(a, b, c, d, need));
             }
         }
 
         return wrap.IsZero ? push : push + wrap;
+    }
+
+    /// <summary>
+    /// Изгибы обхода [<paramref name="from"/> − изгиб, <paramref name="from"/>] и [<paramref name="to"/>, <paramref name="to"/> + изгиб]
+    /// с учётом перекрёстков (пользователь, 2026-12-08): если между концом зоны узла (закруглений угла) и началом изгиба
+    /// прямой участок короче изгиба, изгиба нет — обход идёт ровно до точки узла, радиусы угла смыкаются с ним.
+    /// </summary>
+    internal static (double A, double B, double C, double D) NearJunctions(IReadOnlyList<JunctionZone> zones, double from, double to, double bend)
+    {
+        // Ближайший узел с каждой стороны остановки.
+        var before = zones.Where(z => z.To <= from + Tolerance.Eps && from - bend - z.To < bend).Select(z => (double?)z.At).Max();
+        var after = zones.Where(z => z.From >= to - Tolerance.Eps && z.From - (to + bend) < bend).Select(z => (double?)z.At).Min();
+        return (before ?? from - bend, before ?? from, after ?? to, after ?? to + bend);
     }
 
     /// <summary>

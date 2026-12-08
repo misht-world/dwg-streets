@@ -32,6 +32,12 @@ public static class StreetSerializer
             ["passage"] = new JsonBool(street.IsPassage),
             ["joinRadius"] = new JsonNumber(street.JoinRadius),
             ["joined"] = new JsonArray(street.Joined.Select(j => (JsonNode)new JsonString(j))),
+            ["junctionZones"] = new JsonArray(street.JunctionZones.Select(z => (JsonNode)new JsonObject
+            {
+                ["from"] = new JsonNumber(z.From),
+                ["at"] = new JsonNumber(z.At),
+                ["to"] = new JsonNumber(z.To),
+            })),
         };
         return o.ToJson(indented: false);
     }
@@ -60,6 +66,8 @@ public static class StreetSerializer
             IsPassage = o.OptBool("passage", false),
             JoinRadius = o.OptNumber("joinRadius", Street.DefaultJoinRadius) is var r && r > 0 ? r : Street.DefaultJoinRadius,
             Joined = o.OptArray("joined").Items.OfType<JsonString>().Select(j => j.Value).ToArray(),
+            JunctionZones = o.OptArray("junctionZones").Objects
+                .Select(z => new JunctionZone(z.OptNumber("from", 0), z.OptNumber("at", 0), z.OptNumber("to", 0))).ToArray(),
         };
     }
 

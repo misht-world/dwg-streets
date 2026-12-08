@@ -131,6 +131,35 @@ internal static class Network
             return g;
         }
 
+        // Зоны перекрёстков на осях (обход остановки у узла — до него без изгиба). Узлы считаются по прежним зонам;
+        // у улицы зоны изменились — она обновляется, узлы пересчитываются уже с ней (сдвинутый тротуар у угла).
+        var rezoned = false;
+        for (var i = 0; i < list.Count; i++)
+        {
+            var (axis, street) = list[i];
+            if (!index.TryGetValue(street.Id, out var entry) || entry.AxisId != axis.ObjectId)
+            {
+                continue;
+            }
+
+            var zones = JunctionZone.Of(street.Id, entry.Path.Length, junctions.Where(j => j.RoadIds.Contains(street.Id)).Select(Geometry));
+            if (JunctionZone.Same(zones, street.JunctionZones))
+            {
+                continue;
+            }
+
+            street = street with { JunctionZones = zones };
+            list[i] = (axis, street);
+            index[street.Id] = entry with { Street = street };
+            roads[street.Id] = new JunctionRoad(entry.Path, street);
+            rezoned = true;
+        }
+
+        if (rezoned)
+        {
+            cache.Clear();
+        }
+
         var results = new List<BuildResult>();
         for (var i = 0; i < list.Count; i++)
         {

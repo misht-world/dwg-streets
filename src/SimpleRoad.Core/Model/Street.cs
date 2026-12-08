@@ -57,4 +57,10 @@ public sealed record Street
     /// примыкание вычисляется по геометрии; список нужен, чтобы после переноса или стирания перестроить и прежнего соседа.
     /// </summary>
     public IReadOnlyList<string> Joined { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// Зоны перекрёстков на оси при последнем перестроении (<see cref="JunctionZone.Of"/>): обход остановки рядом с узлом
+    /// идёт до узла без изгиба (пользователь, 2026-12-08).
+    /// </summary>
+    public IReadOnlyList<JunctionZone> JunctionZones { get; init; } = Array.Empty<JunctionZone>();
 }

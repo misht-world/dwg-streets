@@ -84,7 +84,8 @@ public static class RoadGenerator
         }
 
         var extra = new List<OutputCurve>(Caps(axis, road, cs, warnings));
-        var bends = Roundings.BikeCorners(axis, lines, warnings, arcs);
+        // Скачок обхода остановки в точке узла (Attached.NearJunctions) срезается узлом — изломом не считается.
+        var bends = Roundings.BikeCorners(axis, lines, warnings, arcs.Concat(road.JunctionZones.Select(z => (From: z.At - 1, To: z.At + 1))).ToList());
         var sideRoadEnds = SideRoadEnds(road, axis.Length);
         Roundings.SideRoadCorners(axis, lines, sideRoadEnds, warnings);
         Roundings.AlongBike(lines, bends, warnings);
