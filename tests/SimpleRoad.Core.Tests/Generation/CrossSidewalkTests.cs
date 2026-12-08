@@ -53,13 +53,16 @@ public class CrossSidewalkTests
         var g = RoadGenerator.Generate(Straight, with);
         Assert.Empty(g.Warnings);
 
-        // Скругление R 4 не помещается ни в газон 0,75 м, ни в тротуар 3 м. У проезжей части въезд расширяется фаской
-        // (пользователь, 2026-12-08): 0,75 м по кромке переезда до бордюра × 4 м по велодорожке; у тротуара — прямые углы.
+        // Скругление R 4 не помещается ни в газон 0,75 м, ни в тротуар 3 м — въезд расширяется фасками (пользователь,
+        // 2026-12-08: все пересечения велодорожки — со скруглением или фаской): по кромке переезда на всю ширину газона
+        // (до бордюра) или тротуара (до его края) × 4 м по линии велодорожки.
         var corners = g.Curves.Where(c => c.Role == RoadGenerator.Roles.CrossCorner).ToList();
-        Assert.Equal(4, corners.Count);
+        Assert.Equal(8, corners.Count);
         Assert.All(corners, c => Assert.IsType<LineSeg>(Assert.Single(c.Path.Segments)));
-        Assert.All(corners, c => Assert.Equal(Math.Sqrt((0.75 * 0.75) + 16), c.Path.Length, 6));
-        Assert.All(corners, c => Assert.Equal(edge, new[] { Math.Abs(c.Path.Start.Y), Math.Abs(c.Path.End.Y) }.Min(), 6));
+        var atCurb = corners.Where(c => Math.Abs(new[] { Math.Abs(c.Path.Start.Y), Math.Abs(c.Path.End.Y) }.Min() - edge) < 1e-6).ToList();
+        Assert.Equal(4, atCurb.Count);
+        Assert.All(atCurb, c => Assert.Equal(Math.Sqrt((0.75 * 0.75) + 16), c.Path.Length, 6));
+        Assert.All(corners.Except(atCurb), c => Assert.Equal(5, c.Path.Length, 6));
 
         // Велопереезд режет тротуар: границы тротуара через него не проходят.
         Assert.DoesNotContain(g.Curves, c => c.Layer == OutputLayer.Sidewalk && c.Role == RoadGenerator.Roles.Edge
@@ -97,9 +100,10 @@ public class CrossSidewalkTests
             return (j, g.Curves.Where(c => c.Role == RoadGenerator.Roles.CrossJoin).ToList());
         }
 
-        // 1,25 м за концом радиуса: с обеих сторон переезда сопряжение уходит на дугу узла, дуга укорочена до его конца.
+        // 1,25 м за концом радиуса: со стороны узла сопряжения (у газона и у тротуара, с обеих сторон улицы) уходят
+        // на дуги узла, дуги укорочены до их концов.
         var (near, joins) = Build(1.25);
-        Assert.Equal(2, joins.Count);
+        Assert.Equal(4, joins.Count);
         var arcs = near.Curves.Where(c => c.Role == RoadGenerator.Roles.Corner && c.Layer == OutputLayer.Bike).ToList();
         foreach (var join in joins)
         {

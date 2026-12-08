@@ -244,9 +244,10 @@ public static class CrossSidewalks
                         var room = Room(pieces[k], t, toward);
                         var fitted = Corner(sides[k], t, toward, line.Path, h, away, size, room, bike);
 
-                        // Велопереезд: скругление не помещается в газон у проезжей части — въезд расширяется фаской:
-                        // по кромке переезда до бордюра, по линии велодорожки — на радиус (пользователь, 2026-12-08).
-                        if (fitted is null && bike && room > Tolerance.Eps && LookAfter(pieces[k], t, toward, room) == Look.Dash)
+                        // Велопереезд: скругление не помещается (газон до проезжей части, тротуар до его края) — въезд
+                        // расширяется фаской: по кромке переезда на всю ширину, по линии велодорожки — на радиус
+                        // (пользователь, 2026-12-08: все пересечения велодорожки — со скруглением или фаской).
+                        if (fitted is null && bike && room > Tolerance.Eps)
                         {
                             fitted = Widen(sides[k], t, toward, line.Path, h, away, size, room);
                         }
@@ -560,10 +561,10 @@ public static class CrossSidewalks
 
                 var t = side.ClosestParameter(corner);
                 var toward = LookIn(SlotAt(main, cs, c.S, side.PointAt(Math.Min(t + 0.25, side.Length))), true) == Look.Edge ? 1.0 : -1.0;
-                var (room, after) = RoomAlong(main, cs, c.S, side, t, toward);
+                var room = RoomAlong(main, cs, c.S, side, t, toward);
                 var fitted = Corner(side, t, toward, line, h, 1, c.Radius, room, true);
                 var round = fitted is not null;
-                if (fitted is null && room > Tolerance.Eps && after == Look.Dash)
+                if (fitted is null && room > Tolerance.Eps)
                 {
                     fitted = Widen(side, t, toward, line, h, 1, c.Radius, room);
                 }
@@ -606,15 +607,22 @@ public static class CrossSidewalks
 
     private static double Distance(Path2 side, Vec2 p) => side.PointAt(side.ClosestParameter(p)).DistanceTo(p);
 
-    /// <summary>Длина участка кромки в газоне (по поперечнику) от <paramref name="t"/> и как полоса рисуется за ним.</summary>
-    private static (double Room, Look? After) RoomAlong(Path2 main, CrossSection cs, double hint, Path2 side, double t, double toward)
+    /// <summary>
+    /// Длина участка кромки от <paramref name="t"/> в одном элементе улицы, который полоса режет (газон, тротуар) —
+    /// до следующей линии улицы; за краем улицы — нет.
+    /// </summary>
+    private static double RoomAlong(Path2 main, CrossSection cs, double hint, Path2 side, double t, double toward)
     {
         const double step = 0.05;
+        var first = SlotAt(main, cs, hint, side.PointAt(Math.Max(0, Math.Min(side.Length, t + (toward * step)))));
+        bool Inside(double at) =>
+            first is not null && at >= 0 && at <= side.Length && LookIn(first, true) == Look.Edge
+            && ReferenceEquals(SlotAt(main, cs, hint, side.PointAt(at)), first);
+
         var u = 0.0;
         while (u < 10)
         {
-            var at = t + (toward * (u + step));
-            if (at < 0 || at > side.Length || LookIn(SlotAt(main, cs, hint, side.PointAt(at)), true) != Look.Edge)
+            if (!Inside(t + (toward * (u + step))))
             {
                 break;
             }
@@ -627,8 +635,7 @@ public static class CrossSidewalks
         for (var n = 0; n < 30; n++)
         {
             var mid = (lo + hi) / 2;
-            var at = t + (toward * mid);
-            if (at >= 0 && at <= side.Length && LookIn(SlotAt(main, cs, hint, side.PointAt(at)), true) == Look.Edge)
+            if (Inside(t + (toward * mid)))
             {
                 lo = mid;
             }
@@ -638,16 +645,7 @@ public static class CrossSidewalks
             }
         }
 
-        var beyond = t + (toward * (hi + step));
-        Look? after = beyond >= 0 && beyond <= side.Length ? LookIn(SlotAt(main, cs, hint, side.PointAt(beyond)), true) : null;
-        return (lo, after);
-    }
-
-    /// <summary>Как рисуется полоса сразу за участком длиной <paramref name="room"/> от <paramref name="t"/>.</summary>
-    private static Look? LookAfter(List<(double From, double To, Look Look)> pieces, double t, double toward, double room)
-    {
-        var probe = t + (toward * (room + 1e-3));
-        return pieces.Where(p => probe > p.From && probe < p.To).Select(p => (Look?)p.Look).FirstOrDefault();
+        return lo;
     }
 
     /// <summary>
