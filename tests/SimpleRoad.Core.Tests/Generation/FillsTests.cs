@@ -123,6 +123,25 @@ public class FillsTests
     }
 
     [Fact]
+    public void BikeCrossingOnTheArcCutsTheJunctionRing()
+    {
+        // Переезды по 2,5 м на x = −19,25 и y = −19,25 заходят на 1 м в закругление R 12 (начало дуг — ±19).
+        var (roads, junction) = FillSnapshotTests.AtTheRadius();
+        var (fills, curves, _) = FillSnapshotTests.Build(roads, junction);
+
+        // Под переездом — велодорожка, не кольцо тротуара узла; угол квартала за тротуаром не залит.
+        Assert.Equal(ElementType.Bike, TypeAt(fills, -18.5, -11.8));
+        Assert.Equal(ElementType.Bike, TypeAt(fills, -11.8, -18.5));
+        Assert.Null(TypeAt(fills, -16, -16));
+        Assert.Equal(ElementType.Sidewalk, TypeAt(fills, -13, -13));
+
+        // Дуги узла (кроме бортового камня) под переездом убраны, сопряжения по дугам — есть.
+        var ring = curves.Where(c => c.Role == RoadGenerator.Roles.Corner && c.Layer != OutputLayer.Carriageway).ToList();
+        Assert.DoesNotContain(ring, c => c.Path.Segments.Any(s => (s.Start.X < -18.01 && s.Start.Y < -5) || (s.End.X < -18.01 && s.End.Y < -5)));
+        Assert.Equal(4, curves.Count(c => c.Role == RoadGenerator.Roles.CrossJoin && c.Path.Bounds.MaxX < 0));
+    }
+
+    [Fact]
     public void TurnFillsTheOuterCornerByExtendedLines()
     {
         // «2 полосы»: кромка ±3,5, газон до ±5,5, тротуар до ±7,75. Внешний угол — квадрат 7,75 × 7,75 продлением линий.

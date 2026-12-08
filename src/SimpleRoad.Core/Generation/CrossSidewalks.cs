@@ -136,7 +136,9 @@ public static class CrossSidewalks
     /// режет газон и разделительную, с тротуаром сливается, к велодорожке примыкает, не прерывая её. Пунктир — только
     /// через проезжую часть и трамвайные пути.
     /// </summary>
-    private static Look LookIn(Slot? slot, bool bike) => slot?.Type switch
+    private static Look LookIn(Slot? slot, bool bike) => LookOf(slot?.Type, bike);
+
+    private static Look LookOf(ElementType? type, bool bike) => type switch
     {
         ElementType.Carriageway or ElementType.TramBed => Look.Dash,
         ElementType.Bike => bike ? Look.None : Look.Yield,
@@ -166,7 +168,7 @@ public static class CrossSidewalks
     internal static void Apply(Path2 main, Street street, CrossSection cs, List<RoadGenerator.Line> lines, List<OutputCurve> output, List<Issue> warnings, List<Strip>? strips = null, MarkingStyle? marking = null, List<Path2>? closures = null, IReadOnlyList<OutputCurve>? junctionCorners = null)
     {
         // Сопряжения велопереездов с дугами узлов (переезд у конца радиуса) — те же, что укорачивают дуги в узле.
-        var joins = junctionCorners is { Count: > 0 } ? JunctionJoins(main, street, cs, junctionCorners) : new List<ArcJoin>();
+        var joins = junctionCorners is { Count: > 0 } ? JunctionJoins(main, street, cs, junctionCorners).Where(j => !j.CutOnly).ToList() : new List<ArcJoin>();
         // Полосы улицы (для соседства: переход вплотную к велопереезду — общая кромка одна, сопряжения не залезают).
         var bands = new List<Band>();
         foreach (var e in street.Elements.Where(x => x.IsCrossStrip))
@@ -209,6 +211,7 @@ public static class CrossSidewalks
 
             // Линии улицы, пересечённые полосой: вырез (с фасками или скруглениями у продольного элемента того же типа).
             var fittedCorners = new List<Path2>();
+            var drawnJoins = new HashSet<ArcJoin>();
             var crossCuts = new List<(RoadGenerator.Line Line, int Index)>();
             foreach (var line in edges)
             {
@@ -232,14 +235,21 @@ public static class CrossSidewalks
                 {
                     for (var k = 0; k < 2; k++)
                     {
+                        // Кромка переезда со стороны узла на дуге узла: сопряжения — по дугам (JunctionJoins), не по линиям.
+                        if (joins.Any(jn => jn.ElementId == e.Id && jn.Side == k && jn.OnArc))
+                        {
+                            continue;
+                        }
+
                         var h = hits[k]!.Value;
                         var t = sides[k].ClosestParameter(line.Path.PointAt(h));
                         var toward = LookIn(SlotAt(main, cs, c.S, sides[k].PointAt(Math.Min(t + 0.25, sides[k].Length))), bike) == Look.Edge ? 1.0 : -1.0;
                         var away = Math.Abs(h - lo) <= Math.Abs(h - hi) ? -1.0 : 1.0;
                         if (joins.FirstOrDefault(jn => jn.ElementId == e.Id && jn.Side == k && jn.Hit.DistanceTo(line.Path.PointAt(h)) < JoinSnap) is { } join)
                         {
+                            drawnJoins.Add(join);
                             // Линия улицы уходит в узел раньше конца сопряжения: оно идёт по дуге узла (JunctionJoins).
-                            removed[k].Add((Math.Min(t, join.T), Math.Max(t, join.T)));
+                            removed[k].Add(JoinSpan(join, sides[k], pieces[k]));
                             output.Add(new OutputCurve(join.Path, layer, RoadGenerator.Roles.CrossJoin));
                             var toEnd = line.Path.ClosestParameter(join.End);
                             (lo, hi) = (Math.Min(lo, toEnd), Math.Max(hi, toEnd));
@@ -286,6 +296,15 @@ public static class CrossSidewalks
 
                 crossCuts.Add((line, line.Cuts.Count));
                 line.Cuts.Add((lo, hi));
+            }
+
+            // Переезд заходит на дугу узла (о нём предупреждение): его кромка со стороны узла пересекает дугу, а не линию
+            // улицы — сопряжение по дуге рисуется и так (иначе кольцо тротуара узла легло бы на переезд).
+            // Дуга узла чуть смещена от линии улицы: остаток кромки до границы элемента по поперечнику (сантиметры) — тоже.
+            foreach (var join in joins.Where(jn => jn.ElementId == e.Id && !drawnJoins.Contains(jn)))
+            {
+                removed[join.Side].Add(JoinSpan(join, sides[join.Side], pieces[join.Side]));
+                output.Add(new OutputCurve(join.Path, layer, RoadGenerator.Roles.CrossJoin));
             }
 
             // Скругление, вышедшее за следующую линию улицы (край тротуара — переезд уходит за улицу): линия — до дуги.
@@ -582,6 +601,26 @@ public static class CrossSidewalks
     /// <summary>Точка пересечения кромки переезда с линией улицы и с продолжением дуги узла совпадают в пределах, м.</summary>
     private const double JoinSnap = 0.05;
 
+    /// <summary>Расхождение дуги узла и линии улицы под переездом, заходящим на дугу, м (остаток кромки короче — убирается).</summary>
+    private const double ArcSlack = 0.5;
+
+    /// <summary>
+    /// Участок кромки переезда под сопряжением по дуге узла; на дуге — с остатком кромки до границы элемента по
+    /// поперечнику улицы (дуга с ним расходится на сантиметры).
+    /// </summary>
+    private static (double From, double To) JoinSpan(ArcJoin join, Path2 side, List<(double From, double To, Look Look)> pieces)
+    {
+        var t = side.ClosestParameter(join.Hit);
+        if (join.OnArc
+            && pieces.FirstOrDefault(x => x.From - Tolerance.Eps <= t && t <= x.To + Tolerance.Eps) is var (from, to, _)
+            && (join.T > t ? t - from : to - t) < ArcSlack)
+        {
+            t = join.T > t ? from : to;
+        }
+
+        return (Math.Min(t, join.T), Math.Max(t, join.T));
+    }
+
     /// <summary>Длина продолжения дуги узла по касательной в сторону улицы, м.</summary>
     private const double JoinReach = 60;
 
@@ -591,7 +630,8 @@ public static class CrossSidewalks
     /// сопряжение; <see cref="Path"/> — дуга или фаска (рисует улица), <see cref="T"/> — её конец на кромке
     /// <see cref="Side"/> переезда, <see cref="Hit"/> — угол на линии улицы.
     /// </summary>
-    internal sealed record ArcJoin(string ElementId, int Side, int Curve, Vec2 End, double Cut, Path2 Path, double T, Vec2 Hit, bool Round);
+    /// <see cref="CutOnly"/> — сопряжения нет, дуга только обрезается кромкой переезда, заходящего на неё.
+    internal sealed record ArcJoin(string ElementId, int Side, int Curve, Vec2 End, double Cut, Path2 Path, double T, Vec2 Hit, bool Round, bool CutOnly = false, bool OnArc = false);
 
     /// <summary>
     /// Сопряжения велопереездов улицы с дугами углов узла (пользователь, 2026-12-08): переезд у конца радиуса —
@@ -636,24 +676,49 @@ public static class CrossSidewalks
                 var hits = Enumerable.Range(0, 2).SelectMany(m => Hits(line, sides[m]).Select(x => (K: m, H: x))).ToList();
                 var (k, h) = hits.OrderByDescending(x => x.H).Cast<(int K, double H)?>().FirstOrDefault() ?? (-1, 0);
 
-                // Переезд уже на дуге узла — не здесь; дальше радиуса от конца дуги — сопряжение помещается на линии улицы.
-                if (k < 0 || h > JoinReach + JoinSnap || JoinReach - h >= c.Radius)
+                // Переезд целиком на дуге узла — не здесь (заходит на неё — да: ближняя к улице кромка до начала дуги);
+                // дальше радиуса от конца дуги — сопряжение помещается на линии улицы.
+                if (k < 0 || hits.Min(x => x.H) > JoinReach + JoinSnap || JoinReach - h >= c.Radius)
                 {
                     continue;
                 }
 
                 var side = sides[k];
                 var corner = line.PointAt(h);
+
+                // Переезд заходит на дугу: часть дуги под ним убирается, даже если сопряжения нет (край тротуара).
+                var onArc = h > JoinReach + JoinSnap;
+                var cutOnly = new ArcJoin(e.Id, k, i, end, h - JoinReach, side, side.ClosestParameter(corner), corner, false, CutOnly: true, OnArc: true);
+                // На дуге элементы по её сторонам — из самой дуги (поперечник улицы там уже расходится с кольцом узла).
+                var at = curve.Path.ClosestParameter(corner);
+                ElementType? TypeAt(Vec2 q) => curve.Path.TangentAt(at).PerpLeft.Dot(q - corner) > 0 ? curve.LeftFill : curve.RightFill;
                 var normal = line.TangentAt(Math.Min(h, JoinReach - 1e-3)).PerpLeft * 0.2;
-                var (one, two) = (SlotAt(main, cs, c.S, corner + normal), SlotAt(main, cs, c.S, corner - normal));
-                if (one is null || two is null || (LookIn(one, true), LookIn(two, true)) is not ((Look.None, Look.Edge) or (Look.Edge, Look.None)))
+                var (one, two) = onArc
+                    ? (TypeAt(corner + normal), TypeAt(corner - normal))
+                    : (SlotAt(main, cs, c.S, corner + normal)?.Type, SlotAt(main, cs, c.S, corner - normal)?.Type);
+                if (one is null || two is null || (LookOf(one, true), LookOf(two, true)) is not ((Look.None, Look.Edge) or (Look.Edge, Look.None)))
                 {
+                    if (onArc)
+                    {
+                        result.Add(cutOnly);
+                    }
+
                     continue;
                 }
 
                 var t = side.ClosestParameter(corner);
-                var toward = LookIn(SlotAt(main, cs, c.S, side.PointAt(Math.Min(t + 0.25, side.Length))), true) == Look.Edge ? 1.0 : -1.0;
-                var room = RoomAlong(main, cs, c.S, side, t, toward);
+                var ahead = side.PointAt(Math.Min(t + 0.25, side.Length));
+                var toward = LookOf(onArc ? TypeAt(ahead) : SlotAt(main, cs, c.S, ahead)?.Type, true) == Look.Edge ? 1.0 : -1.0;
+
+                // На дуге — до соседней дуги узла по кромке переезда (кольцо узла шире или уже полосы улицы).
+                var room = onArc
+                    ? curves.Where((x, n) => n != i && x.Role == RoadGenerator.Roles.Corner)
+                        .SelectMany(x => Hits(side, x.Path))
+                        .Select(u => (u - t) * toward)
+                        .Where(u => u > Tolerance.Eps)
+                        .DefaultIfEmpty(0)
+                        .Min()
+                    : RoomAlong(main, cs, c.S, side, t, toward);
                 var fitted = Corner(side, t, toward, line, h, 1, c.Radius, room, true);
                 var round = fitted is not null;
                 if (fitted is null && room > Tolerance.Eps)
@@ -663,7 +728,11 @@ public static class CrossSidewalks
 
                 if (fitted is { } joined && joined.H > JoinReach)
                 {
-                    result.Add(new ArcJoin(e.Id, k, i, end, joined.H - JoinReach, joined.Path, joined.T, corner, round));
+                    result.Add(new ArcJoin(e.Id, k, i, end, joined.H - JoinReach, joined.Path, joined.T, corner, round, OnArc: onArc));
+                }
+                else if (onArc)
+                {
+                    result.Add(cutOnly);
                 }
             }
         }
