@@ -78,7 +78,7 @@ public sealed class ElementCommands
             AttachKind.Platform => $"\n{template.Name}: начало площадки у кромки (в кармане — щёлкните в нём): ",
             AttachKind.TramPlatform => $"\n{template.Name}: начало платформы — щёлкните на трамвайном полотне со стороны платформы: ",
             AttachKind.SideRoad => $"\n{template.Name}: начало съезда у кромки проезжей части: ",
-            AttachKind.Driveway => $"\n{template.Name}: первая точка оси въезда: ",
+            AttachKind.Driveway => $"\n{template.Name}: место въезда у кромки проезжей части: ",
             AttachKind.CrossSidewalk or AttachKind.BikeCrossing => $"\n{template.Name}: начало оси (по одну сторону улицы): ",
             AttachKind.Arrows => $"\n{template.Name}: начало линии поперёк полос (стрелки встанут хвостом на линию): ",
             _ => $"\n{template.Name}: начало заезда у кромки проезжей части: ",
@@ -180,7 +180,7 @@ public sealed class ElementCommands
     private static void AddDriveway(Document doc, ElementTemplate template, Vec2 p0)
     {
         var ed = doc.Editor;
-        var options = new PromptPointOptions($"\n{template.Name}: вторая точка оси или [Граница]: ", "Boundary")
+        var options = new PromptPointOptions($"\n{template.Name}: конец въезда (угол — по шаблону) или [Граница]: ", "Boundary")
         {
             UseBasePoint = true,
             BasePoint = p0.ToPoint3d().TransformBy(ed.CurrentUserCoordinateSystem.Inverse()),
