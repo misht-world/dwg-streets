@@ -232,14 +232,14 @@ public static class Crossings
             var edge = EdgeLine(lines, e.Side, f.S);
             if (edge is null)
             {
-                warnings.Add($"{label}: не найдена кромка проезжей части — не построен.");
+                warnings.Add(Issue.Near($"{label}: не найдена кромка проезжей части — не построен.", f.Origin));
                 continue;
             }
 
             Path2? boundary = null;
             if (c.Boundary is { } handle && !(boundaries?.TryGetValue(handle, out boundary) ?? false))
             {
-                warnings.Add($"{label}: граница не найдена — въезд по длине.");
+                warnings.Add(Issue.Near($"{label}: граница не найдена — въезд по длине.", f.Origin));
             }
 
             var width = e.Element.TotalWidth;
@@ -278,7 +278,7 @@ public static class Crossings
                     }
                     else
                     {
-                        warnings.Add(FormattableString.Invariant($"{label}: радиус {c.Radius:0.##} м не вписывается — кромка без закругления."));
+                        warnings.Add(Issue.Near(FormattableString.Invariant($"{label}: радиус {c.Radius:0.##} м не вписывается — кромка без закругления."), corner));
                     }
                 }
                 else if (c.Corners == CornerKind.Cut && c.Cut > Tolerance.Eps)
@@ -302,7 +302,7 @@ public static class Crossings
 
             if (sides.Count < 2)
             {
-                warnings.Add($"{label}: кромки въезда не пересекают кромку проезжей части или въезд слишком короткий — не построен.");
+                warnings.Add(Issue.Near($"{label}: кромки въезда не пересекают кромку проезжей части или въезд слишком короткий — не построен.", f.Origin));
                 continue;
             }
 

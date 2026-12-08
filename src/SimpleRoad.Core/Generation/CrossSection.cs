@@ -206,6 +206,9 @@ public sealed class CrossSection
     }
 
     /// <summary>Элемент стороны на своём участке: кромки от оси наружу (без знака).</summary>
+    /// <summary>Смещение влево от основной оси для расстояния от неё <paramref name="inner"/> на стороне <paramref name="side"/>.</summary>
+    private static double Lateral(PiecewiseLinear inner, double s, Side side) => inner.At(s) * (side == Side.Left ? 1 : -1);
+
     private sealed record Placed(StreetElement Element, int Index, ProfileSpan Span, PiecewiseLinear Inner, PiecewiseLinear Outer)
     {
         public bool Covers(double a, double b) => a >= Span.From - Tolerance.Eps && b <= Span.To + Tolerance.Eps;
@@ -354,17 +357,18 @@ public sealed class CrossSection
                     var name = previous < 0
                         ? (typePrev == ElementType.Carriageway ? "проезжую часть" : "площадку остановки")
                         : Invariant($"{placed[previous].Element.Id} ({typePrev})");
-                    _warnings.Add(Invariant($"Элемент {placed[k].Element.Id} ({type}) заходит на {name} около {(gapA <= gapB ? a : b):0} м от начала оси."));
+                    var at = gapA <= gapB ? a : b;
+                    _warnings.Add(Issue.OnAxis(Invariant($"Элемент {placed[k].Element.Id} ({type}) заходит на {name} около {at:0} м от начала оси."), at, Lateral(placed[k].Inner, at, side)));
                 }
 
                 if (GapFill.IsNarrowIsland(typePrev, type, Math.Max(gapA, gapB)))
                 {
-                    _warnings.Add(Invariant($"Островок у элемента {placed[k].Element.Id} уже {GapFill.MinIsland} м — не построен."));
+                    _warnings.Add(Issue.OnAxis(Invariant($"Островок у элемента {placed[k].Element.Id} уже {GapFill.MinIsland} м — не построен."), (a + b) / 2, Lateral(placed[k].Inner, (a + b) / 2, side)));
                 }
 
                 if (GapFill.IsBikeTooClose(typePrev, type, Math.Min(gapA, gapB)) && bikeWarned.Add(k))
                 {
-                    _warnings.Add(Invariant($"Велодорожка {placed[k].Element.Id} ближе {GapFill.MinBikeOffset} м к проезжей части около {Math.Max(a, 0):0} м от начала оси — сдвиньте её ось."));
+                    _warnings.Add(Issue.OnAxis(Invariant($"Велодорожка {placed[k].Element.Id} ближе {GapFill.MinBikeOffset} м к проезжей части около {Math.Max(a, 0):0} м от начала оси — сдвиньте её ось."), Math.Max(a, 0), Lateral(placed[k].Inner, Math.Max(a, 0), side)));
                 }
 
                 if (!raw.TryGetValue((previous, k), out var pieces))

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="220" viewBox="0 0 880 220">
+<title>Маркеры: «i» — обрыв велодорожки (50 и 150 м), «!» — велодорожка ближе 0,75 м к проезжей части</title>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="8" y="16" font-size="12" font-family="Segoe UI, Arial, sans-serif" fill="#7f8c8d">Маркеры: «i» — обрыв велодорожки (50 и 150 м), «!» — велодорожка ближе 0,75 м к проезжей части · 1 м = 4 px</text>
+<path d="M 40 180 L 840 180" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 168 L 396.644 168 A 50 50 0 0 0 404.061 167.447 L 477.423 156.443 A 40 40 0 0 1 483.356 156 L 840 156" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 158 L 396.644 158 A 40 40 0 0 0 402.577 157.557 L 479.627 146" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 146 L 840 146" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 132 L 840 132" fill="none" stroke="#e67e22" stroke-width="1.2" stroke-dasharray="8 6"/>
+<path d="M 40 118 L 840 118" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 102 L 840 102" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 88 L 840 88" fill="none" stroke="#e67e22" stroke-width="1.2" stroke-dasharray="8 6"/>
+<path d="M 40 74 L 840 74" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
+<path d="M 40 52 L 240 52" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 40 40 L 840 40" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 240 62 L 640 62" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 240 52 L 640 52" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 399.627 168 L 840 168" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 640 52 L 840 52" fill="none" stroke="#a04000" stroke-width="1"/>
+<path d="M 240 57 L 640 57" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 163 L 396.644 163 A 45 45 0 0 0 403.319 162.502 L 476.681 151.498 A 45 45 0 0 1 483.356 151 L 840 151" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 240 62 L 240 52" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 640 62 L 640 52" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 819.905 84.792 L 799.905 81.592 L 800.095 80.408 L 820.095 83.608 L 819.905 84.792" fill="#ffffff" stroke="#7f8c8d" stroke-width="0.3"/>
+<path d="M 820.095 78.392 L 800.095 81.592 L 799.905 80.408 L 819.905 77.208 L 820.095 78.392" fill="#ffffff" stroke="#7f8c8d" stroke-width="0.3"/>
+<path d="M 812.4 83.08 L 812.4 78.92 L 813.6 78.92 L 813.6 83.08 L 812.4 83.08" fill="#ffffff" stroke="#7f8c8d" stroke-width="0.3"/>
+<path d="M 60.095 135.208 L 80.095 138.408 L 79.905 139.592 L 59.905 136.392 L 60.095 135.208" fill="#ffffff" stroke="#7f8c8d" stroke-width="0.3"/>
+<path d="M 59.905 141.608 L 79.905 138.408 L 80.095 139.592 L 60.095 142.792 L 59.905 141.608" fill="#ffffff" stroke="#7f8c8d" stroke-width="0.3"/>
+<path d="M 67.6 136.92 L 67.6 141.08 L 66.4 141.08 L 66.4 136.92 L 67.6 136.92" fill="#ffffff" stroke="#7f8c8d" stroke-width="0.3"/>
+<path d="M 405.627 158 A 6 6 0 0 0 393.627 158 A 6 6 0 0 0 405.627 158" fill="none" stroke="#e74c3c" stroke-width="1"/>
+<path d="M 399.127 158.8 L 399.127 154.4 L 400.127 154.4 L 400.127 158.8 L 399.127 158.8" fill="#ffffff" stroke="#7f8c8d" stroke-width="0.3"/>
+<path d="M 399.127 161.2 L 399.127 160.2 L 400.127 160.2 L 400.127 161.2 L 399.127 161.2" fill="#ffffff" stroke="#7f8c8d" stroke-width="0.3"/>
+<path d="M 238 57 A 6 6 0 0 0 226 57 A 6 6 0 0 0 238 57" fill="none" stroke="#e74c3c" stroke-width="1"/>
+<path d="M 231.5 60.6 L 231.5 56.2 L 232.5 56.2 L 232.5 60.6 L 231.5 60.6" fill="#ffffff" stroke="#7f8c8d" stroke-width="0.3"/>
+<path d="M 231.5 54.8 L 231.5 53.8 L 232.5 53.8 L 232.5 54.8 L 231.5 54.8" fill="#ffffff" stroke="#7f8c8d" stroke-width="0.3"/>
+<path d="M 654 57 A 6 6 0 0 0 642 57 A 6 6 0 0 0 654 57" fill="none" stroke="#e74c3c" stroke-width="1"/>
+<path d="M 647.5 60.6 L 647.5 56.2 L 648.5 56.2 L 648.5 60.6 L 647.5 60.6" fill="#ffffff" stroke="#7f8c8d" stroke-width="0.3"/>
+<path d="M 647.5 54.8 L 647.5 53.8 L 648.5 53.8 L 648.5 54.8 L 647.5 54.8" fill="#ffffff" stroke="#7f8c8d" stroke-width="0.3"/>
+</svg>

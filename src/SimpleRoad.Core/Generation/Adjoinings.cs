@@ -300,7 +300,7 @@ public static class Adjoinings
             var fillet = Fillet(host.Axis, curbPath, curbPath.ClosestParameter(cr.P), edge, cr.T, away, radius);
             if (fillet is null)
             {
-                warnings.Add(FormattableString.Invariant($"{label}: радиус {radius:0.##} м не вписывается — без закругления."));
+                warnings.Add(Issue.Near(FormattableString.Invariant($"{label}: радиус {radius:0.##} м не вписывается — без закругления."), cr.P));
             }
 
             var (arc, tEdge) = fillet is { } f ? (f.Arc, f.TEdge) : ((ArcSeg?)null, cr.T);

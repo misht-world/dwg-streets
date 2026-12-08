@@ -325,7 +325,7 @@ internal static class Roundings
                     continue;
                 }
 
-                Warn(warnings, string.Format(CultureInfo.InvariantCulture, "Велодорожка: излом в {0:0.#} м от начала оси не скругляется радиусом {1:0.#} м и больше.", x, DesignRadii.BikeMin));
+                Warn(warnings, Issue.Near(string.Format(CultureInfo.InvariantCulture, "Велодорожка: излом в {0:0.#} м от начала оси не скругляется радиусом {1:0.#} м и больше.", x, DesignRadii.BikeMin), b.Start));
                 j++;
             }
 
@@ -542,12 +542,14 @@ internal static class Roundings
                     }
                     else
                     {
-                        Warn(warnings, string.Format(
-                            CultureInfo.InvariantCulture,
-                            sidewalk ? "Тротуар у поворота велодорожки: скругление R {0:0.##} м (в {1:0.##} м от велодорожки) не помещается — тротуар там уже."
-                                : "Кромка у поворота велодорожки: скругление R {0:0.##} м (отступ {1:0.##} м) не помещается.",
-                            radius,
-                            gap));
+                        Warn(warnings, Issue.Near(
+                            string.Format(
+                                CultureInfo.InvariantCulture,
+                                sidewalk ? "Тротуар у поворота велодорожки: скругление R {0:0.##} м (в {1:0.##} м от велодорожки) не помещается — тротуар там уже."
+                                    : "Кромка у поворота велодорожки: скругление R {0:0.##} м (отступ {1:0.##} м) не помещается.",
+                                radius,
+                                gap),
+                            corner));
                     }
 
                     break;
@@ -595,7 +597,7 @@ internal static class Roundings
                 }
                 else
                 {
-                    Warn(warnings, string.Format(CultureInfo.InvariantCulture, "Боковой проезд: угол кромки в {0:0.#} м от начала оси не скругляется.", x));
+                    Warn(warnings, Issue.Near(string.Format(CultureInfo.InvariantCulture, "Боковой проезд: угол кромки в {0:0.#} м от начала оси не скругляется.", x), b.Start));
                 }
             }
 
@@ -636,11 +638,12 @@ internal static class Roundings
         return best;
     }
 
-    private static void Warn(List<Issue> warnings, string message)
+    /// <summary>Одно сообщение — один раз (одинаковый текст с другим местом не повторяется).</summary>
+    private static void Warn(List<Issue> warnings, Issue issue)
     {
-        if (!warnings.Contains(message))
+        if (!warnings.Any(w => w.Message == issue.Message))
         {
-            warnings.Add(message);
+            warnings.Add(issue);
         }
     }
 }

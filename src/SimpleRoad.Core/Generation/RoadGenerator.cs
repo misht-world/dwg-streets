@@ -35,6 +35,9 @@ public static class RoadGenerator
         public const string BikeCrossingMark = "bike-crossing-mark";
         public const string Arrow = "arrow";
         public const string BusLetter = "bus-letter";
+
+        /// <summary>Маркер проблемы (слой проверок, этап 6).</summary>
+        public const string Issue = "issue";
     }
 
     /// <summary>Один шаблон на всю ось (этап 1).</summary>
@@ -77,7 +80,7 @@ public static class RoadGenerator
             }
         }
 
-        var extra = new List<OutputCurve>(Caps(axis, cs));
+        var extra = new List<OutputCurve>(Caps(axis, road, cs, warnings));
         var bends = Roundings.BikeCorners(axis, lines, warnings, arcs);
         Roundings.SideRoadCorners(axis, lines, SideRoadEnds(road, axis.Length), warnings);
         Roundings.AlongBike(lines, bends, warnings);
@@ -108,9 +111,10 @@ public static class RoadGenerator
 
     /// <summary>
     /// Поперечные торцы элементов, которые начинаются или обрываются посреди улицы прямым торцом (площадка остановки,
-    /// элемент без отгона, SPEC v2 §3.6). Заполнения (газон, отступ) торцов не имеют.
+    /// элемент без отгона, SPEC v2 §3.6). Заполнения (газон, отступ) торцов не имеют. Тротуар и велодорожка, которые
+    /// так обрываются, — сведение «обрыв» в <paramref name="issues"/> (SPEC v2 §3.6: прямой торец + маркер).
     /// </summary>
-    private static IEnumerable<OutputCurve> Caps(Path2 axis, CrossSection cs)
+    private static IEnumerable<OutputCurve> Caps(Path2 axis, Street road, CrossSection cs, List<Issue> issues)
     {
         var caps = new List<(Slot Slot, double X, bool Left, double Inner, double Outer)>();
         foreach (var slot in cs.Left.Concat(cs.Right).Where(s => !StreetTemplates.IsFill(s.Type) && s.Type != ElementType.Gap))
@@ -142,6 +146,18 @@ public static class RoadGenerator
 
         foreach (var c in caps.Where(c => !Continued(c)))
         {
+            // Площадки остановок и платформы (присоединённые элементы) кончаются торцом по замыслу — не обрыв.
+            if (c.Slot.Type is ElementType.Sidewalk or ElementType.Bike && road.Elements.FirstOrDefault(e => e.Id == c.Slot.Attr.ElementId) is { IsAttached: false })
+            {
+                var what = c.Slot.Type == ElementType.Sidewalk ? "Тротуар" : "Велодорожка";
+                issues.Add(Issue.OnAxis(
+                    string.Format(CultureInfo.InvariantCulture, "{0} обрывается в {1:0.#} м от начала оси — прямой торец (обрыв).", what, c.X),
+                    // Маркер — в пропуске рядом с торцом, чтобы не лежал на его линии.
+                    c.X + ((c.Left ? 1 : -1) * (IssueMarkers.Radius + 0.5)),
+                    (c.Inner + c.Outer) / 2,
+                    IssueLevel.Info));
+            }
+
             var p = axis.PointAt(c.X);
             var n = axis.TangentAt(c.X).PerpLeft;
             yield return new OutputCurve(

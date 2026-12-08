@@ -227,7 +227,7 @@ public static class LaneArrows
                 if (hi - lo > a.Width - (2 * LaneMargin) + Tolerance.Eps)
                 {
                     var where = a.Bike ? "велодорожка" : FormattableString.Invariant($"полоса {a.Index + 1}");
-                    warnings.Add(FormattableString.Invariant($"Стрелки {e.Id}: стрелка {hi - lo:0.##} м шире полосы {a.Width:0.##} м ({(a.Side == Side.Left ? "слева" : "справа")}, {where})."));
+                    warnings.Add(Issue.Near(FormattableString.Invariant($"Стрелки {e.Id}: стрелка {hi - lo:0.##} м шире полосы {a.Width:0.##} м ({(a.Side == Side.Left ? "слева" : "справа")}, {where})."), a.Tail));
                 }
 
                 output.AddRange(Shape(a.Kinds, a.Tail, a.Direction, style, scale));

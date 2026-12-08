@@ -749,7 +749,7 @@ public static class JunctionGenerator
                     AttachKind.BikeCrossing => "Велопереезд",
                     _ => "Поперечный тротуар",
                 };
-                warnings.Add($"{name} {e.Id} улицы «{arm.Street.Street.Name}» заходит в зону закругления узла — сдвиньте ось за конец радиуса.");
+                warnings.Add(Issue.Near($"{name} {e.Id} улицы «{arm.Street.Street.Name}» заходит в зону закругления узла — сдвиньте ось за конец радиуса.", arm.Street.Axis.PointAt(Math.Max(0, Math.Min(arm.Street.Axis.Length, c.S)))));
             }
         }
     }
