@@ -208,6 +208,8 @@ public static class CrossSidewalks
             var pieces = sides.Select(sd => Pieces(main, cs, c.S, sd, edges, bike).ToList()).ToArray();
 
             // Линии улицы, пересечённые полосой: вырез (с фасками или скруглениями у продольного элемента того же типа).
+            var fittedCorners = new List<Path2>();
+            var crossCuts = new List<(RoadGenerator.Line Line, int Index)>();
             foreach (var line in edges)
             {
                 var onAxis = line.Path.IntersectionParameters(axis);
@@ -244,7 +246,7 @@ public static class CrossSidewalks
                             continue;
                         }
 
-                        var room = Room(pieces[k], t, toward);
+                        var room = Room(pieces[k], t, toward, through: bike);
                         var fitted = Corner(sides[k], t, toward, line.Path, h, away, size, room, bike);
 
                         // Велопереезд: скругление не помещается (газон до проезжей части, тротуар до его края) — въезд
@@ -277,11 +279,31 @@ public static class CrossSidewalks
 
                         removed[k].Add((Math.Min(t, corner.T), Math.Max(t, corner.T)));
                         output.Add(new OutputCurve(corner.Path, layer, bike ? RoadGenerator.Roles.CrossCorner : RoadGenerator.Roles.Chamfer));
+                        fittedCorners.Add(corner.Path);
                         (lo, hi) = (Math.Min(lo, corner.H), Math.Max(hi, corner.H));
                     }
                 }
 
+                crossCuts.Add((line, line.Cuts.Count));
                 line.Cuts.Add((lo, hi));
+            }
+
+            // Скругление, вышедшее за следующую линию улицы (край тротуара — переезд уходит за улицу): линия — до дуги.
+            foreach (var (line, at) in crossCuts)
+            {
+                var (lo, hi) = line.Cuts[at];
+                foreach (var hit in fittedCorners.SelectMany(fc => Hits(line.Path, fc)))
+                {
+                    var p = line.Path.PointAt(hit);
+                    if (fittedCorners.Any(fc => fc.Start.DistanceTo(p) < 1e-6 || fc.End.DistanceTo(p) < 1e-6))
+                    {
+                        continue;
+                    }
+
+                    (lo, hi) = (Math.Min(lo, hit), Math.Max(hi, hit));
+                }
+
+                line.Cuts[at] = (lo, hi);
             }
 
             // Разметка через переход прерывается (осевая велодорожки — только велопереездом: под переходом лента целая).
@@ -494,14 +516,33 @@ public static class CrossSidewalks
         }
     }
 
-    /// <summary>Длина участка кромки с линиями (газон) от <paramref name="t"/> в сторону <paramref name="toward"/>.</summary>
-    private static double Room(List<(double From, double To, Look Look)> pieces, double t, double toward)
+    /// <summary>
+    /// Длина участка кромки с линиями (газон) от <paramref name="t"/> в сторону <paramref name="toward"/>;
+    /// <paramref name="through"/> — и дальше через следующие такие участки (тротуар, за улицей — до конца полосы или
+    /// проезжей части): скругление пересекает линию между ними (пользователь, 2026-12-08).
+    /// </summary>
+    private static double Room(List<(double From, double To, Look Look)> pieces, double t, double toward, bool through = false)
     {
         var probe = t + (toward * 1e-3);
-        return pieces.Where(p => p.Look == Look.Edge && probe > p.From && probe < p.To)
-            .Select(p => toward > 0 ? p.To - t : t - p.From)
-            .DefaultIfEmpty(0)
-            .Max();
+        var edge = pieces.Where(p => p.Look == Look.Edge).OrderBy(p => p.From).ToList();
+        var i = edge.FindIndex(p => probe > p.From && probe < p.To);
+        if (i < 0)
+        {
+            return 0;
+        }
+
+        var (from, to) = (edge[i].From, edge[i].To);
+        for (var j = i + 1; through && toward > 0 && j < edge.Count && edge[j].From - to < 1e-6; j++)
+        {
+            to = edge[j].To;
+        }
+
+        for (var j = i - 1; through && toward < 0 && j >= 0 && from - edge[j].To < 1e-6; j--)
+        {
+            from = edge[j].From;
+        }
+
+        return toward > 0 ? to - t : t - from;
     }
 
     /// <summary>Фаска до соседнего перехода короче этого не строится, м.</summary>
@@ -705,7 +746,8 @@ public static class CrossSidewalks
     /// </summary>
     private static (Path2 Path, double T, double H)? Widen(Path2 side, double t, double toward, Path2 line, double h, double away, double along, double room)
     {
-        var (tA, hB) = (t + (toward * room), h + (away * along));
+        // По кромке переезда — не дальше, чем вдоль линии улицы.
+        var (tA, hB) = (t + (toward * Math.Min(room, along)), h + (away * along));
         return tA < 0 || tA > side.Length || hB < 0 || hB > line.Length
             ? null
             : (new Path2(new Segment[] { new LineSeg(side.PointAt(tA), line.PointAt(hB)) }), tA, hB);
@@ -740,7 +782,12 @@ public static class CrossSidewalks
         var reach = (size * 20) + 10;
         try
         {
-            var bent = new Path2(new Segment[] { new LineSeg(corner + (d1 * reach), corner), new LineSeg(corner, corner + (d2 * reach)) });
+            // Вторая сторона — сама линия улицы (на кривой — дуга), иначе конец скругления с неё сходит.
+            var along = away > 0 ? line.Sub(h, Math.Min(line.Length, h + reach)) : line.Sub(Math.Max(0, h - reach), h).Reversed();
+            Segment second = along.Segments.Count > 0 && along.Segments[0].Length > size * 2
+                ? along.Segments[0]
+                : new LineSeg(corner, corner + (d2 * reach));
+            var bent = new Path2(new Segment[] { new LineSeg(corner + (d1 * reach), corner), second });
             if (Fillets.Round(bent, 1, size)?.Segments.OfType<ArcSeg>().FirstOrDefault() is not { } arc)
             {
                 return null;

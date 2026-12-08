@@ -53,16 +53,21 @@ public class CrossSidewalkTests
         var g = RoadGenerator.Generate(Straight, with);
         Assert.Empty(g.Warnings);
 
-        // Скругление R 4 не помещается ни в газон 0,75 м, ни в тротуар 3 м — въезд расширяется фасками (пользователь,
-        // 2026-12-08: все пересечения велодорожки — со скруглением или фаской): по кромке переезда на всю ширину газона
-        // (до бордюра) или тротуара (до его края) × 4 м по линии велодорожки.
+        // У тротуара скругление R 4 помещается: переезд уходит за улицу, дуга пересекает край тротуара (пользователь,
+        // 2026-12-08: в первую очередь радиус). В газон 0,75 м у проезжей части — нет: фаска до бордюра × 4 м.
         var corners = g.Curves.Where(c => c.Role == RoadGenerator.Roles.CrossCorner).ToList();
         Assert.Equal(8, corners.Count);
-        Assert.All(corners, c => Assert.IsType<LineSeg>(Assert.Single(c.Path.Segments)));
         var atCurb = corners.Where(c => Math.Abs(new[] { Math.Abs(c.Path.Start.Y), Math.Abs(c.Path.End.Y) }.Min() - edge) < 1e-6).ToList();
         Assert.Equal(4, atCurb.Count);
-        Assert.All(atCurb, c => Assert.Equal(Math.Sqrt((0.75 * 0.75) + 16), c.Path.Length, 6));
-        Assert.All(corners.Except(atCurb), c => Assert.Equal(5, c.Path.Length, 6));
+        Assert.All(atCurb, c => Assert.Equal(Math.Sqrt((0.75 * 0.75) + 16), Assert.IsType<LineSeg>(Assert.Single(c.Path.Segments)).Length, 6));
+        Assert.All(corners.Except(atCurb), c => Assert.Equal(4, Assert.IsType<ArcSeg>(Assert.Single(c.Path.Segments)).Radius, 6));
+
+        // Край тротуара (на 1 м ближе конца дуги) обрезан по дуге: центр в 4 м от кромки переезда и линии велодорожки.
+        var outer = edge + 0.75 + 2.5 + 3;
+        var cut = Math.Sqrt(16 - 1);
+        var ends = g.Curves.Where(c => c.Role == RoadGenerator.Roles.Edge && Math.Abs(Math.Abs(c.Path.Start.Y) - outer) < 1e-6)
+            .SelectMany(c => new[] { c.Path.Start.X, c.Path.End.X }).Where(x => x > 90 && x < 110).OrderBy(x => x).ToList();
+        Assert.Equal(new[] { 94.75 + cut, 94.75 + cut, 105.25 - cut, 105.25 - cut }, ends, new DoubleNear());
 
         // Велопереезд режет тротуар: границы тротуара через него не проходят.
         Assert.DoesNotContain(g.Curves, c => c.Layer == OutputLayer.Sidewalk && c.Role == RoadGenerator.Roles.Edge
@@ -261,6 +266,13 @@ public class CrossSidewalkTests
         var bikeLines = g.Curves.Where(c => c.Layer == OutputLayer.Bike && c.Role is RoadGenerator.Roles.Edge or RoadGenerator.Roles.BikeCenter
                                             && Math.Min(c.Path.Start.X, c.Path.End.X) < 100 && Math.Max(c.Path.Start.X, c.Path.End.X) > 100).ToList();
         Assert.Equal(6, bikeLines.Count); // две кромки и осевая × 2 стороны
+    }
+
+    private sealed class DoubleNear : IEqualityComparer<double>
+    {
+        public bool Equals(double x, double y) => Math.Abs(x - y) < 1e-6;
+
+        public int GetHashCode(double obj) => 0;
     }
 
     private sealed class TupleNear : IEqualityComparer<(double, double)>
