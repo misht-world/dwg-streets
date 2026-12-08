@@ -110,6 +110,21 @@ public class CrossSidewalkTests
     }
 
     [Fact]
+    public void BikeCrossingNextToACrossingChamfersUpToIt()
+    {
+        // Переход 4 м на 70 м (до 72), велопереезд 2,5 м на 73,55 (с 72,3): со стороны перехода фаски вдоль велодорожки —
+        // только до него, 0,3 м (пользователь, 2026-12-08); с другой стороны — полные, на 4 м.
+        var street = StreetTemplates.NewStreet("s", "", StreetSnapshotTests.DefaultTemplate());
+        street = ElementEdits.Add(Straight, street, CrossSidewalk() with { Width = 4 }, new Vec2(70, -25), new Vec2(70, 25)).Street;
+        street = ElementEdits.Add(Straight, street, BikeCrossing(), new Vec2(73.55, -25), new Vec2(73.55, 25)).Street;
+        var corners = RoadGenerator.Generate(Straight, street).Curves.Where(c => c.Role == RoadGenerator.Roles.CrossCorner).ToList();
+        var near = corners.Where(c => Math.Min(c.Path.Start.X, c.Path.End.X) < 72.3 - 1e-6).ToList();
+        Assert.Equal(4, near.Count);
+        Assert.All(near, c => Assert.InRange(Math.Min(c.Path.Start.X, c.Path.End.X), 72, 72.05));
+        Assert.Equal(4, corners.Count(c => Math.Max(c.Path.Start.X, c.Path.End.X) > 74.8 + 4 - 1e-6));
+    }
+
+    [Fact]
     public void BikeCrossingNearTheRadiusJoinsAlongTheJunctionArc()
     {
         var template = StreetSnapshotTests.DefaultTemplate();
