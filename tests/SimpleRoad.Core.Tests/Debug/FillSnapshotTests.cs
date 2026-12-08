@@ -101,6 +101,21 @@ public class FillSnapshotTests
             new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
     }
 
+    [Fact]
+    public void BikeCrossingsOnTheBlindSideOfATee()
+    {
+        var t = StreetSnapshotTests.DefaultTemplate();
+        var roads = JunctionSnapshotTests.Roads(("a", JunctionSnapshotTests.Line(-90, 0, 90, 0), t), ("b", JunctionSnapshotTests.Line(0, -90, 0, 0), t));
+        var bike = CrossSidewalkTests.BikeCrossing();
+        var end = StreetTemplates.EdgeOf(t, Side.Left) + 12;
+        var a = roads["a"];
+        roads["a"] = a with { Street = Across(a.Axis, Across(a.Axis, a.Street, bike, 90 + end - 1), bike, 90 - 10) };
+        Snapshot.Match("fills_bike_crossings_tee_blind_side", Render(
+            "Т-узел R 12: велопереезды напротив примыкания и на 1 м в зоне закругления — с глухой стороны фаски и заливки",
+            roads,
+            new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
+    }
+
     /// <summary>
     /// Прямая улица по умолчанию: переходы 3 м на 30 и 32 м (внахлёст), переход 4 м на 70 м и велопереезд через 0,3 м,
     /// переход 4 м на 110 м и велопереезд вплотную.

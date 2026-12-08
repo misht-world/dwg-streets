@@ -54,7 +54,7 @@ public static class CrossSidewalks
         return (s, angle, Math.Min(a, b), Math.Max(a, b));
     }
 
-    private static (Vec2 Origin, Vec2 Dir)? Frame(Path2 main, CrossPlacement c)
+    internal static (Vec2 Origin, Vec2 Dir)? Frame(Path2 main, CrossPlacement c)
     {
         if (c.S < -Tolerance.Eps || c.S > main.Length + Tolerance.Eps)
         {

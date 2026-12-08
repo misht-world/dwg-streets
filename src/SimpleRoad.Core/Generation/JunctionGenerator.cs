@@ -747,6 +747,30 @@ public static class JunctionGenerator
             arm.Cs.On(side).Where(x => x.Type != ElementType.Gap && x.Width.At(d) > Tolerance.Eps).Select(x => x.OuterOffset.At(d)).DefaultIfEmpty(0)
                 .OrderBy(o => -Math.Abs(o)).First();
         var (lo, hi) = (Outer(Side.Right), Outer(Side.Left));
+
+        // Переезд или поперечный тротуар через разрез — разрез на всю его длину: иначе выступающий за улицу конец
+        // соединяет заливки узла и улицы, и обе не заливаются (замечание 2026-12-08: глухая сторона Т-примыкания).
+        foreach (var e in arm.Street.Street.Elements.Where(x => x.IsCrossStrip && x.Cross is not null))
+        {
+            var c = e.Cross!;
+            if (CrossSidewalks.Frame(arm.Street.Axis, c) is not { } f)
+            {
+                continue;
+            }
+
+            var half = f.Dir.PerpLeft * (e.Element.TotalWidth / 2);
+            var corners = new[] { f.Origin + (f.Dir * c.Start), f.Origin + (f.Dir * c.Length) }
+                .SelectMany(p => new[] { p + half, p - half })
+                .Select(p => arm.Alignment.Project(p))
+                .Select(so => (D: so.Station - arm.Alignment.StationStart, so.Offset))
+                .ToList();
+            if (corners.Min(x => x.D) < d && corners.Max(x => x.D) > d)
+            {
+                lo = Math.Min(lo, corners.Min(x => x.Offset));
+                hi = Math.Max(hi, corners.Max(x => x.Offset));
+            }
+        }
+
         trim.Reach = reach;
         trim.OuterLo = Math.Min(lo, hi);
         trim.OuterHi = Math.Max(lo, hi);
