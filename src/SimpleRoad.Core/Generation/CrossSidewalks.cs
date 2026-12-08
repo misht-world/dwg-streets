@@ -160,8 +160,10 @@ public static class CrossSidewalks
     /// Поперечные тротуары и велопереезды улицы на плане. Покрытие полосы (вне пунктира) — в <paramref name="strips"/>,
     /// невидимые торцы полосы на территории — в <paramref name="closures"/>.
     /// </summary>
-    internal static void Apply(Path2 main, Street street, CrossSection cs, List<RoadGenerator.Line> lines, List<OutputCurve> output, List<Issue> warnings, List<Strip>? strips = null, MarkingStyle? marking = null, List<Path2>? closures = null)
+    internal static void Apply(Path2 main, Street street, CrossSection cs, List<RoadGenerator.Line> lines, List<OutputCurve> output, List<Issue> warnings, List<Strip>? strips = null, MarkingStyle? marking = null, List<Path2>? closures = null, IReadOnlyList<OutputCurve>? junctionCorners = null)
     {
+        // Сопряжения велопереездов с дугами узлов (переезд у конца радиуса) — те же, что укорачивают дуги в узле.
+        var joins = junctionCorners is { Count: > 0 } ? JunctionJoins(main, street, cs, junctionCorners) : new List<ArcJoin>();
         // Полосы улицы (для соседства: переход вплотную к велопереезду — общая кромка одна, сопряжения не залезают).
         var bands = new List<Band>();
         foreach (var e in street.Elements.Where(x => x.IsCrossStrip))
@@ -229,8 +231,27 @@ public static class CrossSidewalks
                         var t = sides[k].ClosestParameter(line.Path.PointAt(h));
                         var toward = LookIn(SlotAt(main, cs, c.S, sides[k].PointAt(Math.Min(t + 0.25, sides[k].Length))), bike) == Look.Edge ? 1.0 : -1.0;
                         var away = Math.Abs(h - lo) <= Math.Abs(h - hi) ? -1.0 : 1.0;
+                        if (joins.FirstOrDefault(jn => jn.ElementId == e.Id && jn.Side == k && jn.Hit.DistanceTo(line.Path.PointAt(h)) < JoinSnap) is { } join)
+                        {
+                            // Линия улицы уходит в узел раньше конца сопряжения: оно идёт по дуге узла (JunctionJoins).
+                            removed[k].Add((Math.Min(t, join.T), Math.Max(t, join.T)));
+                            output.Add(new OutputCurve(join.Path, layer, RoadGenerator.Roles.CrossJoin));
+                            var toEnd = line.Path.ClosestParameter(join.End);
+                            (lo, hi) = (Math.Min(lo, toEnd), Math.Max(hi, toEnd));
+                            continue;
+                        }
+
                         var room = Room(pieces[k], t, toward);
-                        if (Corner(sides[k], t, toward, line.Path, h, away, size, room, bike) is not { } corner
+                        var fitted = Corner(sides[k], t, toward, line.Path, h, away, size, room, bike);
+
+                        // Велопереезд: скругление не помещается в газон у проезжей части — въезд расширяется фаской:
+                        // по кромке переезда до бордюра, по линии велодорожки — на радиус (пользователь, 2026-12-08).
+                        if (fitted is null && bike && room > Tolerance.Eps && LookAfter(pieces[k], t, toward, room) == Look.Dash)
+                        {
+                            fitted = Widen(sides[k], t, toward, line.Path, h, away, size, room);
+                        }
+
+                        if (fitted is not { } corner
                             || others.Any(o => o.Contains(line.Path.PointAt(corner.H), strict: false) || o.Contains(corner.Path.PointAt(corner.Path.Length / 2), strict: false)))
                         {
                             continue;
@@ -285,6 +306,11 @@ public static class CrossSidewalks
                             .OfType<(double From, double To)>();
                         foreach (var (q0, q1) in Subtract(0, p1 - p0, hidden))
                         {
+                            if (q1 - q0 <= 1e-3)
+                            {
+                                continue;
+                            }
+
                             var part = path.Sub(p0 + q0, p0 + q1);
                             output.Add(look == Look.Dash
                                 ? new OutputCurve(part, OutputLayer.Crossing, RoadGenerator.Roles.Crossing)
@@ -458,6 +484,182 @@ public static class CrossSidewalks
             .Select(p => toward > 0 ? p.To - t : t - p.From)
             .DefaultIfEmpty(0)
             .Max();
+    }
+
+    /// <summary>Точка пересечения кромки переезда с линией улицы и с продолжением дуги узла совпадают в пределах, м.</summary>
+    private const double JoinSnap = 0.05;
+
+    /// <summary>Длина продолжения дуги узла по касательной в сторону улицы, м.</summary>
+    private const double JoinReach = 60;
+
+    /// <summary>
+    /// Сопряжение кромки велопереезда с линией велодорожки, уходящей в узел (дуга угла <see cref="Curve"/> в списке
+    /// линий узла): <see cref="End"/> — конец дуги со стороны улицы, <see cref="Cut"/> — сколько дуги от него занимает
+    /// сопряжение; <see cref="Path"/> — дуга или фаска (рисует улица), <see cref="T"/> — её конец на кромке
+    /// <see cref="Side"/> переезда, <see cref="Hit"/> — угол на линии улицы.
+    /// </summary>
+    internal sealed record ArcJoin(string ElementId, int Side, int Curve, Vec2 End, double Cut, Path2 Path, double T, Vec2 Hit, bool Round);
+
+    /// <summary>
+    /// Сопряжения велопереездов улицы с дугами углов узла (пользователь, 2026-12-08): переезд у конца радиуса —
+    /// скругление (или фаска до бордюра) идёт по дуге узла. Считается одинаково улицей (рисует сопряжение) и узлом
+    /// (укорачивает дугу). Линия продолжается за конец дуги по касательной — это линия улицы у узла.
+    /// </summary>
+    internal static List<ArcJoin> JunctionJoins(Path2 main, Street street, CrossSection cs, IReadOnlyList<OutputCurve> curves)
+    {
+        var result = new List<ArcJoin>();
+        foreach (var e in street.Elements.Where(x => x.IsCrossStrip && x.Attach == AttachKind.BikeCrossing))
+        {
+            var c = e.Cross!;
+            if (Frame(main, c) is not { } f || c.Length - c.Start <= Tolerance.Eps || c.Radius <= Tolerance.Eps)
+            {
+                continue;
+            }
+
+            var width = e.Element.TotalWidth;
+            var across = f.Dir.PerpLeft;
+            var (a, b) = (f.Origin + (f.Dir * c.Start), f.Origin + (f.Dir * c.Length));
+            var sides = new[] { 1.0, -1.0 }.Select(m => new Path2(new Segment[] { new LineSeg(a + (across * (m * width / 2)), b + (across * (m * width / 2))) })).ToArray();
+            for (var i = 0; i < curves.Count; i++)
+            {
+                var curve = curves[i];
+                if (curve.Role != RoadGenerator.Roles.Corner || curve.Layer is OutputLayer.Carriageway or OutputLayer.Crossing || curve.Path.Length <= Tolerance.Eps)
+                {
+                    continue;
+                }
+
+                // Конец дуги ближе к переезду — со стороны этой улицы; путь: касательная → конец → дуга.
+                var path = curve.Path;
+                if (sides.Min(sd => Distance(sd, path.End)) < sides.Min(sd => Distance(sd, path.Start)))
+                {
+                    path = path.Reversed();
+                }
+
+                var end = path.Start;
+                var outward = path.TangentAt(0) * -1;
+                var line = new Path2(new Segment[] { new LineSeg(end + (outward * JoinReach), end) }.Concat(path.Segments).ToList());
+
+                // Ближняя к концу дуги кромка переезда (продолжение проходит и через дальнюю).
+                var hits = Enumerable.Range(0, 2).SelectMany(m => Hits(line, sides[m]).Select(x => (K: m, H: x))).ToList();
+                var (k, h) = hits.OrderByDescending(x => x.H).Cast<(int K, double H)?>().FirstOrDefault() ?? (-1, 0);
+
+                // Переезд уже на дуге узла — не здесь; дальше радиуса от конца дуги — сопряжение помещается на линии улицы.
+                if (k < 0 || h > JoinReach + JoinSnap || JoinReach - h >= c.Radius)
+                {
+                    continue;
+                }
+
+                var side = sides[k];
+                var corner = line.PointAt(h);
+                var normal = line.TangentAt(Math.Min(h, JoinReach - 1e-3)).PerpLeft * 0.2;
+                var (one, two) = (SlotAt(main, cs, c.S, corner + normal), SlotAt(main, cs, c.S, corner - normal));
+                if (one is null || two is null || (LookIn(one, true), LookIn(two, true)) is not ((Look.None, Look.Edge) or (Look.Edge, Look.None)))
+                {
+                    continue;
+                }
+
+                var t = side.ClosestParameter(corner);
+                var toward = LookIn(SlotAt(main, cs, c.S, side.PointAt(Math.Min(t + 0.25, side.Length))), true) == Look.Edge ? 1.0 : -1.0;
+                var (room, after) = RoomAlong(main, cs, c.S, side, t, toward);
+                var fitted = Corner(side, t, toward, line, h, 1, c.Radius, room, true);
+                var round = fitted is not null;
+                if (fitted is null && room > Tolerance.Eps && after == Look.Dash)
+                {
+                    fitted = Widen(side, t, toward, line, h, 1, c.Radius, room);
+                }
+
+                if (fitted is { } joined && joined.H > JoinReach)
+                {
+                    result.Add(new ArcJoin(e.Id, k, i, end, joined.H - JoinReach, joined.Path, joined.T, corner, round));
+                }
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Дуги углов узла, укороченные сопряжениями велопереездов улицы (<see cref="JunctionJoins"/>).</summary>
+    internal static void CutJunctionCorners(List<OutputCurve> curves, IReadOnlyList<ArcJoin> joins)
+    {
+        foreach (var group in joins.GroupBy(j => j.Curve))
+        {
+            var path = curves[group.Key].Path;
+            var (from, to) = (0.0, path.Length);
+            foreach (var j in group)
+            {
+                if (path.Start.DistanceTo(j.End) <= path.End.DistanceTo(j.End))
+                {
+                    from = Math.Max(from, j.Cut);
+                }
+                else
+                {
+                    to = Math.Min(to, path.Length - j.Cut);
+                }
+            }
+
+            curves[group.Key] = curves[group.Key] with { Path = path.Sub(from, Math.Max(from, to)) };
+        }
+
+        // Дуга целиком ушла в сопряжение — её нет.
+        curves.RemoveAll(c => c.Role == RoadGenerator.Roles.Corner && c.Path.Length <= 1e-3);
+    }
+
+    private static double Distance(Path2 side, Vec2 p) => side.PointAt(side.ClosestParameter(p)).DistanceTo(p);
+
+    /// <summary>Длина участка кромки в газоне (по поперечнику) от <paramref name="t"/> и как полоса рисуется за ним.</summary>
+    private static (double Room, Look? After) RoomAlong(Path2 main, CrossSection cs, double hint, Path2 side, double t, double toward)
+    {
+        const double step = 0.05;
+        var u = 0.0;
+        while (u < 10)
+        {
+            var at = t + (toward * (u + step));
+            if (at < 0 || at > side.Length || LookIn(SlotAt(main, cs, hint, side.PointAt(at)), true) != Look.Edge)
+            {
+                break;
+            }
+
+            u += step;
+        }
+
+        // Уточнение границы делением пополам.
+        double lo = u, hi = u + step;
+        for (var n = 0; n < 30; n++)
+        {
+            var mid = (lo + hi) / 2;
+            var at = t + (toward * mid);
+            if (at >= 0 && at <= side.Length && LookIn(SlotAt(main, cs, hint, side.PointAt(at)), true) == Look.Edge)
+            {
+                lo = mid;
+            }
+            else
+            {
+                hi = mid;
+            }
+        }
+
+        var beyond = t + (toward * (hi + step));
+        Look? after = beyond >= 0 && beyond <= side.Length ? LookIn(SlotAt(main, cs, hint, side.PointAt(beyond)), true) : null;
+        return (lo, after);
+    }
+
+    /// <summary>Как рисуется полоса сразу за участком длиной <paramref name="room"/> от <paramref name="t"/>.</summary>
+    private static Look? LookAfter(List<(double From, double To, Look Look)> pieces, double t, double toward, double room)
+    {
+        var probe = t + (toward * (room + 1e-3));
+        return pieces.Where(p => probe > p.From && probe < p.To).Select(p => (Look?)p.Look).FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Фаска-расширение: от кромки полосы через <paramref name="room"/> (у бордюра) до линии улицы через
+    /// <paramref name="along"/> от полосы; не на линиях — <c>null</c>.
+    /// </summary>
+    private static (Path2 Path, double T, double H)? Widen(Path2 side, double t, double toward, Path2 line, double h, double away, double along, double room)
+    {
+        var (tA, hB) = (t + (toward * room), h + (away * along));
+        return tA < 0 || tA > side.Length || hB < 0 || hB > line.Length
+            ? null
+            : (new Path2(new Segment[] { new LineSeg(side.PointAt(tA), line.PointAt(hB)) }), tA, hB);
     }
 
     /// <summary>

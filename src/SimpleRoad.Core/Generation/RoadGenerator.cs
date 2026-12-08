@@ -31,6 +31,9 @@ public static class RoadGenerator
         public const string BikeCrossing = "bike-crossing";
         public const string CrossCorner = "cross-corner";
         public const string Chamfer = "chamfer";
+
+        /// <summary>Сопряжение велопереезда по дуге угла узла: узел его не срезает (дугу он укорачивает сам).</summary>
+        public const string CrossJoin = "cross-join";
         public const string Zebra = "zebra";
         public const string BikeCrossingMark = "bike-crossing-mark";
         public const string Arrow = "arrow";
@@ -93,7 +96,7 @@ public static class RoadGenerator
         var surfaces = new List<Strip>();
         var closures = new List<Path2>();
         Crossings.Apply(axis, road, cs, lines, extra, warnings, parcels, surfaces, closures);
-        CrossSidewalks.Apply(axis, road, cs, lines, extra, warnings, surfaces, marking ?? MarkingStyle.Default, closures);
+        CrossSidewalks.Apply(axis, road, cs, lines, extra, warnings, surfaces, marking ?? MarkingStyle.Default, closures, junctions?.SelectMany(j => j.Corners).ToList());
         Adjoinings.Cut(axis, cs, lines, extra, surfaces, closures, mouths ?? Array.Empty<AdjoiningGeometry>());
         LaneArrows.Apply(axis, road, cs, junctions, extra, warnings, marking ?? MarkingStyle.Default);
         BusLanes.Apply(axis, cs, junctions, extra, marking ?? MarkingStyle.Default);

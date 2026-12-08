@@ -84,6 +84,23 @@ public class FillSnapshotTests
         Snapshot.Match("fills_crossings_radius", Render("Т-узел R 12: велопереезды на 1 м в зоне закругления — ветви залиты", roads, junction));
     }
 
+    [Fact]
+    public void BikeCrossingsNearTheRadius()
+    {
+        var t = StreetSnapshotTests.DefaultTemplate();
+        var roads = JunctionSnapshotTests.Roads(("a", JunctionSnapshotTests.Line(-90, 0, 90, 0), t), ("b", JunctionSnapshotTests.Line(0, -90, 0, 90), t));
+        var bike = CrossSidewalkTests.BikeCrossing();
+        var end = StreetTemplates.EdgeOf(t, Side.Left) + 12;
+        var a = roads["a"];
+        roads["a"] = a with { Street = Across(a.Axis, Across(a.Axis, a.Street, bike, 90 + end + 1.25), bike, 90 - end - 6) };
+        var b = roads["b"];
+        roads["b"] = b with { Street = Across(b.Axis, b.Street, bike, 90 + end + 3) };
+        Snapshot.Match("fills_bike_crossings_near_radius", Render(
+            "Перекрёсток R 12: велопереезды за концом радиуса на 1,25 м (восток), 3 м (север), 6 м (запад) — фаски к проезжей части, сопряжения по дуге узла",
+            roads,
+            new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12)));
+    }
+
     /// <summary>
     /// Прямая улица по умолчанию: переходы 3 м на 30 и 32 м (внахлёст), переход 4 м на 70 м и велопереезд через 0,3 м,
     /// переход 4 м на 110 м и велопереезд вплотную.
@@ -178,7 +195,7 @@ public class FillSnapshotTests
         var forJunction = new Dictionary<string, FillRoad>();
         foreach (var (id, road) in roads)
         {
-            var g = RoadGenerator.Generate(road.Axis, road.Street);
+            var g = RoadGenerator.Generate(road.Axis, road.Street, junctions: j is null ? null : new[] { JunctionArms.Of(j, id) });
             warnings.AddRange(g.Warnings);
             var trimmed = JunctionGeometry.TrimRoad(id, g.Curves, js);
             fills.AddRange(Fills.Road(id, road.Axis, g, trimmed, js));

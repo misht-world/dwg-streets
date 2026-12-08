@@ -53,8 +53,13 @@ public class CrossSidewalkTests
         var g = RoadGenerator.Generate(Straight, with);
         Assert.Empty(g.Warnings);
 
-        // Скругление R 4 не помещается ни в газон 0,75 м, ни в тротуар 3 м — прямые углы.
-        Assert.DoesNotContain(g.Curves, c => c.Role == RoadGenerator.Roles.CrossCorner);
+        // Скругление R 4 не помещается ни в газон 0,75 м, ни в тротуар 3 м. У проезжей части въезд расширяется фаской
+        // (пользователь, 2026-12-08): 0,75 м по кромке переезда до бордюра × 4 м по велодорожке; у тротуара — прямые углы.
+        var corners = g.Curves.Where(c => c.Role == RoadGenerator.Roles.CrossCorner).ToList();
+        Assert.Equal(4, corners.Count);
+        Assert.All(corners, c => Assert.IsType<LineSeg>(Assert.Single(c.Path.Segments)));
+        Assert.All(corners, c => Assert.Equal(Math.Sqrt((0.75 * 0.75) + 16), c.Path.Length, 6));
+        Assert.All(corners, c => Assert.Equal(edge, new[] { Math.Abs(c.Path.Start.Y), Math.Abs(c.Path.End.Y) }.Min(), 6));
 
         // Велопереезд режет тротуар: границы тротуара через него не проходят.
         Assert.DoesNotContain(g.Curves, c => c.Layer == OutputLayer.Sidewalk && c.Role == RoadGenerator.Roles.Edge
@@ -74,6 +79,41 @@ public class CrossSidewalkTests
         }
 
         Assert.Contains(g.Strips, x => x.Index == -1 && x.Type == ElementType.Bike);
+    }
+
+    [Fact]
+    public void BikeCrossingNearTheRadiusJoinsAlongTheJunctionArc()
+    {
+        var template = StreetSnapshotTests.DefaultTemplate();
+        var end = StreetTemplates.EdgeOf(template, Side.Left) + 12;
+        (JunctionGeometry J, List<OutputCurve> Joins) Build(double shift)
+        {
+            var roads = JunctionSnapshotTests.Roads(("a", JunctionSnapshotTests.Line(-90, 0, 90, 0), template), ("b", JunctionSnapshotTests.Line(0, -90, 0, 90), template));
+            var a = roads["a"];
+            var x = end + shift;
+            roads["a"] = a with { Street = ElementEdits.Add(a.Axis, a.Street, BikeCrossing(), new Vec2(x, -25), new Vec2(x, 25)).Street };
+            var j = JunctionGenerator.Generate(new Junction("j", Vec2.Zero, new[] { "a", "b" }, 12), roads);
+            var g = RoadGenerator.Generate(roads["a"].Axis, roads["a"].Street, junctions: new[] { JunctionArms.Of(j, "a") });
+            return (j, g.Curves.Where(c => c.Role == RoadGenerator.Roles.CrossJoin).ToList());
+        }
+
+        // 1,25 м за концом радиуса: с обеих сторон переезда сопряжение уходит на дугу узла, дуга укорочена до его конца.
+        var (near, joins) = Build(1.25);
+        Assert.Equal(2, joins.Count);
+        var arcs = near.Curves.Where(c => c.Role == RoadGenerator.Roles.Corner && c.Layer == OutputLayer.Bike).ToList();
+        foreach (var join in joins)
+        {
+            var onArc = new[] { join.Path.Start, join.Path.End }.Single(p => p.X < end);
+            Assert.Contains(near.CornerCurves, c => c.Path.PointAt(c.Path.ClosestParameter(onArc)).DistanceTo(onArc) < 1e-6);
+            Assert.Contains(arcs, c => c.Path.Start.DistanceTo(onArc) < 1e-6 || c.Path.End.DistanceTo(onArc) < 1e-6);
+        }
+
+        Assert.True(arcs.Sum(c => c.Path.Length) < near.CornerCurves.Where(c => c.Role == RoadGenerator.Roles.Corner && c.Layer == OutputLayer.Bike).Sum(c => c.Path.Length) - 1);
+
+        // 6 м — сопряжение помещается на улице, дуги узла целые.
+        var (far, none) = Build(6);
+        Assert.Empty(none);
+        Assert.Equal(far.CornerCurves.Count, far.Curves.Count);
     }
 
     [Fact]

@@ -33,6 +33,9 @@ public sealed record JunctionGeometry(
     /// <summary>Направления ветвей от точки узла (единичные векторы): по ним стрелки манёвров узнают, куда можно повернуть.</summary>
     public IReadOnlyList<Vec2> Arms { get; init; } = System.Array.Empty<Vec2>();
 
+    /// <summary>Линии узла до укорачивания дуг сопряжениями велопереездов — по ним улица строит те же сопряжения.</summary>
+    public IReadOnlyList<OutputCurve> CornerCurves { get; init; } = System.Array.Empty<OutputCurve>();
+
     /// <summary>Трамвайные пути на ветвях узла (для выбора поворота щелчком).</summary>
     public IReadOnlyList<TrackRay> Tracks { get; init; } = System.Array.Empty<TrackRay>();
 
@@ -179,10 +182,19 @@ public static class JunctionGenerator
             CrossingsInside(arm, warnings);
         }
 
+        // Велопереезды у конца радиуса: сопряжение (фаска) идёт по дуге угла — дуга укорачивается; улица рисует то же
+        // сопряжение по несрезанным дугам (CornerCurves).
+        var uncut = curves.ToList();
+        foreach (var arm in arms.GroupBy(x => x.RoadIndex).Select(g => g.First()))
+        {
+            CrossSidewalks.CutJunctionCorners(curves, CrossSidewalks.JunctionJoins(arm.Street.Axis, arm.Street.Street, arm.Cs, uncut));
+        }
+
         var tracks = arms.SelectMany(a => TramTurns.Rays(a.RoadIndex, junction.RoadIds[a.RoadIndex], a.Street.Axis, a.Cs, a.D0, a.Dir)).ToList();
         var turnArcs = TramTurns.Apply(junction, tracks, trims, curves, warnings);
         return new JunctionGeometry(point, curves, trims, corners, warnings)
         {
+            CornerCurves = uncut,
             Arms = arms.Select(a => a.Direction).ToList(),
             Tracks = tracks,
             TramTurnArcs = turnArcs,
@@ -1003,7 +1015,7 @@ public sealed class RoadTrim
             // не срезает (ось за концом радиуса, иначе — предупреждение). Их сопряжения с линиями улицы внутри узла
             // срезаются вместе с линиями.
             if (curve.Layer == OutputLayer.Crossing
-                || curve.Role is RoadGenerator.Roles.CrossSidewalk or RoadGenerator.Roles.BikeCrossing or RoadGenerator.Roles.Zebra or RoadGenerator.Roles.BikeCrossingMark)
+                || curve.Role is RoadGenerator.Roles.CrossSidewalk or RoadGenerator.Roles.BikeCrossing or RoadGenerator.Roles.Zebra or RoadGenerator.Roles.BikeCrossingMark or RoadGenerator.Roles.CrossJoin)
             {
                 result.Add(curve);
                 continue;
