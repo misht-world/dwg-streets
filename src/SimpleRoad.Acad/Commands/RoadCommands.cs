@@ -65,7 +65,7 @@ public sealed class RoadCommands
             return;
         }
 
-        var result = RoadService.Assign(doc, picked.Id, _ => StreetTemplates.NewStreet(Guid.NewGuid().ToString("D"), "Улица", template) with { CategoryId = library.SectionOf(template.Id) });
+        var result = RoadService.Assign(doc, picked.Id, _ => StreetTemplates.NewStreet(Guid.NewGuid().ToString("D"), "Улица", template) with { CategoryId = library.SectionOf(template.Id), IsPassage = library.IsPassage(template.Id) });
         if (result is not null)
         {
             ed.WriteMessage($"\nУлица по шаблону «{template.Name}». Шаблон и поперечник — в палитре (SR_PALETTE); правка любой оси перестраивает план.");

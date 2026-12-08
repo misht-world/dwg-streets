@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
 using SimpleRoad.Core.Generation;
+using SimpleRoad.Core.Geometry;
 using SimpleRoad.Core.Model;
 using SimpleRoad.Core.Serialization;
 using SimpleRoad.UI.Mvvm;
@@ -85,6 +86,7 @@ public sealed class PaletteViewModel : Observable
     private Street? _street;
     private string _axisInfo = "Улица не выбрана";
     private string _roadName = string.Empty;
+    private IReadOnlyList<string> _joinedNames = Array.Empty<string>();
     private string _status = string.Empty;
     private ElementPropertiesViewModel? _element;
 
@@ -309,6 +311,43 @@ public sealed class PaletteViewModel : Observable
         }
     }
 
+    /// <summary>Улица — проезд (шаблон из раздела «Проезды»): строка о примыкании и радиус.</summary>
+    public bool IsPassage => _street?.IsPassage == true;
+
+    /// <summary>«Проезд — примыкает к «…»» или подсказка, как примкнуть.</summary>
+    public string PassageInfo => _joinedNames.Count == 0
+        ? "Проезд — ни к чему не примыкает. Дотяните конец оси внутрь улицы."
+        : "Проезд — примыкает к " + string.Join(", ", _joinedNames.Select(n => $"«{n}»"));
+
+    /// <summary>Радиус закруглений примыкания, м (один на всё примыкание); применяется по Enter (<see cref="FieldCommit"/>).</summary>
+    public string JoinRadius
+    {
+        get => _street is null ? string.Empty : _street.JoinRadius.ToString("0.##", CultureInfo.InvariantCulture);
+        set
+        {
+            if (_street is null)
+            {
+                return;
+            }
+
+            if (!double.TryParse(value.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var r) || r <= 0 || r > 100)
+            {
+                Status = "Радиус — положительное число, м.";
+                Raise(nameof(JoinRadius));
+                return;
+            }
+
+            if (Math.Abs(r - _street.JoinRadius) <= Tolerance.Eps)
+            {
+                return;
+            }
+
+            _street = _street with { JoinRadius = r };
+            _host.RequestEditElement(string.Empty, s => s with { JoinRadius = r });
+            Raise(nameof(JoinRadius));
+        }
+    }
+
     public string StreetTemplateInfo => _street is null
         ? string.Empty
         : string.Format(CultureInfo.InvariantCulture, "{0} · {1:0.##} м", _street.Template.Name, _street.Template.TotalWidth);
@@ -330,8 +369,9 @@ public sealed class PaletteViewModel : Observable
     /// Улица выбрана в чертеже (или <c>null</c>, если на линии нет улицы). <paramref name="elementId"/> — выбрана ось
     /// этого элемента: в палитре показываются его свойства.
     /// </summary>
-    public void LoadRoad(string axisInfo, Street? street, string? elementId = null, IReadOnlyList<LaneArrow>? lanes = null)
+    public void LoadRoad(string axisInfo, Street? street, string? elementId = null, IReadOnlyList<LaneArrow>? lanes = null, IReadOnlyList<string>? joinedNames = null)
     {
+        _joinedNames = joinedNames ?? Array.Empty<string>();
         var before = Mode;
         CloseCleanTemplate();
         _junction = null;
@@ -364,6 +404,9 @@ public sealed class PaletteViewModel : Observable
         Raise(nameof(HasStreet));
         Raise(nameof(RoadName));
         Raise(nameof(StreetTemplateInfo));
+        Raise(nameof(IsPassage));
+        Raise(nameof(PassageInfo));
+        Raise(nameof(JoinRadius));
         if (Mode != before || street is null || !sameStreet)
         {
             RaiseMode();

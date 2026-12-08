@@ -488,4 +488,30 @@ public class PaletteViewModelTests
         Assert.Equal((true, false, true), (second.Straight, second.Left, second.Right));
         Assert.DoesNotContain(host.Edits[^1].Change(street).Elements.Single(x => x.Id == arrows.Id).Cross!.Maneuvers, m => m.Index == 1);
     }
+
+    [Fact]
+    public void PassageShowsWhereItJoinsAndEditsTheRadius()
+    {
+        var host = new FakeHost();
+        var vm = new PaletteViewModel(host);
+        var street = StreetTemplates.NewStreet("p", "Проезд", host.Templates[0]);
+        vm.LoadRoad("Ось 1", street);
+        Assert.False(vm.IsPassage);
+
+        vm.LoadRoad("Ось 1", street with { IsPassage = true }, joinedNames: new[] { "ул. Ленина" });
+        Assert.True(vm.IsPassage);
+        Assert.Equal("Проезд — примыкает к «ул. Ленина»", vm.PassageInfo);
+        Assert.Equal("6", vm.JoinRadius);
+
+        vm.JoinRadius = "-1";
+        Assert.Empty(host.Edits);
+        Assert.Contains("Радиус", vm.Status);
+
+        vm.JoinRadius = "10,5";
+        Assert.Equal(10.5, Assert.Single(host.Edits).Change(street).JoinRadius);
+        Assert.Equal("10.5", vm.JoinRadius);
+
+        vm.LoadRoad("Ось 1", street with { IsPassage = true });
+        Assert.Contains("ни к чему не примыкает", vm.PassageInfo);
+    }
 }

@@ -118,6 +118,16 @@
                                    FontSize="11" ToolTip="{Binding AxisInfo}" />
                     </DockPanel>
 
+                    <!-- Проезд: к чему примыкает и радиус закруглений -->
+                    <StackPanel Margin="0,6,0,0" Visibility="{Binding IsPassage, Converter={StaticResource Visible}}">
+                        <TextBlock Text="{Binding PassageInfo}" TextWrapping="Wrap" />
+                        <DockPanel Margin="0,4,0,0">
+                            <TextBlock Text="Радиус примыкания, м" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBox Text="{Binding JoinRadius, UpdateSourceTrigger=LostFocus}" Width="60" HorizontalAlignment="Left"
+                                     ToolTip="Оба угла и оба конца проезда. Enter — применить, Esc — отмена" />
+                        </DockPanel>
+                    </StackPanel>
+
                     <!-- Добавить на улицу -->
                     <TextBlock Text="Добавить" Style="{StaticResource Header}" Margin="0,14,0,0" />
                     <ItemsControl ItemsSource="{Binding ElementGroups}">

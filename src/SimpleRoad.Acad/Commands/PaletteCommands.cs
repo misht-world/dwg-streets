@@ -146,9 +146,11 @@ public sealed class PaletteCommands : IPaletteHost
         var warnings = 0;
         foreach (var id in axes)
         {
+            // Шаблон из раздела «Проезды» — улица-проезд: её концы внутри других улиц примыкают к ним.
+            var passage = string.Equals(pending.Section, TemplateLibrary.PassageSection, StringComparison.CurrentCultureIgnoreCase);
             var result = RoadService.Assign(doc, id, existing => existing is null
-                ? StreetTemplates.NewStreet(Guid.NewGuid().ToString("D"), "Улица", pending.Template) with { CategoryId = pending.Section }
-                : StreetTemplates.Reapply(existing, pending.Template) with { CategoryId = pending.Section });
+                ? StreetTemplates.NewStreet(Guid.NewGuid().ToString("D"), passage ? "Проезд" : "Улица", pending.Template) with { CategoryId = pending.Section, IsPassage = passage }
+                : StreetTemplates.Reapply(existing, pending.Template) with { CategoryId = pending.Section, IsPassage = passage });
             if (result is not null)
             {
                 done++;
@@ -658,7 +660,15 @@ public sealed class PaletteCommands : IPaletteHost
             }
         }
 
-        _vm.LoadRoad(info, road, _elementId, lanes);
+        // Проезд: имена улиц, к которым он примыкал при последнем перестроении.
+        IReadOnlyList<string>? joined = null;
+        if (road is { IsPassage: true, Joined.Count: > 0 })
+        {
+            var index = Network.Index(tr, doc.Database);
+            joined = road.Joined.Where(index.ContainsKey).Select(j => index[j].Street.Name).ToList();
+        }
+
+        _vm.LoadRoad(info, road, _elementId, lanes, joined);
         tr.Commit();
     }
 
