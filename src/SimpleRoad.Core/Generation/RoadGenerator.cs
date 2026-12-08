@@ -46,8 +46,11 @@ public static class RoadGenerator
     /// <summary>
     /// План улицы. <paramref name="parcels"/> — границы участков для въездов (handle → путь): кромки въезда
     /// обрываются на них. <paramref name="mouths"/> — устья проездов, примыкающих к улице (<see cref="Adjoinings"/>).
+    /// <paramref name="checks"/> — сверка с шаблоном (<see cref="BuildChecks"/>); в AutoCAD — только по SR_CHECK.
     /// </summary>
-    public static RoadGeometry Generate(Path2 axis, Street road, IReadOnlyDictionary<string, Path2>? parcels = null, MarkingStyle? marking = null, IReadOnlyList<JunctionArms>? junctions = null, IReadOnlyList<AdjoiningGeometry>? mouths = null)
+    public static RoadGeometry Generate(
+        Path2 axis, Street road, IReadOnlyDictionary<string, Path2>? parcels = null, MarkingStyle? marking = null, IReadOnlyList<JunctionArms>? junctions = null,
+        IReadOnlyList<AdjoiningGeometry>? mouths = null, bool checks = true)
     {
         // Явные дуги на осях элементов (FILLET) — до поперечника: кромки и соседи идут по дуге.
         var arcWarnings = new List<Issue>();
@@ -97,9 +100,13 @@ public static class RoadGenerator
         var curves = lines.SelectMany(l => l.Parts().Select(p => new OutputCurve(p, l.Layer, l.Role))).ToList();
         curves.AddRange(extra);
         // Подстраховка (этап 6б): радиусы оси не меньше минимального шаблона, построенные ширины не меньше заданных.
-        warnings.AddRange(BuildChecks.AxisRadii(axis, road.Template));
-        warnings.AddRange(BuildChecks.Widths(axis, cs, curves, surfaces.Select(x => x.Contour).Concat(closures), arcs, bends,
-            sideRoadEnds.Select(e => (e.S, DesignRadii.SideRoadCorner))));
+        if (checks)
+        {
+            warnings.AddRange(BuildChecks.AxisRadii(axis, road.Template));
+            warnings.AddRange(BuildChecks.Widths(axis, cs, curves, surfaces.Select(x => x.Contour).Concat(closures), arcs, bends,
+                sideRoadEnds.Select(e => (e.S, DesignRadii.SideRoadCorner))));
+        }
+
         return new RoadGeometry(Strips(cs, intervals, builder).Concat(surfaces).ToList(), curves, warnings) { Closures = closures };
     }
 

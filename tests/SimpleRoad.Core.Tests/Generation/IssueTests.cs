@@ -96,4 +96,24 @@ public class IssueTests
         Assert.Equal(3, IssueMarkers.Draw(new Issue[] { "узел" }, null, new Vec2(5, 5)).Count);
         Assert.Empty(IssueMarkers.Draw(new Issue[] { "узел" }, null));
     }
+
+    [Theory]
+    [InlineData("Элемент e1 за пределами основной оси — не построен.", true)]
+    [InlineData("Узел, угол 90°: слишком острый, сопряжение не построено.", true)]
+    [InlineData("Узел: ось дороги 2 не проходит через точку узла, дорога пропущена.", true)]
+    [InlineData("Радиус 300 не вписывается — без закругления.", false)]
+    public void FailureIsWhatWasNotBuilt(string message, bool failure)
+    {
+        Assert.Equal(failure, ((Issue)message).IsFailure);
+        Assert.False(Issue.OnAxis(message, 0, 0, IssueLevel.Info).IsFailure);
+    }
+
+    [Fact]
+    public void ChecksOffSkipsTemplateChecks()
+    {
+        var axis = FillSnapshotTests.Bend(300, 30);
+        var street = StreetTemplates.NewStreet("s", "", MainTemplatesSnapshotTests.Load("murz"));
+        Assert.Contains(RoadGenerator.Generate(axis, street).Warnings, w => w.Contains("Радиус оси"));
+        Assert.DoesNotContain(RoadGenerator.Generate(axis, street, checks: false).Warnings, w => w.Contains("Радиус оси"));
+    }
 }

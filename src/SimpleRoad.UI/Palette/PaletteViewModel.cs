@@ -328,12 +328,14 @@ public sealed class PaletteViewModel : Observable
         {
             if (_issues is null)
             {
-                return "Проверки — после перестроения (SR_CHECK — все улицы).";
+                return "Проверки — по команде SR_CHECK.";
             }
 
             var warnings = _issues.Count(i => !i.IsInfo);
             var infos = _issues.Count - warnings;
-            return _issues.Count == 0 ? "Проверки — замечаний нет." : $"Проверки — предупреждений: {warnings}, сведений: {infos}. Щелчок — показать на чертеже.";
+            return _issues.Count == 0
+                ? "Проверки (SR_CHECK) — замечаний нет."
+                : $"Проверки (SR_CHECK) — предупреждений: {warnings}, сведений: {infos}. Щелчок — показать на чертеже.";
         }
     }
 

@@ -12,6 +12,27 @@ namespace SimpleRoad.Acad.Rebuild;
 /// </summary>
 internal static class IssueLog
 {
+    /// <summary>
+    /// Идёт SR_CHECK: улицы и узлы строятся со сверкой, маркерами и записью в журнал. Иначе (обычное перестроение)
+    /// проверок и маркеров нет, сообщения — только о том, что не построено.
+    /// </summary>
+    public static bool Checking { get; private set; }
+
+    /// <summary>Режим проверки на время <c>using</c>.</summary>
+    public static System.IDisposable Check()
+    {
+        Checking = true;
+        return new Scope();
+    }
+
+    /// <summary>Что показать и сказать после построения: при проверке — всё, иначе — только «не построено».</summary>
+    public static IReadOnlyList<Issue> Visible(IReadOnlyList<Issue> issues) => Checking ? issues : issues.Where(i => i.IsFailure).ToList();
+
+    private sealed class Scope : System.IDisposable
+    {
+        public void Dispose() => Checking = false;
+    }
+
     internal sealed record Entry(string Title, IReadOnlyList<Issue> Issues);
 
     private static readonly ConditionalWeakTable<Database, Dictionary<string, Entry>> Logs = new();

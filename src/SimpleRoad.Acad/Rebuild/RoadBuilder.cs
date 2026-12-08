@@ -62,7 +62,7 @@ internal static class RoadBuilder
         road = ElementAxisWriter.Sync(tr, axis, path, road, previous, config, warnings);
         var own = junctions?.ToList() ?? new List<JunctionGeometry>();
         var arms = own.Select(j => JunctionArms.Of(j, road.Id)).ToList();
-        var geometry = RoadGenerator.Generate(path, road, parcels, Storage.PresetStore.Load().Markings, arms, mouths);
+        var geometry = RoadGenerator.Generate(path, road, parcels, Storage.PresetStore.Load().Markings, arms, mouths, checks: IssueLog.Checking);
         warnings.AddRange(geometry.Warnings);
         IReadOnlyList<OutputCurve> curves = JunctionGeometry.TrimRoad(road.Id, geometry.Curves, own);
         foreach (var end in ends)
@@ -73,13 +73,13 @@ internal static class RoadBuilder
         var fills = Fills(road.Id, path, geometry, curves, own, ends, warnings);
         warnings.AddRange(extra ?? Enumerable.Empty<Issue>());
 
-        // Маркеры проблем — в том же блоке, на непечатаемом слое проверок; без места — у начала оси.
-        var marked = curves.Concat(IssueMarkers.Draw(warnings, path, path.Start)).ToList();
+        // Маркеры проблем (только при SR_CHECK) — в том же блоке, на непечатаемом слое проверок; без места — у начала оси.
+        var marked = IssueLog.Checking ? curves.Concat(IssueMarkers.Draw(warnings, path, path.Start)).ToList() : curves.ToList();
         var handle = OutputBlock.Write(tr, db, axis.OwnerId, road.OutputBlockHandle, marked, axis.Elevation, config, road.AxisHandle, fills, warnings);
         road = road with { OutputBlockHandle = handle };
         StreetStorage.Write(tr, axis, road);
         // Места проблем — в координатах чертежа (для палитры и SR_CHECK); без места — начало оси.
-        var placed = warnings.Select(w => w.At is null ? w with { At = w.Place(path) ?? path.Start } : w).ToList();
+        var placed = IssueLog.Visible(warnings.Select(w => w.At is null ? w with { At = w.Place(path) ?? path.Start } : w).ToList());
         return new BuildResult(road, placed, isCopy, new FillRoad(geometry, curves));
     }
 

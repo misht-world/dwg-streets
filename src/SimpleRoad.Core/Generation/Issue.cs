@@ -47,5 +47,12 @@ public sealed record Issue(string Message, Vec2? At = null, double? S = null, do
 
     public bool StartsWith(string text) => Message.StartsWith(text, StringComparison.Ordinal);
 
+    /// <summary>
+    /// Что-то не построено (элемент, угол, заливка): по соглашению такие сообщения содержат «не построен…» или
+    /// «пропущен…». Их видно и при обычном перестроении; остальные проблемы — только по SR_CHECK.
+    /// </summary>
+    public bool IsFailure => Level == IssueLevel.Warning
+        && (Message.IndexOf("не построен", StringComparison.Ordinal) >= 0 || Message.IndexOf("пропущен", StringComparison.Ordinal) >= 0);
+
     public override string ToString() => Message;
 }

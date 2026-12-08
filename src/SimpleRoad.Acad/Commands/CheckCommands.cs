@@ -17,8 +17,8 @@ using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 namespace SimpleRoad.Acad.Commands;
 
 /// <summary>
-/// SR_CHECK — перестроить все улицы и показать все проблемы (номер — показать место); SR_CHECKCLEAR — скрыть маркеры
-/// (слой проверок выключается; следующее перестроение или SR_CHECK включает его снова).
+/// SR_CHECK — перестроить все улицы с проверками и маркерами, показать все проблемы (номер — показать место); обычное
+/// перестроение проверок не делает и маркеры улицы убирает. SR_CHECKCLEAR — скрыть маркеры (слой проверок выключается).
 /// </summary>
 public sealed class CheckCommands
 {
@@ -36,7 +36,11 @@ public sealed class CheckCommands
 
         var ed = doc.Editor;
         IssueLog.Clear(doc.Database);
-        RoadService.Rebuild(doc, RoadService.AllAxes(doc.Database));
+        using (IssueLog.Check())
+        {
+            RoadService.Rebuild(doc, RoadService.AllAxes(doc.Database));
+        }
+
         SetLayerOn(doc, true);
 
         var rows = IssueLog.All(doc.Database)

@@ -308,11 +308,17 @@ internal static class Network
         }
 
         // Маркеры проблем узла; без места — в точке узла.
-        var curves = geometry.Curves.Concat(IssueMarkers.Draw(geometry.Warnings.Concat(warnings), null, geometry.Point)).ToList();
+        var curves = IssueLog.Checking
+            ? geometry.Curves.Concat(IssueMarkers.Draw(geometry.Warnings.Concat(warnings), null, geometry.Point)).ToList()
+            : geometry.Curves.ToList();
         var handle = OutputBlock.Write(tr, db, first.SpaceId, junction.OutputBlockHandle, curves, first.Elevation, config, fills: fills, warnings: warnings);
         JunctionStorage.Write(tr, db, junction with { Point = geometry.Point, OutputBlockHandle = handle });
-        var issues = geometry.Warnings.Concat(warnings).Select(w => w.At is null ? w with { At = geometry.Point } : w).ToList();
-        IssueLog.Remember(db, "junction:" + junction.Id, Describe(junction, index), issues);
+        var issues = IssueLog.Visible(geometry.Warnings.Concat(warnings).Select(w => w.At is null ? w with { At = geometry.Point } : w).ToList());
+        if (IssueLog.Checking)
+        {
+            IssueLog.Remember(db, "junction:" + junction.Id, Describe(junction, index), issues);
+        }
+
         foreach (var w in issues)
         {
             ed.WriteMessage($"\nSimple Road: {Describe(junction, index)}: {w}");
