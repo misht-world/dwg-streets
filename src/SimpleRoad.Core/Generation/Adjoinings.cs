@@ -183,7 +183,7 @@ public static class Adjoinings
     }
 
     /// <summary>Все примыкания с геометрией; не построенные — сообщение в <paramref name="warnings"/>.</summary>
-    public static List<AdjoiningGeometry> Generate(IReadOnlyDictionary<string, JunctionRoad> roads, IEnumerable<Junction> junctions, ICollection<string> warnings) =>
+    public static List<AdjoiningGeometry> Generate(IReadOnlyDictionary<string, JunctionRoad> roads, IEnumerable<Junction> junctions, ICollection<Issue> warnings) =>
         Find(roads, junctions).Select(a => Generate(a, roads, warnings)).OfType<AdjoiningGeometry>().ToList();
 
     /// <summary>Наибольшее смещение наружной линии стороны в точке <paramref name="s"/> (по модулю).</summary>
@@ -203,7 +203,7 @@ public static class Adjoinings
     }
 
     /// <summary>Геометрия примыкания; не строится — <c>null</c> и сообщение.</summary>
-    public static AdjoiningGeometry? Generate(Adjoining a, IReadOnlyDictionary<string, JunctionRoad> roads, ICollection<string> warnings)
+    public static AdjoiningGeometry? Generate(Adjoining a, IReadOnlyDictionary<string, JunctionRoad> roads, ICollection<Issue> warnings)
     {
         if (!roads.TryGetValue(a.PassageId, out var passage) || !roads.TryGetValue(a.HostId, out var host))
         {
@@ -222,7 +222,7 @@ public static class Adjoinings
         }
     }
 
-    private static AdjoiningGeometry? Build(Adjoining a, JunctionRoad passage, JunctionRoad host, string label, ICollection<string> warnings)
+    private static AdjoiningGeometry? Build(Adjoining a, JunctionRoad passage, JunctionRoad host, string label, ICollection<Issue> warnings)
     {
         var hcs = CrossSection.Build(host.Street, host.Axis.Length);
         var pcs = CrossSection.Build(passage.Street, passage.Axis.Length);

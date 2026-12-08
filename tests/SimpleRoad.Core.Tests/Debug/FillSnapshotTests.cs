@@ -168,11 +168,11 @@ public class FillSnapshotTests
         return scene.ToSvg(pixelsPerMeter: 4, marginPx: 40);
     }
 
-    internal static (List<Fill> Fills, List<OutputCurve> Curves, List<string> Warnings) Build(Dictionary<string, JunctionRoad> roads, Junction? junction)
+    internal static (List<Fill> Fills, List<OutputCurve> Curves, List<Issue> Warnings) Build(Dictionary<string, JunctionRoad> roads, Junction? junction)
     {
         var j = junction is null ? null : JunctionGenerator.Generate(junction, roads);
         var js = j is null ? new List<JunctionGeometry>() : new List<JunctionGeometry> { j };
-        var warnings = new List<string>(j?.Warnings ?? new List<string>());
+        var warnings = new List<Issue>(j?.Warnings ?? new List<Issue>());
         var fills = new List<Fill>();
         var curves = new List<OutputCurve>();
         var forJunction = new Dictionary<string, FillRoad>();

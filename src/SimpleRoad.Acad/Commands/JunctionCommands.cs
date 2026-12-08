@@ -100,7 +100,7 @@ public sealed class JunctionCommands
             if (existing < 0)
             {
                 var built = Geometry(doc, junction);
-                var warning = built.Warnings.FirstOrDefault(w => w.StartsWith(Invariant($"Поворот трамвая {turns.Count}:"), StringComparison.Ordinal));
+                var warning = built.Warnings.FirstOrDefault(w => w.StartsWith(Invariant($"Поворот трамвая {turns.Count}:")));
                 ed.WriteMessage(warning is null
                     ? Invariant("\nПоворот трамвая R {0:0} м. Радиус — ручкой на дуге (не меньше {1:0} м); те же пути ещё раз — снять.", TramTurn.DefaultRadius, TramTurn.MinRadius)
                     : "\n" + warning);

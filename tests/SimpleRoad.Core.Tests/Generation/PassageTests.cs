@@ -18,8 +18,8 @@ public class PassageTests
     private static Dictionary<string, JunctionRoad> Roads(double x1, double y1, double x2, double y2, double radius = Street.DefaultJoinRadius) =>
         PassageSnapshotTests.Roads(JunctionSnapshotTests.Line(x1, y1, x2, y2), radius);
 
-    private static List<AdjoiningGeometry> Generate(Dictionary<string, JunctionRoad> roads, List<string>? warnings = null) =>
-        Adjoinings.Generate(roads, new List<Junction>(), warnings ?? new List<string>());
+    private static List<AdjoiningGeometry> Generate(Dictionary<string, JunctionRoad> roads, List<Issue>? warnings = null) =>
+        Adjoinings.Generate(roads, new List<Junction>(), warnings ?? new List<Issue>());
 
     [Fact]
     public void EndOnTheAxisOrAtTheCurbAdjoins()
@@ -58,7 +58,7 @@ public class PassageTests
     [InlineData(10)]
     public void CornersTouchTheCurbAndThePassageEdges(double r)
     {
-        var warnings = new List<string>();
+        var warnings = new List<Issue>();
         var mouth = Assert.Single(Generate(Roads(100, 0, 100, 60, r), warnings));
         Assert.Empty(warnings);
         Assert.Equal(Side.Left, mouth.Side);
@@ -134,7 +134,7 @@ public class PassageTests
             ["s"] = new(JunctionSnapshotTests.Line(0, 0, 200, 0), StreetTemplates.NewStreet("s", "s", SampleTemplates.TwoLane())),
             ["p"] = new(JunctionSnapshotTests.Line(100, 0, 100, 60), PassageSnapshotTests.PassageStreet("p", 200)),
         };
-        var warnings = new List<string>();
+        var warnings = new List<Issue>();
         var mouth = Assert.Single(Generate(roads, warnings));
         Assert.Contains(warnings, w => w.Contains("не вписывается"));
         Assert.All(mouth.Sides, s => Assert.IsType<LineSeg>(s.Segments[0]));

@@ -118,7 +118,7 @@ internal static class RoadService
             var street = StreetStorage.Read(tr, main)!;
             try
             {
-                var warnings = new List<string>();
+                var warnings = new List<Issue>();
                 street = ElementAxes.ApplyEdits(GeometryConvert.ToPath2(main), street, pair.Value, warnings);
                 foreach (var w in warnings)
                 {

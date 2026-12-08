@@ -62,7 +62,7 @@ internal static class Network
 
         var roads = index.ToDictionary(p => p.Key, p => new JunctionRoad(p.Value.Path, p.Value.Street));
         var adjoinings = new List<AdjoiningGeometry>();
-        var adjoiningWarnings = new List<string>();
+        var adjoiningWarnings = new List<Issue>();
         if (roads.Values.Any(r => r.Street.IsPassage))
         {
             adjoinings = Adjoinings.Generate(roads, junctions, adjoiningWarnings);
@@ -286,7 +286,7 @@ internal static class Network
             return;
         }
 
-        var warnings = new List<string>();
+        var warnings = new List<Issue>();
         List<Fill>? fills = null;
         try
         {

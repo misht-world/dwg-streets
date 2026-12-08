@@ -20,7 +20,7 @@ public class StreetEditTests
         // Кромка 4 полос — 9 м от оси; тротуар L2 (ось 7 м от кромки) отодвинут на 18 м от оси.
         var street = StreetTemplates.NewStreet("s", "", SampleTemplates.FourLane());
         var dot = new Path2(new Segment[] { new LineSeg(new Vec2(50, -20), new Vec2(50, -30)) });
-        var warnings = new List<string>();
+        var warnings = new List<Issue>();
         var edited = ElementAxes.ApplyEdits(Straight, street, new Dictionary<string, Path2> { ["L2"] = Line(18), ["R2"] = dot }, warnings);
 
         Near.Equal(9, edited.Elements.Single(e => e.Id == "L2").Profile.Points[0].Offset);

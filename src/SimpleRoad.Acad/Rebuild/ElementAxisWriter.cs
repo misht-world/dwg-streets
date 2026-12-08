@@ -20,7 +20,7 @@ internal static class ElementAxisWriter
     /// Приводит оси элементов улицы к профилям; возвращает улицу с handle осей.
     /// <paramref name="previous"/> — модель, записанная в оси до правки: оси её элементов, которых больше нет, стираются.
     /// </summary>
-    public static Street Sync(Transaction tr, Polyline main, Path2 mainPath, Street street, Street? previous, LayerConfig config, ICollection<string> warnings)
+    public static Street Sync(Transaction tr, Polyline main, Path2 mainPath, Street street, Street? previous, LayerConfig config, ICollection<Issue> warnings)
     {
         var db = main.Database;
         var mainHandle = main.Handle.ToString();

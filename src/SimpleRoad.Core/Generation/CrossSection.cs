@@ -60,7 +60,7 @@ public sealed record SlotAttr(TemplateElement Element, Lane? Lane, int ElementIn
 /// </summary>
 public sealed class CrossSection
 {
-    private readonly List<string> _warnings = new();
+    private readonly List<Issue> _warnings = new();
     private readonly Dictionary<Side, List<Slot>> _slots = new() { [Side.Left] = new(), [Side.Right] = new() };
 
     /// <summary>Островные платформы стороны: кромка блока (от неё — параллели) и номер первого слота за блоком.</summary>
@@ -80,12 +80,12 @@ public sealed class CrossSection
 
     public IReadOnlyList<Slot> On(Side side) => _slots[side];
 
-    public IReadOnlyList<string> Warnings => _warnings;
+    public IReadOnlyList<Issue> Warnings => _warnings;
 
     public static CrossSection Build(Street street, double length)
     {
         var cs = new CrossSection(length);
-        cs._warnings.AddRange(street.Template.Validate());
+        cs._warnings.AddRange(street.Template.Validate().Select(e => (Issue)e));
         foreach (var side in new[] { Side.Left, Side.Right })
         {
             cs.BuildCore(street.Template, side);

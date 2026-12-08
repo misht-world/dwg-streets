@@ -28,7 +28,7 @@ public sealed record JunctionGeometry(
     IReadOnlyList<OutputCurve> Curves,
     IReadOnlyDictionary<string, RoadTrim> Trims,
     IReadOnlyList<JunctionCorner> Corners,
-    IReadOnlyList<string> Warnings)
+    IReadOnlyList<Issue> Warnings)
 {
     /// <summary>Направления ветвей от точки узла (единичные векторы): по ним стрелки манёвров узнают, куда можно повернуть.</summary>
     public IReadOnlyList<Vec2> Arms { get; init; } = System.Array.Empty<Vec2>();
@@ -87,7 +87,7 @@ public static class JunctionGenerator
 
     public static JunctionGeometry Generate(Junction junction, IReadOnlyDictionary<string, JunctionRoad> roads)
     {
-        var warnings = new List<string>();
+        var warnings = new List<Issue>();
         var curves = new List<OutputCurve>();
         var corners = new List<JunctionCorner>();
         var found = new List<(int Index, string Id, JunctionRoad Street)>();
@@ -126,7 +126,7 @@ public static class JunctionGenerator
             CrossSection cs;
             try
             {
-                cs = CrossSection.Build(ElementAxes.Rounded(axis, road.Street, new List<string>()), axis.Length);
+                cs = CrossSection.Build(ElementAxes.Rounded(axis, road.Street, new List<Issue>()), axis.Length);
             }
             catch (GeometryException ex)
             {
@@ -237,7 +237,7 @@ public static class JunctionGenerator
 
     // ---------------- углы ----------------
 
-    private static JunctionCorner Corner(Junction junction, Arm a, Arm b, double angle, List<OutputCurve> curves, List<string> warnings)
+    private static JunctionCorner Corner(Junction junction, Arm a, Arm b, double angle, List<OutputCurve> curves, List<Issue> warnings)
     {
         var key = Junction.CornerKey(a.RoadIndex, a.Dir);
         var radius = junction.RadiusAt(key);
@@ -483,7 +483,7 @@ public static class JunctionGenerator
     private static bool Same(IReadOnlyList<Level> x, IReadOnlyList<Level> y) =>
         x.Count == y.Count && x.Zip(y, (p, q) => p.Type == q.Type && Math.Abs(p.Offset - q.Offset) <= 1e-6).All(e => e);
 
-    private static void CheckConstant(Arm arm, Side side, IReadOnlyList<Level> levels, double t, string label, List<string> warnings)
+    private static void CheckConstant(Arm arm, Side side, IReadOnlyList<Level> levels, double t, string label, List<Issue> warnings)
     {
         var far = arm.Levels(side, arm.D0 + (arm.Dir * t));
         if (far is null || far.Count != levels.Count || far.Zip(levels, (x, y) => Math.Abs(x.Offset - y.Offset)).Any(e => e > 1e-3))
@@ -733,7 +733,7 @@ public static class JunctionGenerator
     /// Переход, велопереезд или въезд улицы, заходящий в зону закругления ветви (до конца радиуса): узел его не
     /// перестраивает по дугам — предупреждение сдвинуть ось за конец радиуса.
     /// </summary>
-    private static void CrossingsInside(Arm arm, List<string> warnings)
+    private static void CrossingsInside(Arm arm, List<Issue> warnings)
     {
         foreach (var e in arm.Street.Street.Elements.Where(x => x.IsCross && x.Attach != AttachKind.Arrows && x.Cross is not null))
         {

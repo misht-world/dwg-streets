@@ -296,7 +296,7 @@ internal static class Roundings
     /// наибольшим до <see cref="DesignRadii.BikeMin"/>, иначе предупреждение. На участках под явными дугами осей
     /// (<paramref name="explicitArcs"/>, FILLET пользователя) правило не действует — дуга главнее.
     /// </summary>
-    public static IReadOnlyList<Bend> BikeCorners(Path2 axis, List<Line> lines, List<string> warnings, IReadOnlyList<(double From, double To)>? explicitArcs = null)
+    public static IReadOnlyList<Bend> BikeCorners(Path2 axis, List<Line> lines, List<Issue> warnings, IReadOnlyList<(double From, double To)>? explicitArcs = null)
     {
         var bikeLines = lines.Where(l => (l.Layer == OutputLayer.Bike && l.Role == Roles.Edge) || l.Role == Roles.BikeCenter).ToList();
         var bends = ConcentricBikeBends(axis, bikeLines, explicitArcs);
@@ -474,7 +474,7 @@ internal static class Roundings
     /// Прочие линии — если угол (или его скругление) подходит к велодорожке ближе, чем на прямых участках (внутренняя
     /// сторона поворота): кромка проезжей части сохраняет отступ (SPEC §4: 0,75 м; не дальше <see cref="CurbBikeGap"/>).
     /// </summary>
-    public static void AlongBike(List<Line> lines, IReadOnlyList<Bend> bends, List<string> warnings)
+    public static void AlongBike(List<Line> lines, IReadOnlyList<Bend> bends, List<Issue> warnings)
     {
         if (bends.Count == 0)
         {
@@ -560,7 +560,7 @@ internal static class Roundings
     /// Тупые углы кромки проезжей части там, где от неё отходит (или возвращается) боковой проезд:
     /// скругление <see cref="DesignRadii.SideRoadCorner"/>, не помещается — наибольшим возможным, иначе предупреждение.
     /// </summary>
-    public static void SideRoadCorners(Path2 axis, List<Line> lines, IReadOnlyList<(Side Side, double S)> positions, List<string> warnings)
+    public static void SideRoadCorners(Path2 axis, List<Line> lines, IReadOnlyList<(Side Side, double S)> positions, List<Issue> warnings)
     {
         if (positions.Count == 0)
         {
@@ -636,7 +636,7 @@ internal static class Roundings
         return best;
     }
 
-    private static void Warn(List<string> warnings, string message)
+    private static void Warn(List<Issue> warnings, string message)
     {
         if (!warnings.Contains(message))
         {

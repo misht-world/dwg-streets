@@ -237,7 +237,7 @@ public class JunctionSnapshotTests
     internal static string Render(string title, Dictionary<string, JunctionRoad> roads, Junction junction)
     {
         var j = JunctionGenerator.Generate(junction, roads);
-        var warnings = new List<string>(j.Warnings);
+        var warnings = new List<Issue>(j.Warnings);
         var drawn = new List<OutputCurve>();
         foreach (var pair in roads)
         {

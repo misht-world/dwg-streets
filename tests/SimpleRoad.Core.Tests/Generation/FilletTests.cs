@@ -72,7 +72,7 @@ public class FilletTests
         Assert.True(StreetTemplates.SameProfile(e.Profile, again), string.Join(" ", again.Points));
 
         // Остальные оси (без дуг, в т. ч. концентрические дуги кривой) не получают радиусов.
-        var warnings = new List<string>();
+        var warnings = new List<Issue>();
         var all = ElementAxes.ApplyEdits(main, street, ElementAxes.BuildAll(main, street), warnings);
         Assert.Empty(warnings);
         Assert.All(all.Elements.Where(x => x.Id != "R2"), x => Assert.All(x.Profile.Points, p => Assert.Equal(0, p.Radius)));
@@ -90,7 +90,7 @@ public class FilletTests
         Assert.Empty(g.Warnings);
 
         // Внешняя кромка тротуара в середине первой дуги не проходит через острый излом: она на дуге.
-        var cs = CrossSection.Build(ElementAxes.Rounded(Straight, street, new List<string>()), 200);
+        var cs = CrossSection.Build(ElementAxes.Rounded(Straight, street, new List<Issue>()), 200);
         var outer = cs.Right.Single(s => s.Attr.ElementId == sidewalk).OuterOffset;
         Assert.True(Math.Abs(outer.At(40) - CrossSection.Build(street, 200).Right.Single(s => s.Attr.ElementId == sidewalk).OuterOffset.At(40)) > 0.01);
         Assert.True(outer.Points.Count() > 10); // выборки по дуге
@@ -101,7 +101,7 @@ public class FilletTests
     {
         var street = Jog(FourLane(), "R2", 60, 70, 2, 500);
         var e = street.Elements.Single(x => x.Id == "R2");
-        var warnings = new List<string>();
+        var warnings = new List<Issue>();
         var axis = ElementAxes.Build(Straight, street, e, warnings)!;
         Assert.Empty(axis.Segments.OfType<ArcSeg>());
         Assert.Contains(warnings, w => w.Contains("не помещается"));

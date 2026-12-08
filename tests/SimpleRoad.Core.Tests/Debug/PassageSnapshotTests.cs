@@ -83,9 +83,9 @@ public class PassageSnapshotTests
     }
 
     /// <summary>Как в AutoCAD: примыкания → улицы с устьями → проезды с обрезкой → заливки.</summary>
-    internal static (List<Fill> Fills, List<OutputCurve> Curves, List<string> Warnings) Build(Dictionary<string, JunctionRoad> roads)
+    internal static (List<Fill> Fills, List<OutputCurve> Curves, List<Issue> Warnings) Build(Dictionary<string, JunctionRoad> roads)
     {
-        var warnings = new List<string>();
+        var warnings = new List<Issue>();
         var adjoinings = Adjoinings.Generate(roads, new List<Junction>(), warnings);
         var fills = new List<Fill>();
         var curves = new List<OutputCurve>();

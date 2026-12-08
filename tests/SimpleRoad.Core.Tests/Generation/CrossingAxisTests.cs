@@ -79,11 +79,11 @@ public class CrossingAxisTests
             Near.Equal(0, shift.Dot(dir), 1e-6);
 
             // Ось по краю правят ручками: ровно назад на неё — полоса на месте; сдвинули на 2 м — полоса на 2 м.
-            Same(e.Cross!, ElementAxes.ApplyEdits(main, moved, new Dictionary<string, Path2> { [e.Id] = edge }, new List<string>())
+            Same(e.Cross!, ElementAxes.ApplyEdits(main, moved, new Dictionary<string, Path2> { [e.Id] = edge }, new List<Issue>())
                 .Elements.Single(x => x.Id == e.Id).Cross!);
             var along = dir.PerpLeft * 2;
             var dragged = new Path2(new Segment[] { new LineSeg(edge.Start + along, edge.End + along) });
-            var again = ElementAxes.ApplyEdits(main, moved, new Dictionary<string, Path2> { [e.Id] = dragged }, new List<string>());
+            var again = ElementAxes.ApplyEdits(main, moved, new Dictionary<string, Path2> { [e.Id] = dragged }, new List<Issue>());
             var rebuilt = ElementAxes.Build(main, again, again.Elements.Single(x => x.Id == e.Id))!;
             Assert.True(ElementAxes.Matches(dragged, rebuilt, 1e-6), $"{name}: ось {j} после правки построена не там");
         }

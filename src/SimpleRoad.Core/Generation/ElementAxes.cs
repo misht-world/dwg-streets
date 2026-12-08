@@ -20,11 +20,11 @@ public static class ElementAxes
     /// Ось элемента на плане; <c>null</c> — элемент за пределами основной оси. Изломы с радиусом в профиле
     /// скругляются дугой (FILLET пользователя); не помещается — излом остаётся, предупреждение в <paramref name="warnings"/>.
     /// </summary>
-    public static Path2? Build(Path2 main, Street street, StreetElement element, ICollection<string>? warnings = null) =>
+    public static Path2? Build(Path2 main, Street street, StreetElement element, ICollection<Issue>? warnings = null) =>
         element.IsCross ? Crossings.Axis(main, street, element) : BuildRounded(main, street, element, warnings, null);
 
     /// <summary>Ось элемента; дуги скруглений (участки основной оси под ними) — в <paramref name="arcs"/>.</summary>
-    private static Path2? BuildRounded(Path2 main, Street street, StreetElement element, ICollection<string>? warnings, ICollection<(double From, double To)>? arcs)
+    private static Path2? BuildRounded(Path2 main, Street street, StreetElement element, ICollection<Issue>? warnings, ICollection<(double From, double To)>? arcs)
     {
         if (element.Profile.On(main.Length) is not { } span)
         {
@@ -72,7 +72,7 @@ public static class ElementAxes
     /// <see cref="OffsetProfile.SampleStep"/>), чтобы кромки и соседи шли по дуге. Участки основной оси под дугами — в
     /// <paramref name="arcs"/> (там не действует правило скругления шаблона).
     /// </summary>
-    public static Street Rounded(Path2 main, Street street, ICollection<string> warnings, ICollection<(double From, double To)>? arcs = null)
+    public static Street Rounded(Path2 main, Street street, ICollection<Issue> warnings, ICollection<(double From, double To)>? arcs = null)
     {
         var result = street;
         foreach (var e in street.Elements.Where(e => CanRound(e) && e.Profile.Points.Any(p => p.Radius > Tolerance.Eps)))
@@ -337,7 +337,7 @@ public static class ElementAxes
     /// Улица после правки осей элементов на чертеже: id элемента → ось. Ось, которую нельзя спроецировать
     /// на основную, не меняет профиль — в <paramref name="warnings"/> сообщение.
     /// </summary>
-    public static Street ApplyEdits(Path2 main, Street street, IReadOnlyDictionary<string, Path2> drawn, ICollection<string> warnings)
+    public static Street ApplyEdits(Path2 main, Street street, IReadOnlyDictionary<string, Path2> drawn, ICollection<Issue> warnings)
     {
         var result = street;
         foreach (var e in street.Elements)

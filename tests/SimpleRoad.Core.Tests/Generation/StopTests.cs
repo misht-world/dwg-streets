@@ -80,7 +80,7 @@ public class StopTests
                 : e).ToList(),
         };
         var drawn = ElementAxes.BuildAll(Straight, moved).Where(kv => kv.Key == pocket.Id).ToDictionary(kv => kv.Key, kv => kv.Value);
-        var warnings = new List<string>();
+        var warnings = new List<Issue>();
         var again = ElementAxes.ApplyEdits(Straight, street, drawn, warnings);
         Assert.Empty(warnings);
         var follow = again.Elements.Single(e => e.Id == platform.Id);
@@ -98,7 +98,7 @@ public class StopTests
         var (street, pocket, platform) = Placed();
         var axis = ElementAxes.Build(Straight, street, platform)!;
         var drawn = AxisEditFillTests.Polyline(axis.Start + new Vec2(-3, 0), axis.End + new Vec2(6, -0.4));
-        var warnings = new List<string>();
+        var warnings = new List<Issue>();
         var again = ElementAxes.ApplyEdits(Straight, street, new Dictionary<string, Path2> { [platform.Id] = drawn }, warnings);
         Assert.Empty(warnings);
         var edited = again.Elements.Single(e => e.Id == platform.Id);

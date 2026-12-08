@@ -77,7 +77,7 @@ public class AttachedTests
         Assert.Equal((50.0, 100.0), (pocket.Profile.Points[0].S, pocket.Profile.Points[3].S));
         street = With(street, pocket);
         var cs = CrossSection.Build(street, 200);
-        Assert.Contains("Велодорожка R1 ближе 0.75", Assert.Single(cs.Warnings)); // газона осталось 0,25 м
+        Assert.Contains("Велодорожка R1 ближе 0.75", Assert.Single(cs.Warnings).Message); // газона осталось 0,25 м
         Near.Equal(-14.5, Of(cs, Side.Right, "R2").InnerOffset.At(80));
         var green = cs.Right.Single(s => s.Type == ElementType.Green && s.Width.At(80) > 0);
         Near.Equal(3 - 2.75, green.Width.At(80));
@@ -195,7 +195,7 @@ public class AttachedTests
         street = With(street, Pocket().Create(street, Side.Right, main.Length, 90) with { Justification = justification });
         street = With(street, Pocket().Create(street, Side.Left, main.Length, 150));
         var drawn = ElementAxes.BuildAll(main, street);
-        var warnings = new System.Collections.Generic.List<string>();
+        var warnings = new System.Collections.Generic.List<Issue>();
         var again = ElementAxes.ApplyEdits(main, street, drawn, warnings);
         Assert.Empty(warnings);
         foreach (var e in street.Elements)
@@ -236,7 +236,7 @@ public class AttachedTests
         street = With(street, lane);
         var g = RoadGenerator.Generate(Straight, street);
         Assert.Contains(g.Curves, c => c.Role == RoadGenerator.Roles.Edge && System.Math.Abs(c.Path.PointAt(c.Path.Length / 2).Y + 12.5) < 1e-6);
-        Assert.All(g.Warnings, w => Assert.Contains("Велодорожка: излом", w)); // уступ велодорожки не скруглить — честно
+        Assert.All(g.Warnings, w => Assert.Contains("Велодорожка: излом", w.Message)); // уступ велодорожки не скруглить — честно
     }
 
     [Fact]

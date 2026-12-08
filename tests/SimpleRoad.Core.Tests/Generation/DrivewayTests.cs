@@ -74,14 +74,14 @@ public class DrivewayTests
 
         // Ось сдвинули вдоль улицы на 10 м и повернули концом по ходу оси: 45°.
         var drawn = new Path2(new Segment[] { new LineSeg(new Vec2(110, -edge + 0.3), new Vec2(130, -edge - 20)) });
-        var moved = ElementAxes.ApplyEdits(Straight, street, new Dictionary<string, Path2> { [dw.Id] = drawn }, new List<string>())
+        var moved = ElementAxes.ApplyEdits(Straight, street, new Dictionary<string, Path2> { [dw.Id] = drawn }, new List<Issue>())
             .Elements.Single(e => e.Id == dw.Id).Cross!;
         Assert.Equal(110, moved.S, 6);
         Assert.Equal(45, moved.Angle, 6);
         Assert.Equal(Math.Sqrt(800), moved.Length, 6);
 
         // Ось внутрь улицы — элемент не меняется, сообщение.
-        var warnings = new List<string>();
+        var warnings = new List<Issue>();
         var inward = new Path2(new Segment[] { new LineSeg(new Vec2(100, -edge), new Vec2(100, 0)) });
         var same = ElementAxes.ApplyEdits(Straight, street, new Dictionary<string, Path2> { [dw.Id] = inward }, warnings);
         Assert.Equal(dw.Cross, same.Elements.Single(e => e.Id == dw.Id).Cross);
@@ -171,10 +171,10 @@ public class DrivewayTests
 
         // Граница сдвинута — длина по ней же.
         var moved = new Path2(new Segment[] { new LineSeg(new Vec2(50, -50), new Vec2(150, -50)) });
-        Assert.Equal(50 - edge, Crossings.FitToBoundary(Straight, withDw, dw, moved, new List<string>()).Cross!.Length, 6);
+        Assert.Equal(50 - edge, Crossings.FitToBoundary(Straight, withDw, dw, moved, new List<Issue>()).Cross!.Length, 6);
 
         // Граница не пересечена — длина прежняя, сообщение.
-        var warnings = new List<string>();
+        var warnings = new List<Issue>();
         var away = new Path2(new Segment[] { new LineSeg(new Vec2(300, -50), new Vec2(400, -50)) });
         Assert.Equal(dw.Cross.Length, Crossings.FitToBoundary(Straight, withDw, dw, away, warnings).Cross!.Length);
         Assert.Single(warnings);

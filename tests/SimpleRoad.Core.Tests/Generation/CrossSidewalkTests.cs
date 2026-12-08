@@ -112,7 +112,7 @@ public class CrossSidewalkTests
         Assert.True(e.IsCross);
         var axis = ElementAxes.Build(Straight, with, e)!;
         Assert.True(Near(new Vec2(100, -20), axis.Start) && Near(new Vec2(100, 20), axis.End));
-        var again = ElementAxes.ApplyEdits(Straight, with, new Dictionary<string, Path2> { [e.Id] = axis }, new List<string>());
+        var again = ElementAxes.ApplyEdits(Straight, with, new Dictionary<string, Path2> { [e.Id] = axis }, new List<Issue>());
         Assert.Equal(e.Cross, again.Elements.Single(x => x.Id == e.Id).Cross);
 
         var json = StreetSerializer.Deserialize(StreetSerializer.Serialize(with)).Elements.Single(x => x.Id == e.Id);

@@ -160,7 +160,7 @@ public static class CrossSidewalks
     /// Поперечные тротуары и велопереезды улицы на плане. Покрытие полосы (вне пунктира) — в <paramref name="strips"/>,
     /// невидимые торцы полосы на территории — в <paramref name="closures"/>.
     /// </summary>
-    internal static void Apply(Path2 main, Street street, CrossSection cs, List<RoadGenerator.Line> lines, List<OutputCurve> output, List<string> warnings, List<Strip>? strips = null, MarkingStyle? marking = null, List<Path2>? closures = null)
+    internal static void Apply(Path2 main, Street street, CrossSection cs, List<RoadGenerator.Line> lines, List<OutputCurve> output, List<Issue> warnings, List<Strip>? strips = null, MarkingStyle? marking = null, List<Path2>? closures = null)
     {
         // Полосы улицы (для соседства: переход вплотную к велопереезду — общая кромка одна, сопряжения не залезают).
         var bands = new List<Band>();

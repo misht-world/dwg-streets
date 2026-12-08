@@ -31,7 +31,7 @@ public class AxisEditFillTests
 
     internal static Street Edited(Path2 main, Street street, string id, Path2 drawn)
     {
-        var warnings = new List<string>();
+        var warnings = new List<Issue>();
         var edited = ElementAxes.ApplyEdits(main, street, new Dictionary<string, Path2> { [id] = drawn }, warnings);
         Assert.Empty(warnings);
         return edited;

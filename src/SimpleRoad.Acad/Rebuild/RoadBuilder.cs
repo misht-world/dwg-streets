@@ -12,7 +12,7 @@ using SimpleRoad.Core.Serialization;
 namespace SimpleRoad.Acad.Rebuild;
 
 /// <summary>Результат перестроения одной дороги; <see cref="ForJunctions"/> — её линии для заливок узлов.</summary>
-internal sealed record BuildResult(Street Street, IReadOnlyList<string> Warnings, bool IsCopy, FillRoad? ForJunctions = null);
+internal sealed record BuildResult(Street Street, IReadOnlyList<Issue> Warnings, bool IsCopy, FillRoad? ForJunctions = null);
 
 /// <summary>
 /// Перестроение дороги: геометрия из Core (с обрезкой узлами) → содержимое анонимного блока (одна вставка на дорогу).
@@ -57,7 +57,7 @@ internal static class RoadBuilder
         };
 
         var path = GeometryConvert.ToPath2(axis);
-        var warnings = new List<string>();
+        var warnings = new List<Issue>();
         var parcels = Parcels(tr, axis, path, ref road, warnings);
         road = ElementAxisWriter.Sync(tr, axis, path, road, previous, config, warnings);
         var own = junctions?.ToList() ?? new List<JunctionGeometry>();
@@ -80,7 +80,7 @@ internal static class RoadBuilder
 
     /// <summary>Заливки улицы; сбой — предупреждение, улица строится без заливок.</summary>
     private static List<Fill>? Fills(
-        string id, Path2 path, RoadGeometry geometry, IReadOnlyList<OutputCurve> curves, List<JunctionGeometry> junctions, IReadOnlyList<AdjoiningGeometry> ends, List<string> warnings)
+        string id, Path2 path, RoadGeometry geometry, IReadOnlyList<OutputCurve> curves, List<JunctionGeometry> junctions, IReadOnlyList<AdjoiningGeometry> ends, List<Issue> warnings)
     {
         try
         {
@@ -97,7 +97,7 @@ internal static class RoadBuilder
     /// Границы участков для въездов (handle → путь); въезды дотягиваются до них. Граница стёрта или не полилиния —
     /// снимается с въезда (длина остаётся последней), сообщение.
     /// </summary>
-    private static Dictionary<string, Path2> Parcels(Transaction tr, Polyline axis, Path2 path, ref Street road, ICollection<string> warnings)
+    private static Dictionary<string, Path2> Parcels(Transaction tr, Polyline axis, Path2 path, ref Street road, ICollection<Issue> warnings)
     {
         var result = new Dictionary<string, Path2>(StringComparer.Ordinal);
         var elements = new List<StreetElement>();

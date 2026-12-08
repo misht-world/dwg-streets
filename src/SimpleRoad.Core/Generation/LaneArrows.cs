@@ -99,7 +99,7 @@ public static class LaneArrows
             return Array.Empty<LaneArrow>();
         }
 
-        cs ??= CrossSection.Build(ElementAxes.Rounded(main, street, new List<string>()), main.Length);
+        cs ??= CrossSection.Build(ElementAxes.Rounded(main, street, new List<Issue>()), main.Length);
         var lanes = cs.Left.Concat(cs.Right).Where(x => x.Type == ElementType.Carriageway && !IsPocket(street, x)).ToList();
         var bikes = cs.Left.Concat(cs.Right).Where(x => x.Type == ElementType.Bike).ToList();
         var crossed = lanes.Concat(bikes).ToList();
@@ -209,7 +209,7 @@ public static class LaneArrows
     }
 
     /// <summary>Стрелки всех линий улицы на плане (слой разметки).</summary>
-    internal static void Apply(Path2 main, Street street, CrossSection cs, IReadOnlyList<JunctionArms>? junctions, List<OutputCurve> output, List<string> warnings, MarkingStyle style)
+    internal static void Apply(Path2 main, Street street, CrossSection cs, IReadOnlyList<JunctionArms>? junctions, List<OutputCurve> output, List<Issue> warnings, MarkingStyle style)
     {
         foreach (var e in street.Elements.Where(x => x.Attach == AttachKind.Arrows))
         {

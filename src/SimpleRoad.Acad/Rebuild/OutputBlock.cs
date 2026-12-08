@@ -22,7 +22,7 @@ internal static class OutputBlock
     /// </summary>
     public static string Write(
         Transaction tr, Database db, ObjectId spaceId, string? handle, IEnumerable<OutputCurve> curves, double elevation, LayerConfig config,
-        string? axisHandle = null, IEnumerable<Fill>? fills = null, ICollection<string>? warnings = null)
+        string? axisHandle = null, IEnumerable<Fill>? fills = null, ICollection<Issue>? warnings = null)
     {
         var (layers, roadLayer) = LayerManager.Ensure(tr, db, config);
         var reference = Find(tr, db, handle);

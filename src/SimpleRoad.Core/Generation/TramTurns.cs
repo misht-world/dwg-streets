@@ -63,7 +63,7 @@ public static class TramTurns
     }
 
     /// <summary>Повороты узла: линии (слой трамвая), дуги для ручек, обрезка путей улиц, которые в узле кончаются.</summary>
-    internal static List<TramTurnArc> Apply(Junction junction, IReadOnlyList<TrackRay> rays, IReadOnlyDictionary<string, RoadTrim> trims, List<OutputCurve> curves, List<string> warnings)
+    internal static List<TramTurnArc> Apply(Junction junction, IReadOnlyList<TrackRay> rays, IReadOnlyDictionary<string, RoadTrim> trims, List<OutputCurve> curves, List<Issue> warnings)
     {
         var arcs = new List<TramTurnArc>();
         var built = new List<(ArcSeg Arc, TrackRay A, double UA, TrackRay B, double UB)>();

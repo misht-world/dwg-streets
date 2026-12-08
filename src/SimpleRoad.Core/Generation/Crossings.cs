@@ -184,7 +184,7 @@ public static class Crossings
     }
 
     /// <summary>Въезд, дотянутый до границы; не пересекает — без изменений, сообщение в <paramref name="warnings"/>.</summary>
-    public static StreetElement FitToBoundary(Path2 main, Street street, StreetElement e, Path2 boundary, ICollection<string> warnings)
+    public static StreetElement FitToBoundary(Path2 main, Street street, StreetElement e, Path2 boundary, ICollection<Issue> warnings)
     {
         if (e.Cross is not { } c)
         {
@@ -214,7 +214,7 @@ public static class Crossings
         CrossSection cs,
         List<RoadGenerator.Line> lines,
         List<OutputCurve> output,
-        List<string> warnings,
+        List<Issue> warnings,
         IReadOnlyDictionary<string, Path2>? boundaries,
         List<Strip>? strips = null,
         List<Path2>? closures = null)

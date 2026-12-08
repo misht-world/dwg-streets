@@ -47,11 +47,11 @@ public static class RoadGenerator
     public static RoadGeometry Generate(Path2 axis, Street road, IReadOnlyDictionary<string, Path2>? parcels = null, MarkingStyle? marking = null, IReadOnlyList<JunctionArms>? junctions = null, IReadOnlyList<AdjoiningGeometry>? mouths = null)
     {
         // Явные дуги на осях элементов (FILLET) — до поперечника: кромки и соседи идут по дуге.
-        var arcWarnings = new List<string>();
+        var arcWarnings = new List<Issue>();
         var arcs = new List<(double From, double To)>();
         road = ElementAxes.Rounded(axis, road, arcWarnings, arcs);
         var cs = CrossSection.Build(road, axis.Length);
-        var warnings = new List<string>(cs.Warnings.Concat(arcWarnings));
+        var warnings = new List<Issue>(cs.Warnings.Concat(arcWarnings));
         var builder = new CurveBuilder(axis, warnings);
 
         var xs = new[] { 0.0, axis.Length }
@@ -500,9 +500,9 @@ public static class RoadGenerator
     internal sealed class CurveBuilder
     {
         private readonly Path2 _axis;
-        private readonly List<string> _warnings;
+        private readonly List<Issue> _warnings;
 
-        public CurveBuilder(Path2 axis, List<string> warnings)
+        public CurveBuilder(Path2 axis, List<Issue> warnings)
         {
             _axis = axis;
             _warnings = warnings;
