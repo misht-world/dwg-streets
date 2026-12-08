@@ -74,7 +74,8 @@ internal static class OutputBlock
             }
         }
 
-        foreach (var curve in curves)
+        // Порядок вывода — по важности слоя: совпадающие линии не закрывают кромку проезжей части.
+        foreach (var curve in OutputLayers.InDrawOrder(curves))
         {
             var polyline = ToPolyline(curve.Path, elevation);
             polyline.LayerId = layers[curve.Layer];

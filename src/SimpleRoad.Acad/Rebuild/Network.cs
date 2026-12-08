@@ -161,12 +161,16 @@ internal static class Network
         }
 
         var forJunctions = results.Where(r => r.ForJunctions is not null && !r.IsCopy).ToDictionary(r => r.Street.Id, r => r.ForJunctions!);
+        var junctionBlocks = new List<string>();
         foreach (var j in affected)
         {
-            BuildJunction(tr, db, ed, config, j, Geometry(j), index, forJunctions);
+            if (BuildJunction(tr, db, ed, config, j, Geometry(j), index, forJunctions) is { } block)
+            {
+                junctionBlocks.Add(block);
+            }
         }
 
-        AxesOnTop(tr, list.Select(t => t.Axis), results);
+        AxesOnTop(tr, db, junctionBlocks, list.Select(t => t.Axis), results);
         return results;
     }
 
@@ -297,8 +301,10 @@ internal static class Network
         return result;
     }
 
-    /// <summary>Оси улиц и элементов — поверх планов (заливки их не закрывают).</summary>
-    private static void AxesOnTop(Transaction tr, IEnumerable<Polyline> axes, List<BuildResult> results)
+    /// <summary>
+    /// Планы узлов — поверх планов улиц (заливки улиц не закрывают кромки углов), оси улиц и элементов — поверх всего.
+    /// </summary>
+    private static void AxesOnTop(Transaction tr, Database db, IEnumerable<string> junctionBlocks, IEnumerable<Polyline> axes, List<BuildResult> results)
     {
         var bySpace = new Dictionary<ObjectId, ObjectIdCollection>();
         void Add(ObjectId id)
@@ -319,6 +325,11 @@ internal static class Network
             ids.Add(id);
         }
 
+        foreach (var handle in junctionBlocks)
+        {
+            Add(Handles.Find(db, handle));
+        }
+
         foreach (var axis in axes.Where(a => !a.IsErased))
         {
             Add(axis.ObjectId);
@@ -337,7 +348,8 @@ internal static class Network
         }
     }
 
-    private static void BuildJunction(
+    /// <summary>Строит план узла; возвращает handle вставки (узел без улиц — <c>null</c>, план удалён).</summary>
+    private static string? BuildJunction(
         Transaction tr, Database db, Editor ed, LayerConfig config, Junction junction, JunctionGeometry geometry, Dictionary<string, RoadEntry> index,
         IReadOnlyDictionary<string, FillRoad> roads)
     {
@@ -345,7 +357,7 @@ internal static class Network
         if (first is null)
         {
             OutputBlock.Remove(tr, db, junction.OutputBlockHandle);
-            return;
+            return null;
         }
 
         var warnings = new List<Issue>();
@@ -375,6 +387,8 @@ internal static class Network
         {
             ed.WriteMessage($"\nSimple Road: {Describe(junction, index)}: {w}");
         }
+
+        return handle;
     }
 
     /// <summary>«Узел ул. А × ул. Б» для сообщений.</summary>

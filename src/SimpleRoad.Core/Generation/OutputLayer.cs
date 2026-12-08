@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using SimpleRoad.Core.Model;
 
 namespace SimpleRoad.Core.Generation;
@@ -59,4 +61,28 @@ public static class OutputLayers
         ElementType.Green => 1,
         _ => 0,
     };
+
+    /// <summary>
+    /// Порядок вывода линий в блоке (снизу вверх): совпадающая граница видна на слое важнее — кромка проезжей части
+    /// не прячется под линией газона, если газон между ней и велодорожкой почти нулевой. Маркеры проверок — сверху.
+    /// </summary>
+    public static int DrawRank(OutputLayer layer) => layer switch
+    {
+        OutputLayer.Green => 0,
+        OutputLayer.Median => 1,
+        OutputLayer.Tram => 2,
+        OutputLayer.Sidewalk => 3,
+        OutputLayer.Bike => 4,
+        OutputLayer.Crossing => 5,
+        OutputLayer.Stop => 6,
+        OutputLayer.Lane or OutputLayer.LaneBus => 7,
+        OutputLayer.Marking => 8,
+        OutputLayer.Driveway or OutputLayer.DrivewayCurb => 9,
+        OutputLayer.Carriageway => 10,
+        OutputLayer.Check => 11,
+        _ => 5,
+    };
+
+    /// <summary>Линии в порядке вывода (<see cref="DrawRank"/>); внутри слоя — исходный порядок.</summary>
+    public static IEnumerable<OutputCurve> InDrawOrder(IEnumerable<OutputCurve> curves) => curves.OrderBy(c => DrawRank(c.Layer));
 }
