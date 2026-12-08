@@ -312,6 +312,14 @@ public static class JunctionGenerator
                 b.Trim.On(sideB).CurbT = curbB;
                 CheckConstant(a, sideA, levelsA, curbA, label, warnings);
                 CheckConstant(b, sideB, levelsB, curbB, label, warnings);
+
+                // Подстраховка (этап 6б): дуга бортового камня — заданного радиуса.
+                if (Math.Abs(f.Arc.Radius - r) > BuildChecks.WidthTolerance)
+                {
+                    warnings.Add(Issue.Near(
+                        string.Format(CultureInfo.InvariantCulture, "{0}: радиус бортового камня {1:0.###} м вместо {2:0.###} м — сбой построения.", label, f.Arc.Radius, r),
+                        f.Arc.PointAt(f.Arc.Length / 2)));
+                }
             }
 
             a.Trim.On(sideA).Add(Math.Abs(la.Offset), f.TA);

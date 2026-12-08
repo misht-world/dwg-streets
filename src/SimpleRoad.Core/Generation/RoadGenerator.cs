@@ -82,7 +82,8 @@ public static class RoadGenerator
 
         var extra = new List<OutputCurve>(Caps(axis, road, cs, warnings));
         var bends = Roundings.BikeCorners(axis, lines, warnings, arcs);
-        Roundings.SideRoadCorners(axis, lines, SideRoadEnds(road, axis.Length), warnings);
+        var sideRoadEnds = SideRoadEnds(road, axis.Length);
+        Roundings.SideRoadCorners(axis, lines, sideRoadEnds, warnings);
         Roundings.AlongBike(lines, bends, warnings);
         Roundings.WedgeNoses(lines, extra);
         var surfaces = new List<Strip>();
@@ -95,6 +96,10 @@ public static class RoadGenerator
 
         var curves = lines.SelectMany(l => l.Parts().Select(p => new OutputCurve(p, l.Layer, l.Role))).ToList();
         curves.AddRange(extra);
+        // Подстраховка (этап 6б): радиусы оси не меньше минимального шаблона, построенные ширины не меньше заданных.
+        warnings.AddRange(BuildChecks.AxisRadii(axis, road.Template));
+        warnings.AddRange(BuildChecks.Widths(axis, cs, curves, surfaces.Select(x => x.Contour).Concat(closures), arcs, bends,
+            sideRoadEnds.Select(e => (e.S, DesignRadii.SideRoadCorner))));
         return new RoadGeometry(Strips(cs, intervals, builder).Concat(surfaces).ToList(), curves, warnings) { Closures = closures };
     }
 

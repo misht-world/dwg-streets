@@ -10,6 +10,9 @@ namespace SimpleRoad.Core.Tests.Debug;
 /// <summary>Основные шаблоны (пользователь, 2026-12-08): МУОЗ 1–3 кл., МУРЗ, УЗЖЗ — по 60 м, ось слева направо.</summary>
 public class MainTemplatesSnapshotTests
 {
+    /// <summary>Поставляемый шаблон по id.</summary>
+    internal static RoadTemplate Load(string id) => TemplateLibrary.Load(Path.Combine(Snapshot.RepoRoot(), "data", "templates")).Find(id)!;
+
     [Fact]
     public void MainTemplates()
     {
