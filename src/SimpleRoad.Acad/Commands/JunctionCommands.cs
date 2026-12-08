@@ -27,6 +27,39 @@ public sealed class JunctionCommands
     /// <summary>Как далеко от точки узла можно указать узел при правке, м.</summary>
     private const double PickDistance = 50;
 
+    /// <summary>
+    /// SR_AUTOJUNCTION — включить / выключить автоматические перекрёстки чертежа. Включили — все улицы перестраиваются
+    /// (узлы появляются на пересечениях); выключили — имеющиеся узлы остаются как есть, новые не появляются.
+    /// </summary>
+    [CommandMethod("SIMPLEROAD", "SR_AUTOJUNCTION", CommandFlags.Modal)]
+    public void AutoJunction()
+    {
+        var doc = AcApp.DocumentManager.MdiActiveDocument;
+        if (doc is null)
+        {
+            return;
+        }
+
+        bool enabled;
+        using (var tr = doc.Database.TransactionManager.StartTransaction())
+        {
+            var settings = AutoJunctionStore.Read(tr, doc.Database);
+            enabled = !settings.Enabled;
+            AutoJunctionStore.Write(tr, doc.Database, settings with { Enabled = enabled });
+            tr.Commit();
+        }
+
+        if (enabled)
+        {
+            RoadService.Rebuild(doc, RoadService.AllAxes(doc.Database));
+            doc.Editor.WriteMessage("\nАвтоматические перекрёстки включены: узлы — на пересечениях осей улиц.");
+        }
+        else
+        {
+            doc.Editor.WriteMessage("\nАвтоматические перекрёстки выключены: имеющиеся узлы остаются, новые не появляются.");
+        }
+    }
+
     [CommandMethod("SIMPLEROAD", "SR_JUNCTION", CommandFlags.Modal)]
     public void Junction()
     {
@@ -371,9 +404,19 @@ public sealed class JunctionCommands
         using var tr = doc.Database.TransactionManager.StartTransaction();
         OutputBlock.Remove(tr, doc.Database, junction.OutputBlockHandle);
         JunctionStorage.Remove(tr, doc.Database, junction.Id);
+
+        // Удалённый узел автоматически не вернётся (вернуть — SR_JUNCTION).
+        var auto = AutoJunctionStore.Read(tr, doc.Database);
+        if (auto.Enabled)
+        {
+            AutoJunctionStore.Write(tr, doc.Database, auto with { Suppressed = auto.Suppressed.Append(new SuppressedJunction(junction.RoadIds, junction.Point)).ToList() });
+        }
+
         Network.RebuildJunction(tr, doc.Database, ed, config, junction);
         tr.Commit();
-        ed.WriteMessage("\nУзел удалён, улицы перестроены без него.");
+        ed.WriteMessage(auto.Enabled
+            ? "\nУзел удалён, улицы перестроены без него. Автоматически здесь он не появится (вернуть — SR_JUNCTION)."
+            : "\nУзел удалён, улицы перестроены без него.");
     }
 
     private static Junction? PickJunction(Document doc, string message)

@@ -60,6 +60,9 @@ internal static class Network
             }
         }
 
+        // Автоматические перекрёстки — до примыканий (узел на конце проезда важнее): по всем осям улиц без проездов.
+        var touched = AutoJunctionsSync(tr, db, index, junctions);
+
         var roads = index.ToDictionary(p => p.Key, p => new JunctionRoad(p.Value.Path, p.Value.Street));
         // Примыкания; их проблемы — в блок проезда (маркер и сообщение вместе с ним).
         var adjoinings = new List<AdjoiningGeometry>();
@@ -100,6 +103,12 @@ internal static class Network
         }
 
         foreach (var rid in own.Where(index.ContainsKey).SelectMany(rid => index[rid].Street.Joined).ToList())
+        {
+            Add(rid);
+        }
+
+        // Улицы появившихся, сдвинутых и исчезнувших автоматических узлов.
+        foreach (var rid in touched)
         {
             Add(rid);
         }
@@ -160,6 +169,49 @@ internal static class Network
         AxesOnTop(tr, list.Select(t => t.Axis), results);
         return results;
     }
+
+    /// <summary>
+    /// Автоматические перекрёстки (если включены): сверка узлов с осями всех улиц, запись изменений в чертёж,
+    /// <paramref name="junctions"/> — уже с ними. Возвращает id улиц изменившихся узлов (их надо перестроить).
+    /// </summary>
+    private static HashSet<string> AutoJunctionsSync(Transaction tr, Database db, Dictionary<string, RoadEntry> index, List<Junction> junctions)
+    {
+        var touched = new HashSet<string>();
+        var settings = AutoJunctionStore.Read(tr, db);
+        if (!settings.Enabled)
+        {
+            return touched;
+        }
+
+        var axes = index.Where(p => !p.Value.Street.IsPassage).ToDictionary(p => p.Key, p => p.Value.Path);
+        var changes = AutoJunctions.Sync(axes, junctions, settings.Suppressed, Commands.Prompts.LastOr("junction.radius", DefaultCornerRadius), () => Guid.NewGuid().ToString("D"));
+        foreach (var j in changes.Added.Concat(changes.Updated))
+        {
+            junctions.RemoveAll(x => x.Id == j.Id);
+            junctions.Add(j);
+            JunctionStorage.Write(tr, db, j);
+            touched.UnionWith(j.RoadIds);
+        }
+
+        foreach (var j in changes.Removed)
+        {
+            junctions.RemoveAll(x => x.Id == j.Id);
+            OutputBlock.Remove(tr, db, j.OutputBlockHandle);
+            JunctionStorage.Remove(tr, db, j.Id);
+            touched.UnionWith(j.RoadIds);
+        }
+
+        if (changes.Suppressed.Count != settings.Suppressed.Count
+            || changes.Suppressed.Zip(settings.Suppressed, (x, y) => x.Point == y.Point && x.RoadIds.SequenceEqual(y.RoadIds)).Any(same => !same))
+        {
+            AutoJunctionStore.Write(tr, db, settings with { Suppressed = changes.Suppressed });
+        }
+
+        return touched;
+    }
+
+    /// <summary>Радиус сопряжения нового автоматического узла, пока в SR_JUNCTION ничего не вводили (SPEC §4), м.</summary>
+    private const double DefaultCornerRadius = 12;
 
     /// <summary>Перестраивает узлы, в которые входили дороги <paramref name="roadIds"/> (например, стёртые), и их остальные дороги.</summary>
     public static void RebuildAround(Transaction tr, Database db, Editor ed, LayerConfig config, ICollection<string> roadIds)

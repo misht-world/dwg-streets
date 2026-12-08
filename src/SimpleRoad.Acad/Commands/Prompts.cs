@@ -12,6 +12,9 @@ internal static class Prompts
 {
     private static readonly Dictionary<string, double> Last = new();
 
+    /// <summary>Последнее введённое в этом сеансе значение по ключу или <paramref name="fallback"/>.</summary>
+    public static double LastOr(string key, double fallback) => Last.TryGetValue(key, out var v) ? v : fallback;
+
     /// <summary>Число; <paramref name="fallback"/> — подсказка из данных чертежа (например, ширина полосы шаблона).</summary>
     public static double? Number(Editor ed, string message, string key, double? fallback = null, bool allowZero = true)
     {

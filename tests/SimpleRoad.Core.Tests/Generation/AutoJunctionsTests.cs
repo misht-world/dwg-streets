@@ -136,4 +136,16 @@ public class AutoJunctionsTests
         Assert.DoesNotContain("auto", old);
         Assert.False(JunctionSerializer.Deserialize(old).IsAuto);
     }
+
+    [Fact]
+    public void SettingsRoundTrip()
+    {
+        var settings = new AutoJunctionSettings(false, new[] { new SuppressedJunction(new[] { "a", "b" }, new Vec2(1.5, -2)) });
+        var back = AutoJunctionSerializer.Deserialize(AutoJunctionSerializer.Serialize(settings));
+        Assert.False(back.Enabled);
+        var g = Assert.Single(back.Suppressed);
+        Assert.Equal(new[] { "a", "b" }, g.RoadIds);
+        Assert.Equal(new Vec2(1.5, -2), g.Point);
+        Assert.True(AutoJunctionSettings.Default.Enabled);
+    }
 }
