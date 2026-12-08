@@ -29,9 +29,16 @@ public static class CommandIcons
         ["SR_REBUILD"] = RebuildIcon,
         ["SR_AXES"] = AxesIcon,
         ["SR_ADD"] = AddIcon,
-        ["SR_CROSS"] = CrossIcon,
+        ["SR_LANE"] = AddIcon,
+        ["SR_STOP"] = StopIcon,
+        ["SR_CROSSING"] = CrossingIcon,
+        ["SR_ARROWS"] = ArrowsIcon,
+        ["SR_DRIVEWAY"] = CrossIcon,
         ["SR_RADII"] = AxisIcon,
         ["SR_JUNCTION"] = JunctionIcon,
+        ["SR_AUTOJUNCTION"] = AutoJunctionIcon,
+        ["SR_CHECK"] = CheckIcon,
+        ["SR_CHECKCLEAR"] = CheckClearIcon,
     };
 
     /// <summary>Команды, для которых есть значок.</summary>
@@ -109,6 +116,49 @@ public static class CommandIcons
         Fill(Road, "M 0,10 L 6,10 A 4,4 0 0 0 10,6 L 10,0 L 22,0 L 22,6 A 4,4 0 0 0 26,10 L 32,10 L 32,22 L 26,22 A 4,4 0 0 0 22,26 L 22,32 L 10,32 L 10,26 A 4,4 0 0 0 6,22 L 0,22 Z"),
         Stroke(RoadDark, 1.5, "M 0,10 L 6,10 A 4,4 0 0 0 10,6 L 10,0 M 22,0 L 22,6 A 4,4 0 0 0 26,10 L 32,10 M 32,22 L 26,22 A 4,4 0 0 0 22,26 L 22,32 M 10,32 L 10,26 A 4,4 0 0 0 6,22 L 0,22"),
         Stroke(White, 1.2, "M 0,16 L 8,16 M 24,16 L 32,16 M 16,0 L 16,8 M 16,24 L 16,32", dashed: true));
+
+    /// <summary>Остановка: карман у кромки, площадка за ним, знак остановки.</summary>
+    private static DrawingGroup StopIcon() => Group(
+        Fill(Road, "M 0,4 L 32,4 L 32,14 L 0,14 Z"),
+        Fill(RoadLight, "M 2,14 L 8,19 L 24,19 L 30,14 Z"),
+        Fill(Walk, "M 0,24 L 32,24 L 32,28 L 0,28 Z"),
+        Fill(Blue, "M 8,19 L 24,19 L 24,23 L 8,23 Z"),
+        Stroke(RoadDark, 1.2, "M 0,14 L 2,14 L 8,19 L 24,19 L 30,14 L 32,14"),
+        Stroke(White, 1.2, "M 1,9 L 31,9", dashed: true),
+        Fill(Orange, Circle(16, 9, 4)),
+        Fill(White, "M 14.5,6.5 L 17.5,6.5 L 17.5,11.5 L 14.5,11.5 Z"));
+
+    /// <summary>Переход: зебра поперёк проезжей части, тротуары по краям.</summary>
+    private static DrawingGroup CrossingIcon() => Group(
+        Fill(Walk, "M 0,3 L 32,3 L 32,7 L 0,7 Z M 0,25 L 32,25 L 32,29 L 0,29 Z"),
+        Fill(Road, "M 0,7 L 32,7 L 32,25 L 0,25 Z"),
+        Fill(White, "M 10,9 L 22,9 L 22,11 L 10,11 Z M 10,13 L 22,13 L 22,15 L 10,15 Z M 10,17 L 22,17 L 22,19 L 10,19 Z M 10,21 L 22,21 L 22,23 L 10,23 Z"),
+        Stroke(RoadDark, 1.2, "M 0,7 L 32,7 M 0,25 L 32,25"));
+
+    /// <summary>Стрелки манёвров: прямо и направо на полосе.</summary>
+    private static DrawingGroup ArrowsIcon() => Group(
+        Fill(Road, "M 0,2 L 32,2 L 32,30 L 0,30 Z"),
+        Stroke(White, 1.2, "M 16,2 L 16,30", dashed: true),
+        Stroke(White, 2, "M 8,28 L 8,10 M 24,28 L 24,16 Q 24,12 28,12"),
+        Fill(White, "M 4,11 L 8,4 L 12,11 Z M 27,8 L 31,12 L 27,16 Z"));
+
+    /// <summary>Автоматические перекрёстки: узел и искра.</summary>
+    private static DrawingGroup AutoJunctionIcon() => Group(
+        Fill(Road, "M 0,10 L 10,10 L 10,0 L 22,0 L 22,10 L 32,10 L 32,22 L 22,22 L 22,32 L 10,32 L 10,22 L 0,22 Z"),
+        Stroke(White, 1.2, "M 0,16 L 8,16 M 24,16 L 32,16 M 16,0 L 16,8 M 16,24 L 16,32", dashed: true),
+        Fill(Orange, Circle(23, 23, 8)),
+        Fill(White, "M 24,16.5 L 19,24 L 23,24 L 22,29.5 L 27,22 L 23,22 Z"));
+
+    /// <summary>Проверить: галочка в круге.</summary>
+    private static DrawingGroup CheckIcon() => Group(
+        Fill(Green, Circle(16, 16, 13)),
+        Stroke(White, 3.5, "M 9,16.5 L 14,21.5 L 23.5,11"));
+
+    /// <summary>Скрыть маркеры: маркер «!» перечёркнут.</summary>
+    private static DrawingGroup CheckClearIcon() => Group(
+        Stroke(Orange, 2.5, Circle(16, 16, 11)),
+        Fill(Orange, "M 14.5,9 L 17.5,9 L 17,19 L 15,19 Z " + Circle(16, 22.5, 1.7)),
+        Stroke(Red, 3, "M 5,27 L 27,5"));
 
     // ---------------- помощники ----------------
 

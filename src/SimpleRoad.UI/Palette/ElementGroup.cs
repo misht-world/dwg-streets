@@ -1,23 +1,18 @@
 using System.Collections.Generic;
+using System.Linq;
 using SimpleRoad.Core.Model;
 using SimpleRoad.UI.Mvvm;
 
 namespace SimpleRoad.UI.Palette;
 
-/// <summary>Группа плиток «Добавить»: вдоль улицы, поперёк, разметка, трамвай (docs/palette-plan.md, П2).</summary>
+/// <summary>Группа плиток «Добавить» — категории, как кнопки ленты (<see cref="ElementCategories"/>).</summary>
 public sealed record ElementGroup(string Name, IReadOnlyList<ElementTile> Tiles)
 {
     /// <summary>Группы по порядку показа.</summary>
-    public static readonly string[] Order = { "Вдоль улицы", "Поперёк", "Разметка", "Трамвай" };
+    public static readonly string[] Order = ElementCategories.Order.Select(ElementCategories.Title).ToArray();
 
     /// <summary>Группа плитки по виду элемента.</summary>
-    public static string Of(AttachKind kind) => kind switch
-    {
-        AttachKind.CrossSidewalk or AttachKind.BikeCrossing or AttachKind.Driveway => "Поперёк",
-        AttachKind.Arrows => "Разметка",
-        AttachKind.TramPlatform => "Трамвай",
-        _ => "Вдоль улицы",
-    };
+    public static string Of(AttachKind kind) => ElementCategories.Title(ElementCategories.Of(kind));
 }
 
 /// <summary>

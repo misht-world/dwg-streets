@@ -27,5 +27,10 @@ public class CommandNamesTests
         Assert.NotEmpty(sent);
         Assert.Contains("SR_ADD", declared);
         Assert.All(sent.Concat(ribbon), name => Assert.Contains(name, declared));
+
+        // У каждой кнопки ленты — значок (без него AutoCAD показывает пустую кнопку).
+        var icons = File.ReadAllText(Path.Combine(Snapshot.RepoRoot(), "src", "SimpleRoad.UI", "Icons", "CommandIcons.cs"));
+        var drawn = Regex.Matches(icons, @"\[""(SR_\w+)""\] =").Select(m => m.Groups[1].Value).ToHashSet();
+        Assert.All(ribbon, name => Assert.Contains(name, drawn));
     }
 }

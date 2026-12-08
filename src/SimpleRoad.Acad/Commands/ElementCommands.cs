@@ -255,12 +255,30 @@ public sealed class ElementCommands
         PaletteCommands.ShowElement(target.Id, added);
     }
 
+    /// <summary>SR_LANE — доп. полоса, боковой проезд, полоса ОТ или карман.</summary>
+    [CommandMethod("SIMPLEROAD", "SR_LANE", CommandFlags.Modal)]
+    public void Lane() => AddOf(ElementCategory.Lanes);
+
+    /// <summary>SR_STOP — остановка (карман с площадкой), площадка или платформа трамвая.</summary>
+    [CommandMethod("SIMPLEROAD", "SR_STOP", CommandFlags.Modal)]
+    public void Stop() => AddOf(ElementCategory.Stops);
+
+    /// <summary>SR_CROSSING — поперечный тротуар (переход) или велопереезд.</summary>
+    [CommandMethod("SIMPLEROAD", "SR_CROSSING", CommandFlags.Modal)]
+    public void Crossing() => AddOf(ElementCategory.Crossings);
+
+    /// <summary>SR_ARROWS — стрелки манёвров.</summary>
+    [CommandMethod("SIMPLEROAD", "SR_ARROWS", CommandFlags.Modal)]
+    public void Arrows() => AddOf(ElementCategory.Arrows);
+
+    /// <summary>SR_DRIVEWAY — въезд с территории.</summary>
+    [CommandMethod("SIMPLEROAD", "SR_DRIVEWAY", CommandFlags.Modal)]
+    public void Driveway() => AddOf(ElementCategory.Driveways);
+
     /// <summary>
-    /// SR_CROSS — поперечный элемент (SPEC v2 §9): въезд, поперечный тротуар (переход) или велопереезд (вопрос, по
-    /// умолчанию — первый).
+    /// Элемент категории (кнопки ленты): шаблоны категории из data\elements; несколько — вопрос (по умолчанию — первый).
     /// </summary>
-    [CommandMethod("SIMPLEROAD", "SR_CROSS", CommandFlags.Modal)]
-    public void Cross()
+    private void AddOf(ElementCategory category)
     {
         var doc = AcApp.DocumentManager.MdiActiveDocument;
         if (doc is null)
@@ -270,10 +288,15 @@ public sealed class ElementCommands
 
         var ed = doc.Editor;
         var errors = new List<string>();
-        var templates = ElementTemplates.Load(errors).Where(t => t.Kind is AttachKind.Driveway or AttachKind.CrossSidewalk or AttachKind.BikeCrossing).ToList();
+        var templates = ElementTemplates.Load(errors).Where(t => ElementCategories.Of(t.Kind) == category).ToList();
+        foreach (var e in errors)
+        {
+            ed.WriteMessage("\nШаблон элемента не прочитан: " + e);
+        }
+
         if (templates.Count == 0)
         {
-            ed.WriteMessage("\nНет шаблонов въезда, поперечного тротуара и велопереезда (data\\elements).");
+            ed.WriteMessage($"\nНет шаблонов категории «{ElementCategories.Title(category)}» (data\\elements).");
             return;
         }
 
