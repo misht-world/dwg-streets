@@ -255,13 +255,15 @@ public static class CrossSidewalks
                             fitted = Widen(sides[k], t, toward, line.Path, h, away, size, room);
                         }
 
+                        // Сопряжение велопереезда проходит по соседнему переходу (пользователь, 2026-12-08); упирается только
+                        // в другой велопереезд. Сопряжение перехода — ни в какую соседнюю полосу.
+                        var blocking = bike ? others.Where(o => o.Bike).ToList() : others;
                         bool Collides((Path2 Path, double T, double H) x) =>
-                            others.Any(o => o.Contains(line.Path.PointAt(x.H), strict: false) || o.Contains(x.Path.PointAt(x.Path.Length / 2), strict: false));
+                            blocking.Any(o => o.Contains(line.Path.PointAt(x.H), strict: false) || o.Contains(x.Path.PointAt(x.Path.Length / 2), strict: false));
 
-                        // Вплотную соседний переход (велопереезд): полный размер упирается в него — фаска до соседа
-                        // (пользователь, 2026-12-08: у велопереезда рядом с переходом — тоже фаска).
+                        // Полный размер упирается в соседа — фаска до него.
                         if ((fitted is null || Collides(fitted.Value)) && room > Tolerance.Eps
-                            && GapAlong(line.Path, h, away, size, others) is var gap && gap >= MinGap)
+                            && GapAlong(line.Path, h, away, size, blocking) is var gap && gap >= MinGap)
                         {
                             fitted = bike
                                 ? Widen(sides[k], t, toward, line.Path, h, away, gap, room)
