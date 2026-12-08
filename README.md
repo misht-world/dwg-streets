@@ -21,7 +21,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1   # сборка bu
 ```
 
 `scripts\build-bundle.ps1` собирает `dist\SimpleRoad.bundle` и архив релиза `dist\SimpleRoad-v<версия>.zip`.
-Версия — в `Directory.Build.props` (`0.4.0-beta.2`; в манифест AutoCAD идёт числовая часть).
+Версия — в `Directory.Build.props` (`0.5.0-beta.1`; в манифест AutoCAD идёт числовая часть).
 
 ## Как запустить для проверки
 
@@ -29,7 +29,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1   # сборка bu
 2. В папке репозитория: `powershell -ExecutionPolicy Bypass -File scripts\install.ps1` — сборка и установка
    в `%APPDATA%\Autodesk\ApplicationPlugins\SimpleRoad.bundle` (автозагрузка, NETLOAD не нужен).
    Без исходников: распаковать `SimpleRoad-v<версия>.zip` и запустить `install.cmd`.
-3. Запустить AutoCAD, открыть чертёж в метрах. В командной строке — «Simple Road 0.4.0-beta.2 … загружен»,
+3. Запустить AutoCAD, открыть чертёж в метрах. В командной строке — «Simple Road 0.5.0-beta.1 … загружен»,
    на ленте — вкладка **SimpleRoad** (если её нет — `SR_MENU`).
 4. Начертить полилинию оси → `SR_RADII` (радиусы) → `SR_STREET` (улица по шаблону по умолчанию) → тянуть оси
    элементов (голубой пунктир). Другой шаблон — из библиотеки в палитре: щелчок по плитке → выбрать линии.
