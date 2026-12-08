@@ -12,8 +12,11 @@ public sealed record MarkingStyle(double ZebraStripe, double ZebraStep, double B
 {
     public static MarkingStyle Default { get; } = new(0.4, 1.0, 0.5, 0.5, 1.0);
 
-    /// <summary>Стрелка манёвра: длина от хвоста до острия прямой ветви, м (предложение 2026-12-07, не сверено).</summary>
-    public double ArrowLength { get; init; } = 5.0;
+    /// <summary>
+    /// Стрелка манёвра: длина от хвоста до острия прямой ветви, м (5 м — предложение 2026-12-07; короче на треть —
+    /// пользователь 2026-12-08; не сверено с нормами).
+    /// </summary>
+    public double ArrowLength { get; init; } = 3.3;
 
     /// <summary>Стрелка: ширина стержня, м.</summary>
     public double ArrowStem { get; init; } = 0.3;
@@ -25,7 +28,7 @@ public sealed record MarkingStyle(double ZebraStripe, double ZebraStep, double B
     public double ArrowHeadWidth { get; init; } = 1.0;
 
     /// <summary>
-    /// Стрелка на велодорожке — та же форма в этом масштабе (пользователь, 2026-12-07: «в половину»; длина 2,5 м,
+    /// Стрелка на велодорожке — та же форма в этом масштабе (пользователь, 2026-12-07: «в половину»; длина 1,65 м,
     /// наконечник 0,35 × 0,5 м).
     /// </summary>
     public double BikeArrowScale { get; init; } = 0.5;

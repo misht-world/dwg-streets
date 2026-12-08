@@ -32,7 +32,7 @@ public class LaneArrowsTests
         return (with, e.Id);
     }
 
-    private static readonly Maneuver[] Sets =
+    internal static readonly Maneuver[] Sets =
     {
         Maneuver.Straight, Maneuver.Left, Maneuver.Right, Maneuver.SlightLeft, Maneuver.SlightRight, Maneuver.UTurn,
         Maneuver.Straight | Maneuver.Left, Maneuver.Straight | Maneuver.Right, Maneuver.Left | Maneuver.UTurn,
@@ -196,7 +196,7 @@ public class LaneArrowsTests
         Near.Equal(0.15, stem.Width, 1e-9);
         Near.Equal(0.5, head.Width, 1e-9);
         Near.Equal(0.35, head.Path.Length, 1e-9);
-        Near.Equal(150 + 2.5, head.Path.End.X, 1e-6);
+        Near.Equal(150 + (MarkingStyle.Default.ArrowLength / 2), head.Path.End.X, 1e-6);
 
         // Правка: встречную стрелку убрать — остаётся одна.
         var edited = ElementEdits.SetManeuver(street, id, Side.Right, LaneArrows.BikeIndex(0, reverse: true), Maneuver.None);

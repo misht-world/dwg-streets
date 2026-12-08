@@ -87,7 +87,7 @@ public static class LaneArrows
 
     private const double UTurnFromTip = 1.6;
 
-    private const double UTurnWithLeftFromTip = 3.2;
+    private const double UTurnWithLeftFromTip = 2.4;
 
     private const double UTurnDrop = 0.2;
 
