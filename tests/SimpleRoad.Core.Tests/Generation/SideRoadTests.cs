@@ -198,7 +198,7 @@ public class SideRoadTests
         var curbArcs = g.Curves.Where(c => c.Layer == OutputLayer.Carriageway && c.Role == RoadGenerator.Roles.Edge)
             .SelectMany(c => c.Path.Segments).OfType<ArcSeg>().Where(a => Math.Abs(a.Radius - (DesignRadii.Bike - GapFill.MinBikeOffset)) < 1e-6).ToList();
         Assert.Equal(2, curbArcs.Count);
-        var bikeArcs = g.Curves.Where(c => c.Layer == OutputLayer.Bike).SelectMany(c => c.Path.Segments).OfType<ArcSeg>().ToList();
+        var bikeArcs = g.Curves.Where(c => c.Layer == OutputLayer.Bike || c.Role == RoadGenerator.Roles.BikeCenter).SelectMany(c => c.Path.Segments).OfType<ArcSeg>().ToList();
         foreach (var curb in curbArcs)
         {
             // Кромки и осевая велодорожки: R 10, 11,25, 12,5 — с центром дуги кромки.

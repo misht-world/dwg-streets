@@ -27,11 +27,11 @@
 <path d="M 40 455 L 445 455" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 635 455 L 1040 455" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 40 532 L 1040 532" fill="none" stroke="#8e44ad" stroke-width="1"/>
-<path d="M 40 476.25 L 445 476.25" fill="none" stroke="#c0392b" stroke-width="1"/>
-<path d="M 635 476.25 L 1040 476.25" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 476.25 L 445 476.25" fill="none" stroke="#ffffff" stroke-width="1"/>
+<path d="M 635 476.25 L 1040 476.25" fill="none" stroke="#ffffff" stroke-width="1"/>
 <path d="M 40 548 L 1040 548" fill="none" stroke="#8e44ad" stroke-width="1"/>
-<path d="M 40 603.75 L 445 603.75" fill="none" stroke="#c0392b" stroke-width="1"/>
-<path d="M 635 603.75 L 1040 603.75" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 603.75 L 445 603.75" fill="none" stroke="#ffffff" stroke-width="1"/>
+<path d="M 635 603.75 L 1040 603.75" fill="none" stroke="#ffffff" stroke-width="1"/>
 <path d="M 606.25 1040 L 606.25 653.75" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 606.25 426.25 L 606.25 40" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 591.25 1040 L 591.25 653.75" fill="none" stroke="#c0392b" stroke-width="1"/>
@@ -54,10 +54,10 @@
 <path d="M 488.75 426.25 L 488.75 40" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 473.75 1040 L 473.75 653.75" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 473.75 426.25 L 473.75 40" fill="none" stroke="#a04000" stroke-width="1"/>
-<path d="M 495 1040 L 495 653.75" fill="none" stroke="#c0392b" stroke-width="1"/>
-<path d="M 495 426.25 L 495 40" fill="none" stroke="#c0392b" stroke-width="1"/>
-<path d="M 585 1040 L 585 653.75" fill="none" stroke="#c0392b" stroke-width="1"/>
-<path d="M 585 426.25 L 585 40" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 495 1040 L 495 653.75" fill="none" stroke="#ffffff" stroke-width="1"/>
+<path d="M 495 426.25 L 495 40" fill="none" stroke="#ffffff" stroke-width="1"/>
+<path d="M 585 1040 L 585 653.75" fill="none" stroke="#ffffff" stroke-width="1"/>
+<path d="M 585 426.25 L 585 40" fill="none" stroke="#ffffff" stroke-width="1"/>
 <path d="M 635 486.25 A 60 60 0 0 1 575 426.25" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
 <path d="M 635 482.5 A 56.25 56.25 0 0 1 578.75 426.25" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 635 470 A 43.75 43.75 0 0 1 591.25 426.25" fill="none" stroke="#c0392b" stroke-width="1"/>

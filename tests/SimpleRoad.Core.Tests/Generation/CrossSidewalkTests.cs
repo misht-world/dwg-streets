@@ -263,7 +263,7 @@ public class CrossSidewalkTests
         var chamfers = g.Curves.Where(c => c.Role == RoadGenerator.Roles.Chamfer).ToList();
         Assert.Equal(4, chamfers.Count);
         Assert.All(chamfers, c => Assert.Equal(outer, new[] { Math.Abs(c.Path.Start.Y), Math.Abs(c.Path.End.Y) }.Min(), 6));
-        var bikeLines = g.Curves.Where(c => c.Layer == OutputLayer.Bike && c.Role is RoadGenerator.Roles.Edge or RoadGenerator.Roles.BikeCenter
+        var bikeLines = g.Curves.Where(c => ((c.Layer == OutputLayer.Bike && c.Role == RoadGenerator.Roles.Edge) || c.Role == RoadGenerator.Roles.BikeCenter)
                                             && Math.Min(c.Path.Start.X, c.Path.End.X) < 100 && Math.Max(c.Path.Start.X, c.Path.End.X) > 100).ToList();
         Assert.Equal(6, bikeLines.Count); // две кромки и осевая × 2 стороны
     }

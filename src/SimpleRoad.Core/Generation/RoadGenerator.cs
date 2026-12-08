@@ -385,7 +385,7 @@ public static class RoadGenerator
                 break;
 
             case ElementType.Bike when attr.Element.Bidirectional:
-                yield return (center, OutputLayer.Bike, Roles.BikeCenter);
+                yield return (center, OutputLayer.Marking, Roles.BikeCenter);
                 break;
         }
     }

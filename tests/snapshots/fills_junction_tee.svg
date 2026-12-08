@@ -50,9 +50,9 @@
 <path d="M 577.123 347.09 L 840 347.09" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 40 335.09 L 397.877 335.09" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 577.123 335.09 L 840 335.09" fill="none" stroke="#a04000" stroke-width="1"/>
-<path d="M 40 352.09 L 397.877 352.09" fill="none" stroke="#c0392b" stroke-width="1"/>
-<path d="M 577.123 352.09 L 840 352.09" fill="none" stroke="#c0392b" stroke-width="1"/>
-<path d="M 40 424.09 L 840 424.09" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 352.09 L 397.877 352.09" fill="none" stroke="#ffffff" stroke-width="1"/>
+<path d="M 577.123 352.09 L 840 352.09" fill="none" stroke="#ffffff" stroke-width="1"/>
+<path d="M 40 424.09 L 840 424.09" fill="none" stroke="#ffffff" stroke-width="1"/>
 <path d="M 557.619 299.9 L 684.944 96.18" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 547.443 293.54 L 674.768 89.82" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 538.963 288.24 L 666.288 84.52" fill="none" stroke="#c0392b" stroke-width="1"/>
@@ -64,8 +64,8 @@
 <path d="M 436.037 335.94 L 613.712 51.66" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 427.557 330.64 L 605.232 46.36" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 417.381 324.28 L 595.056 40" fill="none" stroke="#a04000" stroke-width="1"/>
-<path d="M 431.797 333.29 L 609.472 49.01" fill="none" stroke="#c0392b" stroke-width="1"/>
-<path d="M 543.203 290.89 L 670.528 87.17" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 431.797 333.29 L 609.472 49.01" fill="none" stroke="#ffffff" stroke-width="1"/>
+<path d="M 543.203 290.89 L 670.528 87.17" fill="none" stroke="#ffffff" stroke-width="1"/>
 <path d="M 577.123 360.09 A 48 48 0 0 1 536.419 286.65" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
 <path d="M 577.123 357.09 A 45 45 0 0 1 538.963 288.24" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 577.123 347.09 A 35 35 0 0 1 547.443 293.54" fill="none" stroke="#c0392b" stroke-width="1"/>

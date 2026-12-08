@@ -24,6 +24,6 @@
 <path d="M 40 74.637 L 240 68.637 L 440.09 74.64 L 598.392 74.64 L 658.392 40 L 840 40" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 40.09 86.64 L 240 80.643 L 439.91 86.64" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 601.608 86.64 L 661.608 52 L 840 52" fill="none" stroke="#a04000" stroke-width="1"/>
-<path d="M 40 91.64 L 840 91.64" fill="none" stroke="#c0392b" stroke-width="1"/>
-<path d="M 40 163.64 L 840 163.64" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 91.64 L 840 91.64" fill="none" stroke="#ffffff" stroke-width="1"/>
+<path d="M 40 163.64 L 840 163.64" fill="none" stroke="#ffffff" stroke-width="1"/>
 </svg>

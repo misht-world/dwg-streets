@@ -37,9 +37,9 @@
 <path d="M 454.669 350 L 840 350" fill="none" stroke="#c0392b" stroke-width="1"/>
 <path d="M 40 338 L 420 338" fill="none" stroke="#a04000" stroke-width="1"/>
 <path d="M 460 338 L 840 338" fill="none" stroke="#a04000" stroke-width="1"/>
-<path d="M 40 355 L 421.889 355" fill="none" stroke="#c0392b" stroke-width="1"/>
-<path d="M 458.111 355 L 840 355" fill="none" stroke="#c0392b" stroke-width="1"/>
-<path d="M 40 427 L 840 427" fill="none" stroke="#c0392b" stroke-width="1"/>
+<path d="M 40 355 L 421.889 355" fill="none" stroke="#ffffff" stroke-width="1"/>
+<path d="M 458.111 355 L 840 355" fill="none" stroke="#ffffff" stroke-width="1"/>
+<path d="M 40 427 L 840 427" fill="none" stroke="#ffffff" stroke-width="1"/>
 <path d="M 415.619 360 L 464.381 360" fill="none" stroke="#a04000" stroke-width="1" stroke-dasharray="3 3"/>
 <path d="M 425.331 350 L 454.669 350" fill="none" stroke="#a04000" stroke-width="1" stroke-dasharray="3 3"/>
 <path d="M 404 363 A 24 24 0 0 0 428 339 L 428 338" fill="none" stroke="#2c3e50" stroke-width="1.2"/>
