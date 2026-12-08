@@ -30,7 +30,7 @@ internal static class RoadBuilder
     /// </summary>
     public static BuildResult Build(
         Transaction tr, Polyline axis, Street road, LayerConfig config, IEnumerable<JunctionGeometry>? junctions = null,
-        IReadOnlyList<AdjoiningGeometry>? mouths = null, IReadOnlyList<AdjoiningGeometry>? ends = null)
+        IReadOnlyList<AdjoiningGeometry>? mouths = null, IReadOnlyList<AdjoiningGeometry>? ends = null, IEnumerable<Issue>? extra = null)
     {
         var db = axis.Database;
         var isCopy = IsCopy(axis, road);
@@ -71,8 +71,11 @@ internal static class RoadBuilder
         }
 
         var fills = Fills(road.Id, path, geometry, curves, own, ends, warnings);
+        warnings.AddRange(extra ?? Enumerable.Empty<Issue>());
 
-        var handle = OutputBlock.Write(tr, db, axis.OwnerId, road.OutputBlockHandle, curves, axis.Elevation, config, road.AxisHandle, fills, warnings);
+        // Маркеры проблем — в том же блоке, на непечатаемом слое проверок; без места — у начала оси.
+        var marked = curves.Concat(IssueMarkers.Draw(warnings, path, path.Start)).ToList();
+        var handle = OutputBlock.Write(tr, db, axis.OwnerId, road.OutputBlockHandle, marked, axis.Elevation, config, road.AxisHandle, fills, warnings);
         road = road with { OutputBlockHandle = handle };
         StreetStorage.Write(tr, axis, road);
         return new BuildResult(road, warnings, isCopy, new FillRoad(geometry, curves));

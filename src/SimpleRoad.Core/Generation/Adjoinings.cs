@@ -211,15 +211,26 @@ public static class Adjoinings
         }
 
         var label = $"Примыкание проезда «{passage.Street.Name}» к «{host.Street.Name}»";
+        var issues = new List<Issue>();
+        AdjoiningGeometry? result;
         try
         {
-            return Build(a, passage, host, label, warnings);
+            result = Build(a, passage, host, label, issues);
         }
         catch (GeometryException ex)
         {
-            warnings.Add($"{label}: не построено ({ex.Message}).");
-            return null;
+            issues.Add($"{label}: не построено ({ex.Message}).");
+            result = null;
         }
+
+        // Без своего места — у примыкающего конца оси проезда.
+        var end = a.AtEnd ? passage.Axis.End : passage.Axis.Start;
+        foreach (var w in issues)
+        {
+            warnings.Add(w.At is null && w.S is null ? w with { At = end } : w);
+        }
+
+        return result;
     }
 
     private static AdjoiningGeometry? Build(Adjoining a, JunctionRoad passage, JunctionRoad host, string label, ICollection<Issue> warnings)

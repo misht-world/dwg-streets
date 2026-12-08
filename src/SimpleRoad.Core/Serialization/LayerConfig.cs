@@ -89,7 +89,7 @@ public sealed class LayerConfig
         [nameof(OutputLayer.Bike)] = new("SR_BIKE", 1, "Continuous"),
         [nameof(OutputLayer.Tram)] = new("SR_TRAM", 6, "Continuous"),
         [nameof(OutputLayer.Stop)] = new("SR_STOP", 5, "Continuous"),
-        [nameof(OutputLayer.Check)] = new("SR_CHECK", 1, "Continuous"),
+        [nameof(OutputLayer.Check)] = new("SR_CHECK", 1, "Continuous", Plot: false),
         [nameof(OutputLayer.Driveway)] = new("SR_DRIVEWAY", 7, "Continuous"),
         [nameof(OutputLayer.DrivewayCurb)] = new("SR_DRIVEWAY_CURB", 8, "Continuous"),
         [nameof(OutputLayer.Crossing)] = new("SR_CROSSING", 8, "DASHED"),

@@ -61,11 +61,26 @@ internal static class Network
         }
 
         var roads = index.ToDictionary(p => p.Key, p => new JunctionRoad(p.Value.Path, p.Value.Street));
+        // Примыкания; их проблемы — в блок проезда (маркер и сообщение вместе с ним).
         var adjoinings = new List<AdjoiningGeometry>();
-        var adjoiningWarnings = new List<Issue>();
+        var found = new List<Adjoining>();
+        var passageIssues = new Dictionary<string, List<Issue>>();
         if (roads.Values.Any(r => r.Street.IsPassage))
         {
-            adjoinings = Adjoinings.Generate(roads, junctions, adjoiningWarnings);
+            found = Adjoinings.Find(roads, junctions);
+            foreach (var a in found)
+            {
+                if (!passageIssues.TryGetValue(a.PassageId, out var issues))
+                {
+                    issues = new List<Issue>();
+                    passageIssues[a.PassageId] = issues;
+                }
+
+                if (Adjoinings.Generate(a, roads, issues) is { } g)
+                {
+                    adjoinings.Add(g);
+                }
+            }
         }
 
         void Add(string rid)
@@ -78,7 +93,7 @@ internal static class Network
 
         // Примыкания: соседи по примыканию сейчас и при прошлом перестроении (проезд отодвинули — улица без выреза).
         var own = new HashSet<string>(ids);
-        foreach (var a in adjoinings.Select(g => g.Adjoining).Where(a => own.Contains(a.PassageId) || own.Contains(a.HostId)).ToList())
+        foreach (var a in found.Where(a => own.Contains(a.PassageId) || own.Contains(a.HostId)))
         {
             Add(a.PassageId);
             Add(a.HostId);
@@ -93,11 +108,6 @@ internal static class Network
         foreach (var rid in affected.SelectMany(j => j.RoadIds).Distinct().ToList())
         {
             Add(rid);
-        }
-
-        foreach (var w in adjoiningWarnings.Where(w => own.Any(rid => index.TryGetValue(rid, out var e) && w.Contains($"«{e.Street.Name}»"))))
-        {
-            ed.WriteMessage($"\nSimple Road: {w}");
         }
 
         var cache = new Dictionary<string, JunctionGeometry>();
@@ -126,7 +136,7 @@ internal static class Network
                 var near = junctions.Where(j => j.RoadIds.Contains(road.Id)).Select(Geometry).ToList();
                 var mouths = adjoinings.Where(a => a.Adjoining.HostId == road.Id).ToList();
                 var ends = adjoinings.Where(a => a.Adjoining.PassageId == road.Id).ToList();
-                var result = RoadBuilder.Build(tr, axis, road, config, near, mouths, ends);
+                var result = RoadBuilder.Build(tr, axis, road, config, near, mouths, ends, passageIssues.TryGetValue(road.Id, out var pi) ? pi : null);
                 RoadService.Report(ed, result);
                 results.Add(result);
             }
@@ -297,7 +307,9 @@ internal static class Network
             warnings.Add($"заливки узла не построены ({ex.Message})");
         }
 
-        var handle = OutputBlock.Write(tr, db, first.SpaceId, junction.OutputBlockHandle, geometry.Curves, first.Elevation, config, fills: fills, warnings: warnings);
+        // Маркеры проблем узла; без места — в точке узла.
+        var curves = geometry.Curves.Concat(IssueMarkers.Draw(geometry.Warnings.Concat(warnings), null, geometry.Point)).ToList();
+        var handle = OutputBlock.Write(tr, db, first.SpaceId, junction.OutputBlockHandle, curves, first.Elevation, config, fills: fills, warnings: warnings);
         JunctionStorage.Write(tr, db, junction with { Point = geometry.Point, OutputBlockHandle = handle });
         foreach (var w in geometry.Warnings.Concat(warnings))
         {

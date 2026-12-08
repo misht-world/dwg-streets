@@ -140,6 +140,16 @@ public class PassageTests
         Assert.All(mouth.Sides, s => Assert.IsType<LineSeg>(s.Segments[0]));
     }
 
+    [Fact]
+    public void IssueWithoutItsOwnPlaceSitsAtThePassageEnd()
+    {
+        // Ось проезда целиком внутри улицы — оба конца примыкают и не строятся; маркер у своего конца оси.
+        var warnings = new List<Issue>();
+        Generate(Roads(100, 2, 100, 10), warnings);
+        var places = warnings.Where(x => x.Contains("целиком внутри")).Select(x => x.Place(null)!.Value).OrderBy(p => p.Y);
+        Assert.Equal(new[] { new Vec2(100, 2), new Vec2(100, 10) }, places);
+    }
+
     private static bool OnLine(Path2 path, Vec2 p) => path.PointAt(path.ClosestParameter(p)).DistanceTo(p) <= 1e-3;
 
     private static ElementType? TypeAt(IEnumerable<Fill> fills, double x, double y)

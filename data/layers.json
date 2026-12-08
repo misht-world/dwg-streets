@@ -15,7 +15,7 @@
   "Bike":        { "name": "SR_BIKE",        "color": 1,  "linetype": "Continuous" },
   "Tram":        { "name": "SR_TRAM",        "color": 6,  "linetype": "Continuous" },
   "Stop":        { "name": "SR_STOP",        "color": 5,  "linetype": "Continuous" },
-  "Check":       { "name": "SR_CHECK",       "color": 1,  "linetype": "Continuous" },
+  "Check":       { "name": "SR_CHECK",       "color": 1,  "linetype": "Continuous", "plot": false },
   "Driveway":    { "name": "SR_DRIVEWAY",    "color": 7,  "linetype": "Continuous" },
   "DrivewayCurb":{ "name": "SR_DRIVEWAY_CURB", "color": 8, "linetype": "Continuous" },
   "Crossing":    { "name": "SR_CROSSING",    "color": 8,  "linetype": "DASHED" },
