@@ -38,6 +38,7 @@ public static class JunctionSerializer
                 ["radius"] = new JsonNumber(t.Radius),
             })),
             ["outputBlockHandle"] = ModelJson.Str(junction.OutputBlockHandle),
+            ["auto"] = new JsonBool(junction.IsAuto),
         };
         return o.ToJson(indented: false);
     }
@@ -89,6 +90,7 @@ public static class JunctionSerializer
                 .Select(t => new TramTurn(ReadTrack(t.Object("from")), ReadTrack(t.Object("to")), Math.Max(TramTurn.MinRadius, t.OptNumber("radius", TramTurn.DefaultRadius))))
                 .ToList() ?? new List<TramTurn>(),
             OutputBlockHandle = o.OptString("outputBlockHandle"),
+            IsAuto = o.OptBool("auto", false),
         };
     }
 

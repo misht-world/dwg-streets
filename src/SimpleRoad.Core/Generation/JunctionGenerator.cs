@@ -74,7 +74,7 @@ public static class JunctionGenerator
     public const double EndTolerance = 1.0;
 
     /// <summary>Отклонение от развёрнутого угла, при котором угол считается прямым продолжением, рад (3°).</summary>
-    private const double StraightTolerance = 3 * Math.PI / 180;
+    internal const double StraightTolerance = 3 * Math.PI / 180;
 
     /// <summary>Самый острый угол между ветвями, для которого строится сопряжение, рад (10°).</summary>
     private const double MinAngle = 10 * Math.PI / 180;

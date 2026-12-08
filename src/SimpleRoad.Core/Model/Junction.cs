@@ -38,6 +38,12 @@ public sealed record Junction
     /// <summary>Повороты трамвая (задаются вручную, пользователь 2026-12-07).</summary>
     public IReadOnlyList<TramTurn> TramTurns { get; init; } = System.Array.Empty<TramTurn>();
 
+    /// <summary>
+    /// Узел создан автоматически (оси пересеклись): следует за осями, исчезает, когда они расходятся. Созданный
+    /// командой SR_JUNCTION — <c>false</c>, его автоматика не трогает.
+    /// </summary>
+    public bool IsAuto { get; init; }
+
     /// <summary>Handle вставки блока с геометрией узла.</summary>
     public string? OutputBlockHandle { get; init; }
 
@@ -82,7 +88,7 @@ public sealed record Junction
 
     public bool Equals(Junction? other) =>
         other is not null && Id == other.Id && Point == other.Point && CornerRadius.Equals(other.CornerRadius)
-        && OutputBlockHandle == other.OutputBlockHandle
+        && OutputBlockHandle == other.OutputBlockHandle && IsAuto == other.IsAuto
         && System.Linq.Enumerable.SequenceEqual(RoadIds, other.RoadIds)
         && System.Linq.Enumerable.SequenceEqual(TramTurns, other.TramTurns)
         && CornerRadii.Count == other.CornerRadii.Count
