@@ -1,0 +1,68 @@
+// Значения — пользователь 2026-12-08 (основные шаблоны этапа 6). Полосы — от оси наружу; разделительная — по
+// половине на сторону. Слева по ходу оси: газон 10 м, велодорожка 2,5 м, тротуар; справа: газон 10 м, тротуар.
+// Порядок «газон → велодорожка → тротуар» и двусторонняя велодорожка — как в шаблонах по умолчанию (предложено Claude).
+{
+  "id": "muoz_3",
+  "name": "МУОЗ 3 кл.: 2 × 2 полосы, разделительная 4 м",
+  "symmetric": false,
+  "minAxisRadius": 310,
+  "left": [
+    {
+      "type": "Median",
+      "width": 2.0
+    },
+    {
+      "type": "Carriageway",
+      "lanes": [
+        {
+          "width": 3.75,
+          "usage": "General"
+        },
+        {
+          "width": 3.75,
+          "usage": "General"
+        }
+      ]
+    },
+    {
+      "type": "Green",
+      "width": 10.0
+    },
+    {
+      "type": "Bike",
+      "width": 2.5,
+      "bidirectional": true
+    },
+    {
+      "type": "Sidewalk",
+      "width": 3.0
+    }
+  ],
+  "right": [
+    {
+      "type": "Median",
+      "width": 2.0
+    },
+    {
+      "type": "Carriageway",
+      "lanes": [
+        {
+          "width": 3.75,
+          "usage": "General"
+        },
+        {
+          "width": 3.75,
+          "usage": "General"
+        }
+      ]
+    },
+    {
+      "type": "Green",
+      "width": 10.0
+    },
+    {
+      "type": "Sidewalk",
+      "width": 4.0
+    }
+  ]
+}
