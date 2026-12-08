@@ -31,12 +31,12 @@ public class DrivewayTests
     }
 
     [Fact]
-    public void ByTwoAxisPointsInAnyOrderExtendedToTheCurb()
+    public void ByTwoPointsInAnyOrderWithTemplateAngle()
     {
         var street = Default();
         var edge = StreetTemplates.EdgeOf(street.Template, Side.Right);
 
-        // Перпендикулярно: точки внутри газона и снаружи, порядок — от дальней к ближней.
+        // Точки внутри газона и снаружи, порядок — от дальней к ближней: место — у ближней, длина — до дальней.
         var (withDw, dw) = ElementEdits.Add(Straight, street, Driveway(), new Vec2(80, -edge - 20), new Vec2(80, -edge - 1));
         Assert.Equal(Side.Right, dw.Side);
         Assert.False(dw.IsAttached);
@@ -49,11 +49,16 @@ public class DrivewayTests
         Assert.True(Near(new Vec2(80, -edge), axis.Start));
         Assert.True(Near(new Vec2(80, -edge - 20), axis.End));
 
-        // Наклонно: ось продлевается до кромки, угол и длина — по ней.
+        // Щелчки наискось — угол всё равно из шаблона (пользователь, 2026-12-08), наклон — потом ручкой.
         var (_, skew) = ElementEdits.Add(Straight, street, Driveway(), new Vec2(100, -edge - 3), new Vec2(110, -edge - 20));
-        Assert.Equal(100 - (30.0 / 17), skew.Cross!.S, 6);
-        Assert.Equal(Math.Atan2(17, 10) * 180 / Math.PI, skew.Cross.Angle, 6);
-        Assert.Equal(new Vec2(100 - (30.0 / 17), -edge).DistanceTo(new Vec2(110, -edge - 20)), skew.Cross.Length, 6);
+        Assert.Equal(100.0, skew.Cross!.S, 6);
+        Assert.Equal(90.0, skew.Cross.Angle, 6);
+        Assert.Equal(20.0, skew.Cross.Length, 6);
+
+        // Шаблон с углом 60°: та же дальняя точка поперёк — ось длиннее.
+        var (_, tilted) = ElementEdits.Add(Straight, street, Driveway() with { Angle = 60 }, new Vec2(100, -edge - 3), new Vec2(100, -edge - 20));
+        Assert.Equal(60.0, tilted.Cross!.Angle, 6);
+        Assert.Equal(20 / Math.Sin(Math.PI / 3), tilted.Cross.Length, 6);
 
         // Поперечник не меняется: въезд — не продольный элемент.
         var before = CrossSection.Build(street, 200);

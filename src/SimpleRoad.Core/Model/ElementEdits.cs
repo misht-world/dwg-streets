@@ -161,20 +161,16 @@ public static class ElementEdits
     }
 
     /// <summary>
-    /// Въезд: место — проекция <paramref name="p0"/> на основную ось (сторона — по ней же), длина — от кромки до
-    /// <paramref name="p1"/> по перпендикуляру или до границы <paramref name="boundary"/> (handle, путь).
+    /// Въезд: место — проекция ближней к улице точки на основную ось (сторона — по ней же; точки в любом порядке), угол —
+    /// из шаблона (пользователь, 2026-12-08: наклон — потом ручкой конца оси), длина — от кромки до дальней точки
+    /// поперёк улицы или до границы <paramref name="boundary"/> (handle, путь).
     /// </summary>
     public static (Street Street, StreetElement Element) AddCross(Path2 main, Street street, ElementTemplate template, Vec2 p0, Vec2? p1, (string Handle, Path2 Path)? boundary)
     {
-        // Две точки оси (в любом порядке) — ось продлевается до кромки, угол и длина по ней.
-        if (boundary is null && p1 is { } end)
+        if (boundary is null && p1 is { } other
+            && Math.Abs(OffsetProfile.Project(main, other).Offset) < Math.Abs(OffsetProfile.Project(main, p0).Offset))
         {
-            var drawn = Crossings.AxisFromPoints(main, street, p0, end);
-            var (es, eo, _) = OffsetProfile.Project(main, drawn.Start);
-            var placed = template.CreateCross(street, eo > 0 ? Side.Left : Side.Right, es, 1, null);
-            var withPlaced = street with { Elements = street.Elements.Append(placed).ToList() };
-            placed = Crossings.FromAxis(main, withPlaced, placed, drawn);
-            return (street with { Elements = street.Elements.Append(placed).ToList() }, placed);
+            (p0, p1) = (other, p0);
         }
 
         var (s, offset, _) = OffsetProfile.Project(main, p0);
@@ -199,8 +195,10 @@ public static class ElementEdits
         }
         else if (p1 is { } p)
         {
-            var length = Math.Abs(OffsetProfile.Project(main, p, s).Offset) - Math.Abs(edge);
-            if (length <= Tolerance.Eps)
+            // Поперёк улицы — до дальней точки, вдоль наклонной оси — длиннее.
+            var across = Math.Abs(OffsetProfile.Project(main, p, s).Offset) - Math.Abs(edge);
+            var length = across / Math.Sin(template.Angle * Math.PI / 180);
+            if (across <= Tolerance.Eps)
             {
                 throw new GeometryException($"{template.Name}: конец должен быть снаружи от кромки проезжей части.");
             }
