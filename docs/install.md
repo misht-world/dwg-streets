@@ -42,7 +42,7 @@
 6. Палитра `SR_PALETTE`: библиотека шаблонов по разделам — щелчок по шаблону, выбрать линии; «Изменить поперечник…» у выбранной улицы.
 
 7. Доп. полоса, карман, площадка остановки, боковой проезд: палитра → «Элементы» (или `SR_ADD`) → щелчки у кромки
-   проезжей части. Въезд, поперечный тротуар (переход) и велопереезд — `SR_CROSS` (лента «Въезд / переход»).
+   проезжей части. Въезд, поперечный тротуар (переход) и велопереезд — `SR_CROSSING` и `SR_DRIVEWAY` (лента «Переходы», «Въезд»).
 
 Что проверить по пунктам — [manual-tests.md](manual-tests.md), разделы «Этап 1» … «Этап 5». Как должно выглядеть —
 картинки `tests/snapshots/*.svg` в репозитории (открываются в браузере).
@@ -64,7 +64,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 1. Закрыть AutoCAD.
 2. В папке репозитория: `powershell -ExecutionPolicy Bypass -File scripts\install.ps1` — сборка и установка в
    `%APPDATA%\Autodesk\ApplicationPlugins\SimpleRoad.bundle` (старая версия заменяется).
-3. Запустить AutoCAD: в сообщении о загрузке среди команд есть `SR_ADD` и `SR_CROSS`, на ленте — панель «Элементы».
+3. Запустить AutoCAD: в сообщении о загрузке среди команд есть `SR_LANE`, `SR_STOP`, `SR_CROSSING`, `SR_ARROWS`, `SR_DRIVEWAY`, на ленте — панель «Элементы».
 4. Пройти [manual-tests.md](manual-tests.md), «Этап 2» … «Этап 5» (и «Этап 1», если ещё не пройден). Замечания — туда же.
 5. Как должно выглядеть — `tests/snapshots/*.svg` в браузере: `street_extra_lane`, `street_pocket`,
    `street_stop_platform`, `street_side_road`, `street_driveways`, `street_cross_sidewalk`, `junction_x90`,
