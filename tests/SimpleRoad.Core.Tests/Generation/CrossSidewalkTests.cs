@@ -85,6 +85,31 @@ public class CrossSidewalkTests
     }
 
     [Fact]
+    public void BikeCrossingRoundsWhereTheRadiusFitsAndChamfersOnlyWhereItDoesNot()
+    {
+        // Тротуары отодвинуты на 5 м: между велодорожкой и тротуаром газон 5 м — скругление R 4 помещается
+        // (пользователь, 2026-12-08: в первую очередь — радиус). У проезжей части газон 0,75 м — фаска.
+        var street = StreetTemplates.NewStreet("s", "", StreetSnapshotTests.DefaultTemplate());
+        foreach (var walk in street.Elements.Where(x => x.Type == ElementType.Sidewalk).ToList())
+        {
+            var axis = ElementAxes.Build(Straight, street, walk)!;
+            var o = axis.Start.Y + (Math.Sign(axis.Start.Y) * 5);
+            var moved = new Path2(new Segment[] { new LineSeg(new Vec2(0, o), new Vec2(Straight.Length, o)) });
+            street = ElementAxes.WithProfile(street, walk.Id, ElementAxes.ProfileFrom(Straight, street, walk, moved));
+        }
+
+        var with = ElementEdits.Add(Straight, street, BikeCrossing(), new Vec2(100, -25), new Vec2(100, 25)).Street;
+        var corners = RoadGenerator.Generate(Straight, with).Curves.Where(c => c.Role == RoadGenerator.Roles.CrossCorner).ToList();
+        var edge = StreetTemplates.EdgeOf(street.Template, Side.Right);
+        bool AtCurb(OutputCurve c) => Math.Abs(new[] { Math.Abs(c.Path.Start.Y), Math.Abs(c.Path.End.Y) }.Min() - edge) < 1e-6;
+
+        Assert.Equal(8, corners.Count);
+        Assert.All(corners.Where(AtCurb), c => Assert.IsType<LineSeg>(Assert.Single(c.Path.Segments)));
+        Assert.Equal(4, corners.Count(c => !AtCurb(c)));
+        Assert.All(corners.Where(c => !AtCurb(c)), c => Assert.Equal(4, Assert.IsType<ArcSeg>(Assert.Single(c.Path.Segments)).Radius, 6));
+    }
+
+    [Fact]
     public void BikeCrossingNearTheRadiusJoinsAlongTheJunctionArc()
     {
         var template = StreetSnapshotTests.DefaultTemplate();
@@ -185,7 +210,7 @@ public class CrossSidewalkTests
         Assert.Equal(8, edges.Count); // 2 кромки × (газон слева, газон справа, за улицей слева, за улицей справа)
         Assert.Equal(4, edges.Count(c => Math.Abs(c.Path.Length - 5) < 1e-6));
         var chamfers = g.Curves.Where(c => c.Role == RoadGenerator.Roles.Chamfer).ToList();
-        Assert.Equal(4, chamfers.Count);
+        Assert.Equal(8, chamfers.Count); // у газона и у края тротуара (переход уходит за улицу)
         Assert.All(chamfers, c => Assert.Equal(Math.Sqrt(2), c.Path.Length, 6));
         Assert.Contains(chamfers, c => Near(c.Path.Start, new Vec2(98.5, -8.5)) && Near(c.Path.End, new Vec2(97.5, -9.5)));
 
@@ -214,8 +239,11 @@ public class CrossSidewalkTests
         }
 
         // Велодорожка — целая лента под переходом (кромки и осевая), переход примыкает к ней; тротуар не граничит с
-        // газоном — фасок нет.
-        Assert.DoesNotContain(g.Curves, c => c.Role == RoadGenerator.Roles.Chamfer);
+        // газоном — фаски только у края тротуара, где переход уходит за улицу (пользователь, 2026-12-08).
+        var outer = StreetTemplates.EdgeOf(street.Template, Side.Right) + 0.75 + 2.5 + 3;
+        var chamfers = g.Curves.Where(c => c.Role == RoadGenerator.Roles.Chamfer).ToList();
+        Assert.Equal(4, chamfers.Count);
+        Assert.All(chamfers, c => Assert.Equal(outer, new[] { Math.Abs(c.Path.Start.Y), Math.Abs(c.Path.End.Y) }.Min(), 6));
         var bikeLines = g.Curves.Where(c => c.Layer == OutputLayer.Bike && c.Role is RoadGenerator.Roles.Edge or RoadGenerator.Roles.BikeCenter
                                             && Math.Min(c.Path.Start.X, c.Path.End.X) < 100 && Math.Max(c.Path.Start.X, c.Path.End.X) > 100).ToList();
         Assert.Equal(6, bikeLines.Count); // две кромки и осевая × 2 стороны
