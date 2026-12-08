@@ -342,6 +342,7 @@ internal static class RoadService
             ed.WriteMessage($"\nSimple Road: копия оси — создана новая улица «{result.Street.Name}».");
         }
 
+        IssueLog.Remember(ed.Document.Database, result.Street.Id, $"«{result.Street.Name}»", result.Warnings);
         foreach (var w in result.Warnings)
         {
             ed.WriteMessage($"\nSimple Road: «{result.Street.Name}»: {w}");

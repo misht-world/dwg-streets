@@ -78,7 +78,9 @@ internal static class RoadBuilder
         var handle = OutputBlock.Write(tr, db, axis.OwnerId, road.OutputBlockHandle, marked, axis.Elevation, config, road.AxisHandle, fills, warnings);
         road = road with { OutputBlockHandle = handle };
         StreetStorage.Write(tr, axis, road);
-        return new BuildResult(road, warnings, isCopy, new FillRoad(geometry, curves));
+        // Места проблем — в координатах чертежа (для палитры и SR_CHECK); без места — начало оси.
+        var placed = warnings.Select(w => w.At is null ? w with { At = w.Place(path) ?? path.Start } : w).ToList();
+        return new BuildResult(road, placed, isCopy, new FillRoad(geometry, curves));
     }
 
     /// <summary>Заливки улицы; сбой — предупреждение, улица строится без заливок.</summary>

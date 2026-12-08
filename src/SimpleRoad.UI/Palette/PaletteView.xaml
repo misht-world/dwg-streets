@@ -128,6 +128,36 @@
                         </DockPanel>
                     </StackPanel>
 
+                    <!-- Проверки: проблемы последнего перестроения; щелчок — место на чертеже -->
+                    <TextBlock Text="{Binding IssuesInfo}" TextWrapping="Wrap" Foreground="#888" FontSize="11" Margin="0,10,0,0" />
+                    <ItemsControl ItemsSource="{Binding Issues}" Visibility="{Binding HasIssues, Converter={StaticResource Visible}}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Margin="0,2,0,0" HorizontalContentAlignment="Stretch" Background="Transparent" BorderThickness="0"
+                                        Command="{Binding DataContext.ShowIssueCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}" ToolTip="Показать на чертеже">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Left" Width="16" Height="16" CornerRadius="8" BorderThickness="1.5" Margin="0,0,6,0"
+                                                VerticalAlignment="Top">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="BorderBrush" Value="#E74C3C" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsInfo}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="#999" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding Mark}" FontWeight="Bold" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
                     <!-- Добавить на улицу -->
                     <TextBlock Text="Добавить" Style="{StaticResource Header}" Margin="0,14,0,0" />
                     <ItemsControl ItemsSource="{Binding ElementGroups}">

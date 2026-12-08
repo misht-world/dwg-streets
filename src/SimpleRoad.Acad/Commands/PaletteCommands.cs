@@ -525,6 +525,17 @@ public sealed class PaletteCommands : IPaletteHost
     /// <summary>Палитра вернулась от элемента к улице.</summary>
     public void ShowStreet() => _elementId = null;
 
+    /// <summary>Проблема из «Проверок»: вид по центру места, слой проверок включён.</summary>
+    public void ShowPlace(Vec2 at)
+    {
+        var doc = AcApp.DocumentManager.MdiActiveDocument;
+        if (doc is not null)
+        {
+            using var _ = doc.LockDocument();
+            CheckCommands.ShowPlace(doc, at);
+        }
+    }
+
     public void RequestDeleteElement(string elementId)
     {
         _pendingDelete = (_axis, elementId);
@@ -668,9 +679,12 @@ public sealed class PaletteCommands : IPaletteHost
             joined = road.Joined.Where(index.ContainsKey).Select(j => index[j].Street.Name).ToList();
         }
 
-        _vm.LoadRoad(info, road, _elementId, lanes, joined);
+        _vm.LoadRoad(info, road, _elementId, lanes, joined, road is null ? null : IssueLog.Of(doc.Database, road.Id) ?? Seen(doc.Database, road.Id));
         tr.Commit();
     }
+
+    /// <summary>Улица уже перестраивалась в этом сеансе и замечаний нет — пустой список; иначе «не проверялась».</summary>
+    private static IReadOnlyList<Issue>? Seen(Database db, string roadId) => IssueLog.WasBuilt(db, roadId) ? Array.Empty<Issue>() : null;
 
     private static void Send(string command)
     {

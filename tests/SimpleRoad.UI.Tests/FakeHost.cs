@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SimpleRoad.Core.Geometry;
 using SimpleRoad.Core.Model;
 using SimpleRoad.Core.Serialization;
 using SimpleRoad.UI.Palette;
@@ -114,4 +115,8 @@ internal sealed class FakeHost : IPaletteHost
     public List<(string Id, string Corner)> Highlighted { get; } = new();
 
     public void HighlightCorner(string junctionId, string cornerKey) => Highlighted.Add((junctionId, cornerKey));
+
+    public List<Vec2> Shown { get; } = new();
+
+    public void ShowPlace(Vec2 at) => Shown.Add(at);
 }

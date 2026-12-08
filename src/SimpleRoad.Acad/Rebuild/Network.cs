@@ -311,7 +311,9 @@ internal static class Network
         var curves = geometry.Curves.Concat(IssueMarkers.Draw(geometry.Warnings.Concat(warnings), null, geometry.Point)).ToList();
         var handle = OutputBlock.Write(tr, db, first.SpaceId, junction.OutputBlockHandle, curves, first.Elevation, config, fills: fills, warnings: warnings);
         JunctionStorage.Write(tr, db, junction with { Point = geometry.Point, OutputBlockHandle = handle });
-        foreach (var w in geometry.Warnings.Concat(warnings))
+        var issues = geometry.Warnings.Concat(warnings).Select(w => w.At is null ? w with { At = geometry.Point } : w).ToList();
+        IssueLog.Remember(db, "junction:" + junction.Id, Describe(junction, index), issues);
+        foreach (var w in issues)
         {
             ed.WriteMessage($"\nSimple Road: {Describe(junction, index)}: {w}");
         }

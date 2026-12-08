@@ -87,6 +87,7 @@ public sealed class PaletteViewModel : Observable
     private string _axisInfo = "Улица не выбрана";
     private string _roadName = string.Empty;
     private IReadOnlyList<string> _joinedNames = Array.Empty<string>();
+    private IReadOnlyList<IssueRow>? _issues;
     private string _status = string.Empty;
     private ElementPropertiesViewModel? _element;
 
@@ -110,6 +111,7 @@ public sealed class PaletteViewModel : Observable
         AddElementCommand = new RelayCommand(p => AddElement(p as ElementTile), p => p is ElementTile);
         BackToStreetCommand = new RelayCommand(_ => BackToStreet(), _ => _element is not null);
         DeleteElementCommand = new RelayCommand(_ => DeleteElement(), _ => _element is not null);
+        ShowIssueCommand = new RelayCommand(p => _host.ShowPlace(((IssueRow)p!).At!.Value), p => p is IssueRow { At: not null });
 
         _defaultId = _host.LoadDefaultTemplateId();
         RefreshLibrary();
@@ -314,6 +316,30 @@ public sealed class PaletteViewModel : Observable
     /// <summary>Улица — проезд (шаблон из раздела «Проезды»): строка о примыкании и радиус.</summary>
     public bool IsPassage => _street?.IsPassage == true;
 
+    /// <summary>Проблемы выбранной улицы при последнем перестроении; <c>null</c> — ещё не перестраивалась в этом сеансе.</summary>
+    public IReadOnlyList<IssueRow> Issues => _issues ?? Array.Empty<IssueRow>();
+
+    public bool HasIssues => Issues.Count > 0;
+
+    /// <summary>Заголовок раздела «Проверки»: число предупреждений и сведений или «не проверялась».</summary>
+    public string IssuesInfo
+    {
+        get
+        {
+            if (_issues is null)
+            {
+                return "Проверки — после перестроения (SR_CHECK — все улицы).";
+            }
+
+            var warnings = _issues.Count(i => !i.IsInfo);
+            var infos = _issues.Count - warnings;
+            return _issues.Count == 0 ? "Проверки — замечаний нет." : $"Проверки — предупреждений: {warnings}, сведений: {infos}. Щелчок — показать на чертеже.";
+        }
+    }
+
+    /// <summary>Показать место проблемы на чертеже.</summary>
+    public RelayCommand ShowIssueCommand { get; }
+
     /// <summary>«Проезд — примыкает к «…»» или подсказка, как примкнуть.</summary>
     public string PassageInfo => _joinedNames.Count == 0
         ? "Проезд — ни к чему не примыкает. Дотяните конец оси внутрь улицы."
@@ -369,9 +395,12 @@ public sealed class PaletteViewModel : Observable
     /// Улица выбрана в чертеже (или <c>null</c>, если на линии нет улицы). <paramref name="elementId"/> — выбрана ось
     /// этого элемента: в палитре показываются его свойства.
     /// </summary>
-    public void LoadRoad(string axisInfo, Street? street, string? elementId = null, IReadOnlyList<LaneArrow>? lanes = null, IReadOnlyList<string>? joinedNames = null)
+    public void LoadRoad(
+        string axisInfo, Street? street, string? elementId = null, IReadOnlyList<LaneArrow>? lanes = null, IReadOnlyList<string>? joinedNames = null,
+        IReadOnlyList<Issue>? issues = null)
     {
         _joinedNames = joinedNames ?? Array.Empty<string>();
+        _issues = issues?.OrderBy(i => i.Level).Select(i => new IssueRow(i.Message, i.Level == IssueLevel.Info, i.At)).ToList();
         var before = Mode;
         CloseCleanTemplate();
         _junction = null;
@@ -407,6 +436,9 @@ public sealed class PaletteViewModel : Observable
         Raise(nameof(IsPassage));
         Raise(nameof(PassageInfo));
         Raise(nameof(JoinRadius));
+        Raise(nameof(Issues));
+        Raise(nameof(HasIssues));
+        Raise(nameof(IssuesInfo));
         if (Mode != before || street is null || !sameStreet)
         {
             RaiseMode();

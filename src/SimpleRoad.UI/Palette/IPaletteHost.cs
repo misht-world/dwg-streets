@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using SimpleRoad.Core.Geometry;
 using SimpleRoad.Core.Model;
 using SimpleRoad.Core.Serialization;
 
@@ -72,4 +73,7 @@ public interface IPaletteHost
 
     /// <summary>Показать угол узла в чертеже (временная подсветка дуги).</summary>
     void HighlightCorner(string junctionId, string cornerKey);
+
+    /// <summary>Показать место на чертеже (проблема из раздела «Проверки»): вид по центру точки, слой проверок включён.</summary>
+    void ShowPlace(Vec2 at);
 }
